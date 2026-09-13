@@ -1,0 +1,1 @@
+ALTER TABLE `study_room_goals` ADD `dueAt` timestamp;

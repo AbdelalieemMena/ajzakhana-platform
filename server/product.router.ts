@@ -1,0 +1,397 @@
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { TRPCError } from "@trpc/server";
+import { userHasRoomAccess } from "./business.db";
+import { ROOM_PAYWALL_MESSAGE } from "./saas";
+import { getQuranWird } from "./quran";
+import { getHisnChapter, listHisnChapters } from "./hisnAlMuslim";
+import {
+  addDailyTask,
+  chooseRestActivity,
+  createCanvasCard,
+  createSubject,
+  createSubjectItem,
+  deleteCanvasCard,
+  getRecentRestActivities,
+  getTodayData,
+  getWeeklyProgress,
+  getActiveRoomSession,
+  listCompletedRoomSessions,
+  createRoomSession,
+  startRoomSession,
+  resumeRoomSession,
+  pauseRoomSession,
+  completeRoomSession,
+  getProfileSummary,
+  listCanvasCards,
+  listSubjects,
+  getSubjectDetail,
+  listStudyRooms,
+  createStudyRoom,
+  joinStudyRoom,
+  leaveStudyRoom,
+  moveCanvasCard,
+  recordFocusSession,
+  saveWorship,
+  toggleDailyTask,
+  toggleSubjectItem,
+  getQuranWirdPreference,
+  saveQuranWirdPreference,
+  getUnifiedSettings,
+  saveUnifiedSettings,
+  getWeeklyAnalytics,
+  listAcademicTerms,
+  createAcademicTerm,
+  listAcademicExams,
+  createAcademicExam,
+  toggleAcademicExam,
+  listFavoriteSources,
+  createFavoriteSource,
+  deleteFavoriteSource,
+  openFavoriteSource,
+  createStudyRoomGoal,
+  toggleStudyRoomGoal,
+  setStudyRoomLeader,
+  updateCompletedRoomSessionNotes,
+} from "./product.db";
+import {
+  getUnreadRoomNotificationEvents,
+  markRoomNotificationEventSeen,
+  listAchievementShares,
+  upsertAchievementShare,
+  getPublicAchievementShare,
+  isAchievementUnlocked,
+} from "./db";
+import {
+  canvasCardIdInput,
+  canvasCardInput,
+  canvasCardReorderInput,
+  dailyTaskInput,
+  dateKeyInput,
+  focusSessionInput,
+  weeklyProgressInput,
+  academicTermInput,
+  academicExamInput,
+  favoriteSourceInput,
+  favoriteSourceIdInput,
+  restChoiceInput,
+  studyRoomIdInput,
+  studyRoomInput,
+  studyRoomSessionActionInput,
+  studyRoomSessionCreateInput,
+  studyRoomInviteInput,
+  studyRoomGoalInput,
+  studyRoomGoalToggleInput,
+  roomNotificationEventIdInput,
+  achievementShareInput,
+  achievementShareTokenInput,
+  hisnChapterInput,
+  quranWirdInput,
+  unifiedSettingsInput,
+  subjectInput,
+  subjectItemInput,
+  subjectDetailInput,
+  studyRoomLeaderInput,
+  studyRoomSessionNotesInput,
+  taskIdInput,
+  worshipInput,
+} from "./product.validation";
+
+const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
+  const allowed = await userHasRoomAccess(ctx.user.id, ctx.user.role);
+  if (!allowed) {
+    throw new TRPCError({ code: "FORBIDDEN", message: ROOM_PAYWALL_MESSAGE });
+  }
+  return next({ ctx });
+});
+
+export const productRouter = router({
+  settings: router({
+    get: protectedProcedure.query(({ ctx }) => getUnifiedSettings(ctx.user.id)),
+    save: protectedProcedure
+      .input(unifiedSettingsInput)
+      .mutation(({ ctx, input }) =>
+        saveUnifiedSettings({ userId: ctx.user.id, ...input })
+      ),
+  }),
+  analytics: router({
+    weekly: protectedProcedure
+      .input(weeklyProgressInput)
+      .query(({ ctx, input }) =>
+        getWeeklyAnalytics(ctx.user.id, input.weekStartDate)
+      ),
+  }),
+  academic: router({
+    terms: protectedProcedure.query(({ ctx }) =>
+      listAcademicTerms(ctx.user.id)
+    ),
+    addTerm: protectedProcedure
+      .input(academicTermInput)
+      .mutation(({ ctx, input }) =>
+        createAcademicTerm({ userId: ctx.user.id, ...input })
+      ),
+    exams: protectedProcedure.query(({ ctx }) =>
+      listAcademicExams(ctx.user.id)
+    ),
+    addExam: protectedProcedure
+      .input(academicExamInput)
+      .mutation(({ ctx, input }) =>
+        createAcademicExam({ userId: ctx.user.id, ...input })
+      ),
+    toggleExam: protectedProcedure
+      .input(taskIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await toggleAcademicExam(ctx.user.id, input.id);
+        return { success: true };
+      }),
+  }),
+  sources: router({
+    list: protectedProcedure.query(({ ctx }) =>
+      listFavoriteSources(ctx.user.id)
+    ),
+    add: protectedProcedure
+      .input(favoriteSourceInput)
+      .mutation(({ ctx, input }) =>
+        createFavoriteSource({ userId: ctx.user.id, ...input })
+      ),
+    remove: protectedProcedure
+      .input(favoriteSourceIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await deleteFavoriteSource(ctx.user.id, input.id);
+        return { success: true };
+      }),
+    open: protectedProcedure
+      .input(favoriteSourceIdInput)
+      .mutation(({ ctx, input }) => openFavoriteSource(ctx.user.id, input.id)),
+  }),
+  today: router({
+    get: protectedProcedure
+      .input(dateKeyInput)
+      .query(({ ctx, input }) => getTodayData(ctx.user.id, input.dateKey)),
+    weeklyProgress: protectedProcedure
+      .input(weeklyProgressInput)
+      .query(({ ctx, input }) =>
+        getWeeklyProgress(ctx.user.id, input.weekStartDate)
+      ),
+    addTask: protectedProcedure
+      .input(dailyTaskInput)
+      .mutation(async ({ ctx, input }) => {
+        const task = await addDailyTask({ userId: ctx.user.id, ...input });
+        return { success: true, taskId: task?.id ?? null };
+      }),
+    toggleTask: protectedProcedure
+      .input(taskIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await toggleDailyTask(ctx.user.id, input.id);
+        return { success: true };
+      }),
+    saveWorship: protectedProcedure
+      .input(worshipInput)
+      .mutation(async ({ ctx, input }) => {
+        await saveWorship({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+    addFocus: protectedProcedure
+      .input(focusSessionInput)
+      .mutation(async ({ ctx, input }) => {
+        await recordFocusSession({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+  }),
+  study: router({
+    list: protectedProcedure.query(({ ctx }) => listSubjects(ctx.user.id)),
+    detail: protectedProcedure
+      .input(subjectDetailInput)
+      .query(({ ctx, input }) =>
+        getSubjectDetail(ctx.user.id, input.subjectId)
+      ),
+    addSubject: protectedProcedure
+      .input(subjectInput)
+      .mutation(async ({ ctx, input }) => {
+        await createSubject({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+    addItem: protectedProcedure
+      .input(subjectItemInput)
+      .mutation(async ({ ctx, input }) => {
+        await createSubjectItem({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+    toggleItem: protectedProcedure
+      .input(taskIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await toggleSubjectItem(ctx.user.id, input.id);
+        return { success: true };
+      }),
+  }),
+  rooms: router({
+    list: protectedProcedure.query(({ ctx }) => listStudyRooms(ctx.user.id)),
+    create: requireRoomAccess
+      .input(studyRoomInput)
+      .mutation(async ({ ctx, input }) =>
+        createStudyRoom({ userId: ctx.user.id, ...input })
+      ),
+    addGoal: requireRoomAccess
+      .input(studyRoomGoalInput)
+      .mutation(async ({ ctx, input }) =>
+        createStudyRoomGoal({ userId: ctx.user.id, ...input })
+      ),
+    toggleGoal: requireRoomAccess
+      .input(studyRoomGoalToggleInput)
+      .mutation(async ({ ctx, input }) => {
+        await toggleStudyRoomGoal(ctx.user.id, input.roomId, input.goalId);
+        return { success: true };
+      }),
+    setLeader: requireRoomAccess
+      .input(studyRoomLeaderInput)
+      .mutation(({ ctx, input }) =>
+        setStudyRoomLeader({ ownerId: ctx.user.id, ...input })
+      ),
+    editCompletedNotes: requireRoomAccess
+      .input(studyRoomSessionNotesInput)
+      .mutation(({ ctx, input }) =>
+        updateCompletedRoomSessionNotes({ userId: ctx.user.id, ...input })
+      ),
+    join: requireRoomAccess
+      .input(studyRoomInviteInput)
+      .mutation(async ({ ctx, input }) =>
+        joinStudyRoom(ctx.user.id, input.inviteCode)
+      ),
+    leave: protectedProcedure
+      .input(studyRoomIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await leaveStudyRoom(ctx.user.id, input.roomId);
+        return { success: true };
+      }),
+    activeSession: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) =>
+        getActiveRoomSession(ctx.user.id, input.roomId)
+      ),
+    history: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) =>
+        listCompletedRoomSessions(ctx.user.id, input.roomId)
+      ),
+    notifications: protectedProcedure.query(({ ctx }) =>
+      getUnreadRoomNotificationEvents(ctx.user.id)
+    ),
+    markNotificationSeen: protectedProcedure
+      .input(roomNotificationEventIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await markRoomNotificationEventSeen(ctx.user.id, input.id);
+        return { success: true };
+      }),
+    createSession: requireRoomAccess
+      .input(studyRoomSessionCreateInput)
+      .mutation(({ ctx, input }) =>
+        createRoomSession({ userId: ctx.user.id, ...input })
+      ),
+    startSession: requireRoomAccess
+      .input(studyRoomSessionActionInput)
+      .mutation(({ ctx, input }) =>
+        startRoomSession(ctx.user.id, input.roomId, input.sessionId)
+      ),
+    resumeSession: requireRoomAccess
+      .input(studyRoomSessionActionInput)
+      .mutation(({ ctx, input }) =>
+        resumeRoomSession(ctx.user.id, input.roomId, input.sessionId)
+      ),
+    pauseSession: requireRoomAccess
+      .input(studyRoomSessionActionInput)
+      .mutation(({ ctx, input }) =>
+        pauseRoomSession(ctx.user.id, input.roomId, input.sessionId)
+      ),
+    completeSession: requireRoomAccess
+      .input(studyRoomSessionActionInput)
+      .mutation(({ ctx, input }) =>
+        completeRoomSession(ctx.user.id, input.roomId, input.sessionId)
+      ),
+  }),
+  profile: router({
+    summary: protectedProcedure.query(({ ctx }) =>
+      getProfileSummary(ctx.user.id)
+    ),
+    shares: protectedProcedure.query(({ ctx }) =>
+      listAchievementShares(ctx.user.id)
+    ),
+    updateShare: protectedProcedure
+      .input(achievementShareInput)
+      .mutation(async ({ ctx, input }) => {
+        if (
+          input.visibility !== "private" &&
+          !(await isAchievementUnlocked(ctx.user.id, input.achievementId))
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "لا يمكن مشاركة شارة غير مفتوحة بعد",
+          });
+        }
+        return upsertAchievementShare({ userId: ctx.user.id, ...input });
+      }),
+    shared: publicProcedure
+      .input(achievementShareTokenInput)
+      .query(({ input }) => getPublicAchievementShare(input.shareToken)),
+  }),
+  quran: router({
+    preference: protectedProcedure.query(({ ctx }) =>
+      getQuranWirdPreference(ctx.user.id)
+    ),
+    savePreference: protectedProcedure
+      .input(quranWirdInput)
+      .mutation(({ ctx, input }) =>
+        saveQuranWirdPreference({ userId: ctx.user.id, ...input })
+      ),
+    wird: protectedProcedure
+      .input(quranWirdInput)
+      .query(({ input }) =>
+        getQuranWird(input.mode, input.targetNumber, input.reciter)
+      ),
+  }),
+  hisn: router({
+    chapters: protectedProcedure.query(() => listHisnChapters()),
+    chapter: protectedProcedure
+      .input(hisnChapterInput)
+      .query(async ({ input }) => {
+        try {
+          return await getHisnChapter(input.chapterId);
+        } catch {
+          throw new TRPCError({
+            code: "BAD_GATEWAY",
+            message: "تعذر تحميل فصل حصن المسلم الآن",
+          });
+        }
+      }),
+  }),
+  rest: router({
+    recent: protectedProcedure.query(({ ctx }) =>
+      getRecentRestActivities(ctx.user.id)
+    ),
+    choose: protectedProcedure
+      .input(restChoiceInput)
+      .mutation(async ({ ctx, input }) => {
+        await chooseRestActivity(ctx.user.id, input.activityKey);
+        return { success: true };
+      }),
+  }),
+  canvas: router({
+    list: protectedProcedure.query(({ ctx }) => listCanvasCards(ctx.user.id)),
+    add: protectedProcedure
+      .input(canvasCardInput)
+      .mutation(async ({ ctx, input }) => {
+        await createCanvasCard({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+    remove: protectedProcedure
+      .input(canvasCardIdInput)
+      .mutation(async ({ ctx, input }) => {
+        await deleteCanvasCard(ctx.user.id, input.id);
+        return { success: true };
+      }),
+    reorder: protectedProcedure
+      .input(canvasCardReorderInput)
+      .mutation(async ({ ctx, input }) => {
+        await moveCanvasCard(ctx.user.id, input.id, input.direction);
+        return { success: true };
+      }),
+  }),
+});

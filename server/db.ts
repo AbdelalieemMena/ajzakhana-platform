@@ -1,0 +1,298 @@
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/mysql2";
+import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema";
+import { ENV } from './_core/env';
+import { getAchievementDefinition } from "../shared/achievements";
+
+let _db: ReturnType<typeof drizzle> | null = null;
+
+// Lazily create the drizzle instance so local tooling can run without a DB.
+export async function getDb() {
+  if (!_db && process.env.DATABASE_URL) {
+    try {
+      _db = drizzle(process.env.DATABASE_URL);
+    } catch (error) {
+      console.warn("[Database] Failed to connect:", error);
+      _db = null;
+    }
+  }
+  return _db;
+}
+
+export async function upsertUser(user: InsertUser): Promise<void> {
+  if (!user.openId) {
+    throw new Error("User openId is required for upsert");
+  }
+
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot upsert user: database not available");
+    return;
+  }
+
+  try {
+    const values: InsertUser = {
+      openId: user.openId,
+    };
+    const updateSet: Record<string, unknown> = {};
+
+    const textFields = ["name", "email", "loginMethod"] as const;
+    type TextField = (typeof textFields)[number];
+
+    const assignNullable = (field: TextField) => {
+      const value = user[field];
+      if (value === undefined) return;
+      const normalized = value ?? null;
+      values[field] = normalized;
+      updateSet[field] = normalized;
+    };
+
+    textFields.forEach(assignNullable);
+
+    if (user.lastSignedIn !== undefined) {
+      values.lastSignedIn = user.lastSignedIn;
+      updateSet.lastSignedIn = user.lastSignedIn;
+    }
+    if (user.role !== undefined) {
+      values.role = user.role;
+      updateSet.role = user.role;
+    } else if (user.openId === ENV.ownerOpenId) {
+      values.role = 'admin';
+      updateSet.role = 'admin';
+    }
+
+    if (!values.lastSignedIn) {
+      values.lastSignedIn = new Date();
+    }
+
+    if (Object.keys(updateSet).length === 0) {
+      updateSet.lastSignedIn = new Date();
+    }
+
+    await db.insert(users).values(values).onDuplicateKeyUpdate({
+      set: updateSet,
+    });
+  } catch (error) {
+    console.error("[Database] Failed to upsert user:", error);
+    throw error;
+  }
+}
+
+export async function getUserByOpenId(openId: string) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get user: database not available");
+    return undefined;
+  }
+
+  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getAcademicProfile(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(academicProfiles).where(eq(academicProfiles.userId, userId)).limit(1);
+  return result[0];
+}
+
+export async function saveAcademicProfile(input: {
+  userId: number;
+  college: string;
+  department: string;
+  academicYear: string;
+  semester: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(academicProfiles).values(input).onDuplicateKeyUpdate({
+    set: {
+      college: input.college,
+      department: input.department,
+      academicYear: input.academicYear,
+      semester: input.semester,
+    },
+  });
+  return getAcademicProfile(input.userId);
+}
+
+export async function getNotificationPreference(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(notificationPreferences).where(eq(notificationPreferences.userId, userId)).limit(1);
+  return result[0];
+}
+
+export async function saveNotificationPreference(input: {
+  userId: number;
+  focusEnabled: boolean;
+  focusTime?: string | null;
+  prayerEnabled: boolean;
+  prayerMinutesBefore: number;
+  locationCity?: string | null;
+  locationCountry?: string | null;
+  timezone: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(notificationPreferences).values(input).onDuplicateKeyUpdate({
+    set: {
+      focusEnabled: input.focusEnabled,
+      focusTime: input.focusTime ?? null,
+      prayerEnabled: input.prayerEnabled,
+      prayerMinutesBefore: input.prayerMinutesBefore,
+      locationCity: input.locationCity ?? null,
+      locationCountry: input.locationCountry ?? null,
+      timezone: input.timezone,
+    },
+  });
+  return getNotificationPreference(input.userId);
+}
+
+export async function getNotificationPreferenceByScheduleUid(scheduleCronTaskUid: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(notificationPreferences).where(eq(notificationPreferences.scheduleCronTaskUid, scheduleCronTaskUid)).limit(1);
+  return result[0];
+}
+
+export async function setNotificationScheduleUid(userId: number, scheduleCronTaskUid: string | null) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.update(notificationPreferences).set({ scheduleCronTaskUid }).where(eq(notificationPreferences.userId, userId));
+  return getNotificationPreference(userId);
+}
+
+export async function createReminderEvent(input: {
+  userId: number;
+  preferenceId: number;
+  kind: string;
+  title: string;
+  content: string;
+  dedupeKey: string;
+  scheduledFor: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(reminderEvents).values(input).onDuplicateKeyUpdate({ set: { dedupeKey: input.dedupeKey } });
+}
+
+export async function getUnreadReminderEvents(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(reminderEvents).where(and(eq(reminderEvents.userId, userId), isNull(reminderEvents.seenAt))).orderBy(desc(reminderEvents.createdAt)).limit(10);
+}
+
+export async function markReminderEventSeen(userId: number, eventId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.update(reminderEvents).set({ seenAt: new Date() }).where(and(eq(reminderEvents.id, eventId), eq(reminderEvents.userId, userId)));
+}
+
+function localDateKey(value: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export async function createAcademicReminderEvents(input: { userId: number; preferenceId: number; timezone: string; now?: Date }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const now = input.now ?? new Date();
+  const nextSevenDays = now.getTime() + 7 * 24 * 60 * 60 * 1000;
+  const [examRows, goalRows] = await Promise.all([
+    db.select({ exam: academicExams, subjectTitle: subjects.title }).from(academicExams)
+      .innerJoin(subjects, and(eq(academicExams.subjectId, subjects.id), eq(academicExams.userId, subjects.userId)))
+      .where(eq(academicExams.userId, input.userId)),
+    db.select({ goal: studyRoomGoals, roomTitle: studyRooms.title }).from(studyRoomMembers)
+      .innerJoin(studyRoomGoals, eq(studyRoomMembers.roomId, studyRoomGoals.roomId))
+      .innerJoin(studyRooms, eq(studyRoomGoals.roomId, studyRooms.id))
+      .where(eq(studyRoomMembers.userId, input.userId)),
+  ]);
+  let created = 0;
+  for (const { exam, subjectTitle } of examRows) {
+    const examTime = exam.scheduledFor.getTime();
+    if (exam.status === "done" || examTime < now.getTime() || examTime > nextSevenDays) continue;
+    const days = Math.max(1, Math.ceil((examTime - now.getTime()) / (24 * 60 * 60 * 1000)));
+    await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, kind: "exam_upcoming", title: `امتحان قادم: ${exam.title}`, content: `باقي ${days} ${days === 1 ? "يوم" : "أيام"} على امتحان ${subjectTitle}. حدد جلسة مراجعة قصيرة اليوم.`, dedupeKey: `academic:exam:${exam.id}:${localDateKey(now, input.timezone)}`, scheduledFor: exam.scheduledFor });
+    created += 1;
+  }
+  for (const { goal, roomTitle } of goalRows) {
+    if (goal.isDone || !goal.dueAt || goal.dueAt.getTime() >= now.getTime()) continue;
+    await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, kind: "capstone_overdue", title: `هدف متأخر في ${roomTitle}`, content: `هدف «${goal.title}» تجاوز موعده. افتح الغرفة وحدد الخطوة التالية مع فريقك.`, dedupeKey: `academic:goal:${goal.id}:${localDateKey(now, input.timezone)}`, scheduledFor: goal.dueAt });
+    created += 1;
+  }
+  return { created };
+}
+
+export async function getUnreadRoomNotificationEvents(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(roomNotificationEvents)
+    .where(and(eq(roomNotificationEvents.recipientId, userId), isNull(roomNotificationEvents.seenAt)))
+    .orderBy(desc(roomNotificationEvents.createdAt)).limit(20);
+}
+
+export async function markRoomNotificationEventSeen(userId: number, eventId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.update(roomNotificationEvents).set({ seenAt: new Date() })
+    .where(and(eq(roomNotificationEvents.id, eventId), eq(roomNotificationEvents.recipientId, userId)));
+}
+
+function createShareToken() {
+  return `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`.slice(0, 64);
+}
+
+export async function listAchievementShares(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(achievementShares).where(eq(achievementShares.userId, userId));
+}
+
+export async function isAchievementUnlocked(userId: number, achievementId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [focus, tasks, memberships] = await Promise.all([
+    db.select({ durationMinutes: focusSessions.durationMinutes }).from(focusSessions).where(eq(focusSessions.userId, userId)),
+    db.select({ id: dailyTasks.id }).from(dailyTasks).where(and(eq(dailyTasks.userId, userId), eq(dailyTasks.isDone, true))),
+    db.select({ roomId: studyRoomMembers.roomId }).from(studyRoomMembers).where(eq(studyRoomMembers.userId, userId)),
+  ]);
+  const roomIds = memberships.map(({ roomId }) => roomId);
+  const roomSessions = roomIds.length ? await db.select({ elapsedSeconds: studyRoomSessions.elapsedSeconds }).from(studyRoomSessions).where(and(inArray(studyRoomSessions.roomId, roomIds), eq(studyRoomSessions.status, "completed"))) : [];
+  const focusMinutes = focus.reduce((sum, session) => sum + session.durationMinutes, 0) + roomSessions.reduce((sum, session) => sum + Math.round(session.elapsedSeconds / 60), 0);
+  return achievementId === "first-session" ? focus.length > 0
+    : achievementId === "five-sessions" ? focus.length >= 5
+    : achievementId === "three-hundred-minutes" ? focusMinutes >= 300
+    : achievementId === "ten-tasks" ? tasks.length >= 10
+    : false;
+}
+
+export async function upsertAchievementShare(input: { userId: number; achievementId: string; visibility: "private" | "link" | "public" }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const existing = (await db.select().from(achievementShares)
+    .where(and(eq(achievementShares.userId, input.userId), eq(achievementShares.achievementId, input.achievementId))).limit(1))[0];
+  const shareToken = input.visibility === "private" ? null : existing?.shareToken ?? createShareToken();
+  if (existing) {
+    await db.update(achievementShares).set({ visibility: input.visibility, shareToken })
+      .where(and(eq(achievementShares.id, existing.id), eq(achievementShares.userId, input.userId)));
+  } else {
+    await db.insert(achievementShares).values({ ...input, shareToken });
+  }
+  return (await db.select().from(achievementShares)
+    .where(and(eq(achievementShares.userId, input.userId), eq(achievementShares.achievementId, input.achievementId))).limit(1))[0];
+}
+
+export async function getPublicAchievementShare(shareToken: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const row = (await db.select({ share: achievementShares, user: users })
+    .from(achievementShares).innerJoin(users, eq(achievementShares.userId, users.id))
+    .where(and(eq(achievementShares.shareToken, shareToken), or(eq(achievementShares.visibility, "link"), eq(achievementShares.visibility, "public"))))
+    .limit(1))[0];
+  if (!row) return null;
+  const definition = getAchievementDefinition(row.share.achievementId);
+  return definition ? { ...row.share, ...definition, userName: row.user.name } : null;
+}

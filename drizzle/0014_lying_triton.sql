@@ -1,0 +1,1 @@
+ALTER TABLE `study_room_members` MODIFY COLUMN `role` enum('owner','leader','member') NOT NULL DEFAULT 'member';

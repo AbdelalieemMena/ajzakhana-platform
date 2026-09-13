@@ -1,0 +1,32 @@
+{
+  "name": "أجزخانة — منظّم يومك",
+  "short_name": "أجزخانة",
+  "description": "ركنك العربي الهادئ للمذاكرة والعبادة والراحة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff3e5",
+  "theme_color": "#371931",
+  "icons": [
+    {
+      "src": "/manus-storage/favicon-light_269adcdb.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/manus-storage/favicon-light-512_6dc83073.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/manus-storage/favicon-light-512_6dc83073.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

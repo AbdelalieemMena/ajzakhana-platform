@@ -1,0 +1,185 @@
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { lazy, Suspense, useEffect, useState } from "react";
+import NotFound from "@/pages/NotFound";
+import { Route, Switch, useLocation } from "wouter";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
+import BrandLoadingScreen from "@/components/BrandLoadingScreen";
+
+const Home = lazy(() => import("./pages/Home"));
+const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
+const SupportHub = lazy(() => import("@/components/SupportHub"));
+const Today = lazy(() => import("./pages/Today"));
+const Subjects = lazy(() => import("./pages/Subjects"));
+const SubjectDetail = lazy(() => import("./pages/SubjectDetail"));
+const Space = lazy(() => import("./pages/Space"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const Rooms = lazy(() => import("./pages/Rooms"));
+const Profile = lazy(() => import("./pages/Profile"));
+const AchievementShare = lazy(() => import("./pages/AchievementShare"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AnNawawi = lazy(() => import("./pages/AnNawawi"));
+const Pricing = lazy(() => import("./pages/Pricing"));
+
+const lightThemeFavicon = "/manus-storage/favicon-light_269adcdb.png";
+const darkThemeFavicon =
+  "/manus-storage/ajzakhana-app-icon-dark-192_3b95dbf9.png";
+const lightThemeColor = "#fff3e5";
+const darkThemeColor = "#371931";
+
+function PrimaryColorSync() {
+  useEffect(() => {
+    try {
+      const color = localStorage.getItem("ajzakhana-primary-color");
+      if (color && /^#[0-9a-fA-F]{6}$/.test(color))
+        document.documentElement.style.setProperty(
+          "--ajzakhana-primary",
+          color
+        );
+    } catch {
+      /* local storage may be unavailable */
+    }
+  }, []);
+  return null;
+}
+
+function FaviconSync() {
+  const { theme } = useTheme();
+
+  useEffect(() => {
+    const isDark = theme === "dark";
+    const favicon = document.querySelector<HTMLLinkElement>(
+      'link[data-theme-favicon="true"]'
+    );
+    if (favicon) favicon.href = isDark ? darkThemeFavicon : lightThemeFavicon;
+    const themeColor = document.querySelector<HTMLMetaElement>(
+      'meta[data-theme-color="true"]'
+    );
+    if (themeColor)
+      themeColor.content = isDark ? darkThemeColor : lightThemeColor;
+  }, [theme]);
+
+  return null;
+}
+
+function HashScrollManager() {
+  const [location] = useLocation();
+
+  useEffect(() => {
+    const scrollToHash = () => {
+      const rawHash = window.location.hash.slice(1);
+      if (!rawHash) return;
+      const id = decodeURIComponent(rawHash);
+      const target = document.getElementById(id);
+      if (!target) return;
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      window.requestAnimationFrame(() =>
+        target.scrollIntoView({
+          behavior: reducedMotion ? "auto" : "smooth",
+          block: "start",
+        })
+      );
+    };
+
+    const timer = window.setTimeout(scrollToHash, 0);
+    window.addEventListener("hashchange", scrollToHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, [location]);
+
+  return null;
+}
+
+function AppShell() {
+  const [bootPhase, setBootPhase] = useState<"loading" | "exiting" | "ready">(
+    "loading"
+  );
+
+  useEffect(() => {
+    const exitTimer = window.setTimeout(() => setBootPhase("exiting"), 700);
+    const readyTimer = window.setTimeout(() => setBootPhase("ready"), 1_020);
+    return () => {
+      window.clearTimeout(exitTimer);
+      window.clearTimeout(readyTimer);
+    };
+  }, []);
+
+  const appContent = (
+    <TooltipProvider>
+      <Toaster />
+      <PrimaryColorSync />
+      <FaviconSync />
+      <HashScrollManager />
+      <Router />
+      <Suspense fallback={null}>
+        <InstallPrompt />
+        <SupportHub />
+      </Suspense>
+    </TooltipProvider>
+  );
+
+  return (
+    <div className="app-shell">
+      {bootPhase !== "loading" ? (
+        <div className="app-content-enter">{appContent}</div>
+      ) : null}
+      {bootPhase !== "ready" ? (
+        <BrandLoadingScreen isExiting={bootPhase === "exiting"} />
+      ) : null}
+    </div>
+  );
+}
+
+function Router() {
+  // make sure to consider if you need authentication for certain routes
+  return (
+    <Suspense fallback={<BrandLoadingScreen />}>
+      <Switch>
+        <Route path={"/"} component={Home} />
+        <Route path={"/today"} component={Today} />
+        <Route path={"/subjects"} component={Subjects} />
+        <Route path={"/subjects/:subjectId"} component={SubjectDetail} />
+        <Route path={"/calendar"} component={Calendar} />
+        <Route path={"/space"} component={Space} />
+        <Route path={"/rooms"} component={Rooms} />
+        <Route path={"/profile"} component={Profile} />
+        <Route path={"/analytics"} component={Analytics} />
+        <Route path={"/settings"} component={Settings} />
+        <Route path={"/nawawi"} component={AnNawawi} />
+        <Route path={"/admin"} component={AdminDashboard} />
+        <Route path={"/pricing"} component={Pricing} />
+        <Route
+          path={"/share/achievement/:shareToken"}
+          component={AchievementShare}
+        />
+        <Route path={"/404"} component={NotFound} />
+        {/* Final fallback route */}
+        <Route component={NotFound} />
+      </Switch>
+    </Suspense>
+  );
+}
+
+// NOTE: About Theme
+// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
+//   to keep consistent foreground/background color across components
+// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <ThemeProvider defaultTheme="light" switchable>
+        <AppShell />
+      </ThemeProvider>
+    </ErrorBoundary>
+  );
+}
+
+export default App;

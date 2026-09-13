@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { accessGrantInput, adminRoleInput, businessDiscountInput, businessPlanInput, unifiedSettingsInput } from "./product.validation";
+import { appRouter } from "./routers";
+import type { TrpcContext } from "./_core/context";
+import { isAccessGrantActive, isRootAdmin, PAYMENT_METHOD_DEFAULTS, ROOT_ADMIN_EMAIL } from "./business.db";
+
+describe("business validation", () => {
+  it("accepts a bounded plan price and duration", () => {
+    expect(businessPlanInput.safeParse({ slug: "pro-monthly", name: "أجزخانة Pro", description: null, priceCents: 9900, durationDays: 30, isActive: true }).success).toBe(true);
+  });
+
+  it("rejects invalid discount windows and percentages", () => {
+    expect(businessDiscountInput.safeParse({ code: "WELCOME", name: "ترحيبي", discountType: "percent", value: 101, startsAt: "2026-08-23T10:00:00Z", endsAt: "2026-08-23T09:00:00Z", isActive: true }).success).toBe(false);
+  });
+
+  it("accepts a valid admin role mutation and rejects invalid ids", () => {
+    expect(adminRoleInput.safeParse({ userId: 42, makeAdmin: true }).success).toBe(true);
+    expect(adminRoleInput.safeParse({ userId: 0, makeAdmin: false }).success).toBe(false);
+  });
+
+  it("accepts a temporary access grant and rejects reversed dates", () => {
+    expect(accessGrantInput.safeParse({ userId: 42, planId: null, startsAt: "2026-08-23T10:00:00Z", expiresAt: "2026-09-22T10:00:00Z", note: "اختبار" }).success).toBe(true);
+    expect(accessGrantInput.safeParse({ userId: 42, planId: null, startsAt: "2026-09-22T10:00:00Z", expiresAt: "2026-08-23T10:00:00Z" }).success).toBe(false);
+  });
+
+  it("requires all unified settings groups", () => {
+    expect(unifiedSettingsInput.safeParse({ theme: "dark", soundEnabled: true, soundVolume: 65, primaryColor: "#8e607c", timezone: "Africa/Cairo", quran: { mode: "surah", targetNumber: 1, reciter: "minshawi", openMushaf: true } }).success).toBe(true);
+    expect(unifiedSettingsInput.safeParse({ theme: "neon", soundEnabled: true, soundVolume: 65, primaryColor: "#8e607c", timezone: "Africa/Cairo", quran: { mode: "surah", targetNumber: 1, reciter: "minshawi", openMushaf: true } }).success).toBe(false);
+    expect(unifiedSettingsInput.safeParse({ theme: "light", soundEnabled: true, soundVolume: 65, primaryColor: "red", timezone: "Africa/Cairo", quran: { mode: "surah", targetNumber: 1, reciter: "minshawi", openMushaf: true } }).success).toBe(false);
+  });
+});
+
+
+function contextFor(role: "admin" | "user"): TrpcContext {
+  const now = new Date();
+  return {
+    user: { id: role === "admin" ? 1 : 2, openId: `${role}-test`, email: `${role}@example.com`, name: role, loginMethod: "test", role, createdAt: now, updatedAt: now, lastSignedIn: now },
+    req: { protocol: "https", headers: {} } as TrpcContext["req"],
+    res: {} as TrpcContext["res"],
+  };
+}
+
+describe("business authorization and payment readiness", () => {
+  it("blocks a regular user from the admin overview", async () => {
+    await expect(appRouter.createCaller(contextFor("user")).business.admin.overview()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("distinguishes active, expired, and revoked access", () => {
+    const now = new Date("2026-08-23T12:00:00.000Z");
+    expect(isAccessGrantActive({ startsAt: new Date("2026-08-23T11:00:00.000Z"), expiresAt: new Date("2026-08-23T13:00:00.000Z"), isRevoked: false }, now)).toBe(true);
+    expect(isAccessGrantActive({ startsAt: new Date("2026-08-23T11:00:00.000Z"), expiresAt: new Date("2026-08-23T12:00:00.000Z"), isRevoked: false }, now)).toBe(false);
+    expect(isAccessGrantActive({ startsAt: new Date("2026-08-23T11:00:00.000Z"), expiresAt: new Date("2026-08-23T13:00:00.000Z"), isRevoked: true }, now)).toBe(false);
+  });
+
+  it("recognizes only the configured root admin email", () => {
+    expect(ROOT_ADMIN_EMAIL).toBe("abmena333@gmail.com");
+    expect(isRootAdmin({ email: "ABMENA333@GMAIL.COM" })).toBe(true);
+    expect(isRootAdmin({ email: "a.mena@dpc.consulting" })).toBe(false);
+  });
+
+  it("keeps InstaPay and Vodafone Cash ready for manual transfer confirmation", () => {
+    expect(PAYMENT_METHOD_DEFAULTS.every((method) => method.isEnabled === true)).toBe(true);
+    expect(PAYMENT_METHOD_DEFAULTS.map((method) => method.provider)).toEqual(["instapay", "vodafone_cash"]);
+  });
+});

@@ -1,0 +1,1 @@
+ALTER TABLE `user_settings` ADD `primaryColor` varchar(7) DEFAULT '#8e607c' NOT NULL;

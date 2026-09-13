@@ -1,0 +1,155 @@
+import { TRPCError } from "@trpc/server";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import {
+  exportLaunchNoticeAudience,
+  getMyOrganization,
+  getPublicBillingCatalog,
+  getRoomAccessSnapshot,
+  getUnifiedBusinessOverview,
+  inviteOrganizationMember,
+  listBusinessUsers,
+  listMySubscriptionOrders,
+  previewCheckoutAmount,
+  removeOrganizationMember,
+  reviewSubscriptionOrder,
+  revokeAccessGrant,
+  saveAccessGrant,
+  saveBusinessDiscount,
+  saveBusinessPlan,
+  getUserAccessStatus,
+  isRootAdmin,
+  setAdminRole,
+  submitSubscriptionOrder,
+} from "./business.db";
+import {
+  accessGrantInput,
+  adminUserListInput,
+  businessDiscountInput,
+  businessPlanInput,
+  checkoutInput,
+  orgInviteInput,
+  orgMemberInput,
+  previewCheckoutInput,
+  revokeAccessInput,
+  adminRoleInput,
+  reviewOrderInput,
+} from "./product.validation";
+
+const ownerAdminProcedure = adminProcedure.use(({ ctx, next }) => {
+  if (!isRootAdmin(ctx.user))
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "هذه العملية متاحة لمالك أجزخانة فقط",
+    });
+  return next({ ctx });
+});
+
+function asTrpc(error: unknown): never {
+  const message = error instanceof Error ? error.message : "تعذر إتمام العملية";
+  throw new TRPCError({ code: "BAD_REQUEST", message });
+}
+
+export const businessRouter = router({
+  catalog: publicProcedure.query(() => getPublicBillingCatalog()),
+  access: router({
+    status: protectedProcedure.query(({ ctx }) =>
+      getUserAccessStatus(ctx.user.id)
+    ),
+    rooms: protectedProcedure.query(({ ctx }) =>
+      getRoomAccessSnapshot(ctx.user.id, ctx.user.role)
+    ),
+  }),
+  checkout: router({
+    preview: protectedProcedure
+      .input(previewCheckoutInput)
+      .query(async ({ input }) => {
+        try {
+          return await previewCheckoutAmount(input.planId, input.discountCode);
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+    submit: protectedProcedure
+      .input(checkoutInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await submitSubscriptionOrder({
+            userId: ctx.user.id,
+            planId: input.planId,
+            provider: input.provider,
+            transferReference: input.transferReference,
+            discountCode: input.discountCode,
+          });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+    mine: protectedProcedure.query(({ ctx }) =>
+      listMySubscriptionOrders(ctx.user.id)
+    ),
+  }),
+  organization: router({
+    mine: protectedProcedure.query(({ ctx }) => getMyOrganization(ctx.user.id)),
+    invite: protectedProcedure
+      .input(orgInviteInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await inviteOrganizationMember(ctx.user.id, input.email);
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+    remove: protectedProcedure
+      .input(orgMemberInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await removeOrganizationMember(ctx.user.id, input.userId);
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+  }),
+  admin: router({
+    overview: adminProcedure.query(() => getUnifiedBusinessOverview()),
+    users: adminProcedure
+      .input(adminUserListInput)
+      .query(({ input }) => listBusinessUsers(input.search, input.limit)),
+    savePlan: adminProcedure
+      .input(businessPlanInput)
+      .mutation(({ ctx, input }) =>
+        saveBusinessPlan({ actorUserId: ctx.user.id, ...input })
+      ),
+    grantAccess: adminProcedure
+      .input(accessGrantInput)
+      .mutation(({ ctx, input }) =>
+        saveAccessGrant({ actorUserId: ctx.user.id, ...input })
+      ),
+    revokeAccess: adminProcedure
+      .input(revokeAccessInput)
+      .mutation(({ ctx, input }) => revokeAccessGrant(ctx.user.id, input.id)),
+    saveDiscount: adminProcedure
+      .input(businessDiscountInput)
+      .mutation(({ ctx, input }) =>
+        saveBusinessDiscount({ actorUserId: ctx.user.id, ...input })
+      ),
+    reviewOrder: adminProcedure
+      .input(reviewOrderInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await reviewSubscriptionOrder({ actorUserId: ctx.user.id, ...input });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+    exportNotice: adminProcedure.query(() => exportLaunchNoticeAudience()),
+    setAdminRole: ownerAdminProcedure
+      .input(adminRoleInput)
+      .mutation(({ ctx, input }) =>
+        setAdminRole({
+          actorUserId: ctx.user.id,
+          targetUserId: input.userId,
+          makeAdmin: input.makeAdmin,
+        })
+      ),
+  }),
+});

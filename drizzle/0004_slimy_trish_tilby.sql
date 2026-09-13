@@ -1,0 +1,7 @@
+ALTER TABLE `notification_preferences` ADD CONSTRAINT `notification_preferences_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `reminder_events` ADD CONSTRAINT `reminder_events_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `reminder_events` ADD CONSTRAINT `reminder_events_preferenceId_notification_preferences_id_fk` FOREIGN KEY (`preferenceId`) REFERENCES `notification_preferences`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `rest_selections` ADD CONSTRAINT `rest_selections_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `subject_items` ADD CONSTRAINT `subject_items_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `subject_items` ADD CONSTRAINT `subject_items_subject_owner_fk` FOREIGN KEY (`subjectId`,`userId`) REFERENCES `subjects`(`id`,`userId`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `subjects` ADD CONSTRAINT `subjects_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;

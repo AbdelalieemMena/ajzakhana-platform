@@ -1,0 +1,445 @@
+import { boolean, foreignKey, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+
+/**
+ * Core user table backing auth flow.
+ * Extend this file with additional tables as your product grows.
+ * Columns use camelCase to match both database fields and generated types.
+ */
+export const users = mysqlTable("users", {
+  /**
+   * Surrogate primary key. Auto-incremented numeric value managed by the database.
+   * Use this for relations between tables.
+   */
+  id: int("id").autoincrement().primaryKey(),
+  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
+  openId: varchar("openId", { length: 64 }).notNull().unique(),
+  name: text("name"),
+  email: varchar("email", { length: 320 }),
+  loginMethod: varchar("loginMethod", { length: 64 }),
+  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+});
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = typeof users.$inferInsert;
+
+export const academicProfiles = mysqlTable("academic_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  college: varchar("college", { length: 180 }).notNull(),
+  department: varchar("department", { length: 180 }).notNull(),
+  academicYear: varchar("academicYear", { length: 80 }).notNull(),
+  semester: varchar("semester", { length: 80 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const notificationPreferences = mysqlTable("notification_preferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  focusEnabled: boolean("focusEnabled").default(false).notNull(),
+  focusTime: varchar("focusTime", { length: 5 }),
+  prayerEnabled: boolean("prayerEnabled").default(false).notNull(),
+  prayerMinutesBefore: int("prayerMinutesBefore").default(10).notNull(),
+  locationCity: varchar("locationCity", { length: 120 }),
+  locationCountry: varchar("locationCountry", { length: 120 }),
+  timezone: varchar("timezone", { length: 80 }).default("Africa/Cairo").notNull(),
+  scheduleCronTaskUid: varchar("schedule_cron_task_uid", { length: 65 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("notification_preferences_schedule_uid_idx").on(table.scheduleCronTaskUid)]);
+
+export const reminderEvents = mysqlTable("reminder_events", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  preferenceId: int("preferenceId").notNull().references(() => notificationPreferences.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 30 }).notNull(),
+  title: varchar("title", { length: 180 }).notNull(),
+  content: text("content").notNull(),
+  dedupeKey: varchar("dedupeKey", { length: 180 }).notNull().unique(),
+  scheduledFor: timestamp("scheduledFor").notNull(),
+  seenAt: timestamp("seenAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("reminder_events_user_seen_idx").on(table.userId, table.seenAt)]);
+
+export const academicTerms = mysqlTable("academic_terms", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 120 }).notNull(),
+  startsAt: timestamp("startsAt").notNull(),
+  endsAt: timestamp("endsAt").notNull(),
+  isCurrent: boolean("isCurrent").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("academic_terms_user_idx").on(table.userId),
+  uniqueIndex("academic_terms_id_user_unique").on(table.id, table.userId),
+]);
+
+export const subjects = mysqlTable("subjects", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  termId: int("termId"),
+  title: varchar("title", { length: 160 }).notNull(),
+  color: varchar("color", { length: 20 }).default("#8e607c").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("subjects_user_idx").on(table.userId),
+  index("subjects_term_idx").on(table.termId),
+  uniqueIndex("subjects_id_user_unique").on(table.id, table.userId),
+  foreignKey({ columns: [table.termId, table.userId], foreignColumns: [academicTerms.id, academicTerms.userId], name: "subjects_term_owner_fk" }),
+]);
+
+export const subjectItems = mysqlTable("subject_items", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: int("subjectId").notNull(),
+  title: varchar("title", { length: 180 }).notNull(),
+  itemType: varchar("itemType", { length: 20 }).notNull(),
+  status: varchar("status", { length: 20 }).default("planned").notNull(),
+  scheduledFor: timestamp("scheduledFor"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("subject_items_subject_idx").on(table.subjectId),
+  foreignKey({ columns: [table.subjectId, table.userId], foreignColumns: [subjects.id, subjects.userId], name: "subject_items_subject_owner_fk" }).onDelete("cascade"),
+]);
+
+export const academicExams = mysqlTable("academic_exams", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: int("subjectId").notNull(),
+  title: varchar("title", { length: 180 }).notNull(),
+  scheduledFor: timestamp("scheduledFor").notNull(),
+  status: varchar("status", { length: 20 }).default("planned").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("academic_exams_subject_date_idx").on(table.subjectId, table.scheduledFor),
+  foreignKey({ columns: [table.subjectId, table.userId], foreignColumns: [subjects.id, subjects.userId], name: "academic_exams_subject_owner_fk" }).onDelete("cascade"),
+]);
+
+export const studyRooms = mysqlTable("study_rooms", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("ownerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: int("subjectId").notNull(),
+  roomType: mysqlEnum("roomType", ["course", "capstone"]).default("course").notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  goal: varchar("goal", { length: 220 }).notNull(),
+  inviteCode: varchar("inviteCode", { length: 16 }).notNull().unique(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("study_rooms_owner_idx").on(table.ownerId),
+  index("study_rooms_subject_idx").on(table.subjectId),
+  foreignKey({ columns: [table.subjectId, table.ownerId], foreignColumns: [subjects.id, subjects.userId], name: "study_rooms_subject_owner_fk" }).onDelete("cascade"),
+]);
+
+export const studyRoomGoals = mysqlTable("study_room_goals", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  createdBy: int("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 220 }).notNull(),
+  dueAt: timestamp("dueAt"),
+  isDone: boolean("isDone").default(false).notNull(),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("study_room_goals_room_idx").on(table.roomId)]);
+
+export const studyRoomMembers = mysqlTable("study_room_members", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: mysqlEnum("role", ["owner", "leader", "member"]).default("member").notNull(),
+  joinedAt: timestamp("joinedAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("study_room_members_room_user_unique").on(table.roomId, table.userId),
+  index("study_room_members_user_idx").on(table.userId),
+]);
+
+export const studyRoomSessions = mysqlTable("study_room_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  createdBy: int("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  goal: varchar("goal", { length: 220 }).notNull(),
+  activityType: varchar("activityType", { length: 30 }).default("study").notNull(),
+  meetingNotes: text("meetingNotes"),
+  durationSeconds: int("durationSeconds").notNull(),
+  elapsedSeconds: int("elapsedSeconds").default(0).notNull(),
+  status: mysqlEnum("status", ["running", "paused", "completed"]).default("paused").notNull(),
+  startedAt: timestamp("startedAt"),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("study_room_sessions_room_status_idx").on(table.roomId, table.status),
+  index("study_room_sessions_creator_idx").on(table.createdBy),
+]);
+
+export const roomNotificationEvents = mysqlTable("room_notification_events", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  sessionId: int("sessionId").references(() => studyRoomSessions.id, { onDelete: "cascade" }),
+  recipientId: int("recipientId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: mysqlEnum("kind", ["session_started", "goal_completed"]).notNull(),
+  title: varchar("title", { length: 180 }).notNull(),
+  content: text("content").notNull(),
+  dedupeKey: varchar("dedupeKey", { length: 180 }).notNull().unique(),
+  seenAt: timestamp("seenAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("room_notification_recipient_seen_idx").on(table.recipientId, table.seenAt),
+  index("room_notification_room_idx").on(table.roomId),
+]);
+
+export const achievementShares = mysqlTable("achievement_shares", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  achievementId: varchar("achievementId", { length: 80 }).notNull(),
+  visibility: mysqlEnum("visibility", ["private", "link", "public"]).default("private").notNull(),
+  shareToken: varchar("shareToken", { length: 64 }).unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("achievement_share_user_achievement_unique").on(table.userId, table.achievementId),
+  index("achievement_share_visibility_idx").on(table.visibility),
+]);
+
+export const dailyTasks = mysqlTable("daily_tasks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 220 }).notNull(),
+  dateKey: varchar("dateKey", { length: 10 }).notNull(),
+  prayerAnchor: varchar("prayerAnchor", { length: 20 }).default("anytime").notNull(),
+  isDone: boolean("isDone").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("daily_tasks_user_date_idx").on(table.userId, table.dateKey)]);
+
+export const quranWirdPreferences = mysqlTable("quran_wird_preferences", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mode: mysqlEnum("mode", ["surah", "juz", "hizb"]).default("surah").notNull(),
+  targetNumber: int("targetNumber").default(1).notNull(),
+  reciter: mysqlEnum("reciter", ["minshawi", "husary", "banna"]).default("minshawi").notNull(),
+  openMushaf: boolean("openMushaf").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("quran_wird_preferences_user_unique").on(table.userId)]);
+
+export const userSettings = mysqlTable("user_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  theme: mysqlEnum("theme", ["light", "dark"]).default("light").notNull(),
+  soundEnabled: boolean("soundEnabled").default(true).notNull(),
+  soundVolume: int("soundVolume").default(70).notNull(),
+  primaryColor: varchar("primaryColor", { length: 7 }).default("#8e607c").notNull(),
+  favoriteSheikhName: varchar("favoriteSheikhName", { length: 120 }),
+  favoriteSheikhUrl: varchar("favoriteSheikhUrl", { length: 500 }),
+  favoritePodcastName: varchar("favoritePodcastName", { length: 120 }),
+  favoritePodcastUrl: varchar("favoritePodcastUrl", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("user_settings_user_unique").on(table.userId)]);
+
+export const businessPlans = mysqlTable("business_plans", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 80 }).notNull().unique(),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: varchar("description", { length: 240 }),
+  priceCents: int("priceCents").default(0).notNull(),
+  currency: varchar("currency", { length: 3 }).default("EGP").notNull(),
+  durationDays: int("durationDays").default(30).notNull(),
+  kind: mysqlEnum("kind", ["individual", "organization"]).default("individual").notNull(),
+  seatLimit: int("seatLimit").default(1).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("business_plans_active_idx").on(table.isActive)]);
+
+export const organizations = mysqlTable("organizations", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  ownerUserId: int("ownerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("organizations_owner_unique").on(table.ownerUserId),
+  index("organizations_owner_idx").on(table.ownerUserId),
+]);
+
+export const organizationMembers = mysqlTable("organization_members", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organizationId").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: mysqlEnum("role", ["owner", "member"]).default("member").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("organization_members_org_user_unique").on(table.organizationId, table.userId),
+  index("organization_members_user_idx").on(table.userId),
+]);
+
+export const userAccessGrants = mysqlTable("user_access_grants", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: int("planId").references(() => businessPlans.id, { onDelete: "set null" }),
+  organizationId: int("organizationId").references(() => organizations.id, { onDelete: "set null" }),
+  source: mysqlEnum("source", ["paid", "grant", "org"]).default("grant").notNull(),
+  startsAt: timestamp("startsAt").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  isRevoked: boolean("isRevoked").default(false).notNull(),
+  note: varchar("note", { length: 240 }),
+  createdBy: int("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("user_access_grants_user_expiry_idx").on(table.userId, table.expiresAt),
+  index("user_access_grants_active_idx").on(table.isRevoked, table.expiresAt),
+  index("user_access_grants_org_idx").on(table.organizationId),
+]);
+
+export const businessDiscounts = mysqlTable("business_discounts", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  name: varchar("name", { length: 120 }).notNull(),
+  discountType: mysqlEnum("discountType", ["percent", "fixed"]).notNull(),
+  value: int("value").notNull(),
+  startsAt: timestamp("startsAt").notNull(),
+  endsAt: timestamp("endsAt").notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdBy: int("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [index("business_discounts_active_window_idx").on(table.isActive, table.startsAt, table.endsAt)]);
+
+export const businessPaymentMethods = mysqlTable("business_payment_methods", {
+  id: int("id").autoincrement().primaryKey(),
+  provider: mysqlEnum("provider", ["instapay", "vodafone_cash"]).notNull().unique(),
+  displayName: varchar("displayName", { length: 80 }).notNull(),
+  accountNumber: varchar("accountNumber", { length: 32 }).notNull(),
+  isEnabled: boolean("isEnabled").default(false).notNull(),
+  notes: varchar("notes", { length: 240 }),
+  updatedBy: int("updatedBy").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const businessAuditLogs = mysqlTable("business_audit_logs", {
+  id: int("id").autoincrement().primaryKey(),
+  actorUserId: int("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  action: varchar("action", { length: 80 }).notNull(),
+  targetType: varchar("targetType", { length: 80 }).notNull(),
+  targetId: int("targetId"),
+  metadata: text("metadata"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("business_audit_actor_created_idx").on(table.actorUserId, table.createdAt), index("business_audit_target_idx").on(table.targetType, table.targetId)]);
+
+export const subscriptionOrders = mysqlTable("subscription_orders", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: int("planId").notNull().references(() => businessPlans.id, { onDelete: "restrict" }),
+  discountId: int("discountId").references(() => businessDiscounts.id, { onDelete: "set null" }),
+  provider: mysqlEnum("provider", ["instapay", "vodafone_cash"]).notNull(),
+  status: mysqlEnum("status", ["pending", "confirmed", "rejected"]).default("pending").notNull(),
+  amountCents: int("amountCents").notNull(),
+  currency: varchar("currency", { length: 3 }).default("EGP").notNull(),
+  transferReference: varchar("transferReference", { length: 80 }).notNull(),
+  note: varchar("note", { length: 240 }),
+  reviewedBy: int("reviewedBy").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("subscription_orders_user_status_idx").on(table.userId, table.status),
+  index("subscription_orders_status_created_idx").on(table.status, table.createdAt),
+]);
+
+export const dailyWorship = mysqlTable("daily_worship", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  dateKey: varchar("dateKey", { length: 10 }).notNull(),
+  fajrDone: boolean("fajrDone").default(false).notNull(),
+  dhuhrDone: boolean("dhuhrDone").default(false).notNull(),
+  asrDone: boolean("asrDone").default(false).notNull(),
+  maghribDone: boolean("maghribDone").default(false).notNull(),
+  ishaDone: boolean("ishaDone").default(false).notNull(),
+  wirdPages: int("wirdPages").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [uniqueIndex("daily_worship_user_date_unique").on(table.userId, table.dateKey)]);
+
+export const focusSessions = mysqlTable("focus_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: int("subjectId").references(() => subjects.id, { onDelete: "set null" }),
+  subjectItemId: int("subjectItemId").references(() => subjectItems.id, { onDelete: "set null" }),
+  activityType: varchar("activityType", { length: 30 }).default("study").notNull(),
+  goal: varchar("goal", { length: 220 }).notNull(),
+  durationMinutes: int("durationMinutes").notNull(),
+  completedAt: timestamp("completedAt").defaultNow().notNull(),
+}, (table) => [index("focus_sessions_user_completed_idx").on(table.userId, table.completedAt)]);
+
+export const favoriteSources = mysqlTable("favorite_sources", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: int("subjectId").references(() => subjects.id, { onDelete: "set null" }),
+  name: varchar("name", { length: 160 }).notNull(),
+  sourceType: varchar("sourceType", { length: 30 }).notNull(),
+  url: varchar("url", { length: 700 }).notNull(),
+  openCount: int("openCount").default(0).notNull(),
+  lastOpenedAt: timestamp("lastOpenedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("favorite_sources_user_idx").on(table.userId),
+  index("favorite_sources_subject_idx").on(table.subjectId),
+]);
+
+export const restSelections = mysqlTable("rest_selections", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  activityKey: varchar("activityKey", { length: 50 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("rest_selections_user_idx").on(table.userId)]);
+
+export const canvasCards = mysqlTable("canvas_cards", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 160 }).notNull(),
+  content: text("content"),
+  cardType: varchar("cardType", { length: 20 }).default("note").notNull(),
+  color: varchar("color", { length: 20 }).default("cream").notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("canvas_cards_user_order_idx").on(table.userId, table.sortOrder)]);
+
+export type UserSetting = typeof userSettings.$inferSelect;
+export type BusinessPlan = typeof businessPlans.$inferSelect;
+export type Organization = typeof organizations.$inferSelect;
+export type OrganizationMember = typeof organizationMembers.$inferSelect;
+export type UserAccessGrant = typeof userAccessGrants.$inferSelect;
+export type BusinessDiscount = typeof businessDiscounts.$inferSelect;
+export type BusinessPaymentMethod = typeof businessPaymentMethods.$inferSelect;
+export type BusinessAuditLog = typeof businessAuditLogs.$inferSelect;
+export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
+export type AcademicProfile = typeof academicProfiles.$inferSelect;
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+export type ReminderEvent = typeof reminderEvents.$inferSelect;
+export type RoomNotificationEvent = typeof roomNotificationEvents.$inferSelect;
+export type AchievementShare = typeof achievementShares.$inferSelect;
+export type AcademicTerm = typeof academicTerms.$inferSelect;
+export type Subject = typeof subjects.$inferSelect;
+export type SubjectItem = typeof subjectItems.$inferSelect;
+export type AcademicExam = typeof academicExams.$inferSelect;
+export type FavoriteSource = typeof favoriteSources.$inferSelect;
+export type StudyRoom = typeof studyRooms.$inferSelect;
+export type StudyRoomGoal = typeof studyRoomGoals.$inferSelect;
+export type StudyRoomMember = typeof studyRoomMembers.$inferSelect;
+export type StudyRoomSession = typeof studyRoomSessions.$inferSelect;
+export type QuranWirdPreference = typeof quranWirdPreferences.$inferSelect;
+export type DailyTask = typeof dailyTasks.$inferSelect;
+export type DailyWorship = typeof dailyWorship.$inferSelect;
+export type FocusSession = typeof focusSessions.$inferSelect;
+export type CanvasCard = typeof canvasCards.$inferSelect;

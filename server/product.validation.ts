@@ -1,0 +1,261 @@
+import { z } from "zod";
+
+export const dateKeyInput = z.object({
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const weeklyProgressInput = z.object({
+  weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const academicTermInput = z.object({
+  title: z.string().trim().min(2).max(120),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+  isCurrent: z.boolean().default(false),
+}).superRefine((value, ctx) => {
+  if (value.endsAt <= value.startsAt) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "نهاية الفصل يجب أن تكون بعد بدايته" });
+});
+
+export const subjectInput = z.object({
+  termId: z.number().int().positive().nullable().optional(),
+  title: z.string().trim().min(2).max(160),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#8e607c"),
+});
+
+export const academicExamInput = z.object({
+  subjectId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(180),
+  scheduledFor: z.coerce.date(),
+  notes: z.string().trim().max(1200).nullable().optional(),
+});
+
+export const subjectItemInput = z.object({
+  subjectId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(180),
+  itemType: z.enum(["lecture", "exam"]),
+  scheduledFor: z.date().nullable().optional(),
+});
+
+export const dailyTaskInput = z.object({
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  title: z.string().trim().min(2).max(220),
+  prayerAnchor: z.enum(["fajr", "dhuhr", "asr", "maghrib", "isha", "anytime"]),
+});
+
+export const taskIdInput = z.object({ id: z.number().int().positive() });
+
+export const worshipInput = z.object({
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fajrDone: z.boolean(),
+  dhuhrDone: z.boolean(),
+  asrDone: z.boolean(),
+  maghribDone: z.boolean(),
+  ishaDone: z.boolean(),
+  wirdPages: z.number().int().min(0).max(200),
+});
+
+export const focusSessionInput = z.object({
+  subjectId: z.number().int().positive().nullable().optional(),
+  subjectItemId: z.number().int().positive().nullable().optional(),
+  activityType: z.enum(["study", "review", "problem_set", "project", "reading", "planning"]).default("study"),
+  goal: z.string().trim().min(2).max(220),
+  durationMinutes: z.number().int().min(5).max(180),
+});
+
+export const restChoiceInput = z.object({ activityKey: z.enum(["water", "stretch", "walk", "breathe", "dhikr"]) });
+
+export const canvasCardInput = z.object({
+  title: z.string().trim().min(1).max(160),
+  content: z.string().trim().max(2000).nullable().optional(),
+  cardType: z.enum(["note", "goal", "link"]),
+  color: z.enum(["cream", "rose", "sage", "plum"]),
+});
+
+export const canvasCardIdInput = z.object({ id: z.number().int().positive() });
+
+export const canvasCardReorderInput = z.object({
+  id: z.number().int().positive(),
+  direction: z.enum(["up", "down"]),
+});
+
+export const favoriteSourceInput = z.object({
+  subjectId: z.number().int().positive().nullable().optional(),
+  name: z.string().trim().min(2).max(160),
+  sourceType: z.enum(["lecture", "reference", "channel", "podcast", "sheikh", "quran", "tool", "team", "other"]),
+  url: z.string().trim().url().max(700),
+});
+
+export const favoriteSourceIdInput = z.object({ id: z.number().int().positive() });
+
+export const studyRoomInput = z.object({
+  subjectId: z.number().int().positive(),
+  roomType: z.enum(["course", "capstone"]).default("course"),
+  title: z.string().trim().min(2).max(160),
+  goal: z.string().trim().min(2).max(220),
+});
+
+export const studyRoomGoalInput = z.object({
+  roomId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(220),
+  dueAt: z.coerce.date().nullable().optional(),
+});
+
+export const studyRoomGoalToggleInput = z.object({
+  roomId: z.number().int().positive(),
+  goalId: z.number().int().positive(),
+});
+
+export const subjectDetailInput = z.object({ subjectId: z.number().int().positive() });
+
+export const studyRoomLeaderInput = z.object({
+  roomId: z.number().int().positive(),
+  userId: z.number().int().positive(),
+  makeLeader: z.boolean(),
+});
+
+export const studyRoomInviteInput = z.object({
+  inviteCode: z.string().trim().regex(/^AJZ-[A-Z0-9]{7}$/),
+});
+
+export const studyRoomIdInput = z.object({
+  roomId: z.number().int().positive(),
+});
+
+export const studyRoomSessionCreateInput = z.object({
+  roomId: z.number().int().positive(),
+  goal: z.string().trim().min(2).max(220),
+  activityType: z.enum(["study", "review", "problem_set", "project", "reading", "planning"]).default("study"),
+  meetingNotes: z.string().trim().max(2000).nullable().optional(),
+  durationMinutes: z.number().int().min(5).max(180),
+});
+
+export const studyRoomSessionActionInput = z.object({
+  roomId: z.number().int().positive(),
+  sessionId: z.number().int().positive(),
+});
+
+export const studyRoomSessionNotesInput = z.object({
+  roomId: z.number().int().positive(),
+  sessionId: z.number().int().positive(),
+  meetingNotes: z.string().trim().max(2000),
+});
+
+
+export const roomNotificationEventIdInput = z.object({
+  id: z.number().int().positive(),
+});
+
+export const achievementShareInput = z.object({
+  achievementId: z.string().trim().min(1).max(80),
+  visibility: z.enum(["private", "link", "public"]),
+});
+
+export const achievementShareTokenInput = z.object({
+  shareToken: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export const hisnChapterInput = z.object({
+  chapterId: z.number().int().min(1).max(30),
+});
+
+export const quranWirdInput = z.object({
+  mode: z.enum(["surah", "juz", "hizb"]),
+  targetNumber: z.number().int().positive(),
+  reciter: z.enum(["minshawi", "husary", "banna"]),
+  openMushaf: z.boolean(),
+});
+
+
+export const unifiedSettingsInput = z.object({
+  theme: z.enum(["light", "dark"]),
+  soundEnabled: z.boolean(),
+  soundVolume: z.number().int().min(0).max(100),
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "primaryColor must be a 6-digit HEX color"),
+  timezone: z.string().trim().min(1).max(80),
+  quran: quranWirdInput,
+  favoriteSheikhName: z.string().trim().max(120).nullable().optional(),
+  favoriteSheikhUrl: z.string().trim().url().max(500).nullable().optional(),
+  favoritePodcastName: z.string().trim().max(120).nullable().optional(),
+  favoritePodcastUrl: z.string().trim().url().max(500).nullable().optional(),
+});
+
+export const adminUserListInput = z.object({
+  search: z.string().trim().max(120).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
+});
+
+export const businessPlanInput = z.object({
+  id: z.number().int().positive().optional(),
+  slug: z.string().trim().regex(/^[a-z0-9-]{2,80}$/),
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(240).nullable().optional(),
+  priceCents: z.number().int().min(0).max(10_000_000),
+  durationDays: z.number().int().min(1).max(3650),
+  isActive: z.boolean(),
+});
+
+export const accessGrantInput = z.object({
+  userId: z.number().int().positive(),
+  planId: z.number().int().positive().nullable().optional(),
+  startsAt: z.coerce.date(),
+  expiresAt: z.coerce.date(),
+  note: z.string().trim().max(240).nullable().optional(),
+  source: z.enum(["paid", "grant", "org"]).default("grant"),
+}).superRefine((value, ctx) => {
+  if (value.expiresAt <= value.startsAt) ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "انتهاء الوصول يجب أن يكون بعد بدايته" });
+});
+
+export const orgInviteInput = z.object({
+  email: z.string().trim().email().max(320),
+});
+
+export const orgMemberInput = z.object({
+  userId: z.number().int().positive(),
+});
+
+export const revokeAccessInput = z.object({ id: z.number().int().positive() });
+
+export const adminRoleInput = z.object({
+  userId: z.number().int().positive(),
+  makeAdmin: z.boolean(),
+});
+
+export const checkoutInput = z.object({
+  planId: z.number().int().positive(),
+  provider: z.enum(["instapay", "vodafone_cash"]),
+  transferReference: z.string().trim().min(4).max(80),
+  discountCode: z.string().trim().regex(/^[A-Z0-9_-]{2,40}$/).optional(),
+});
+
+export const previewCheckoutInput = z.object({
+  planId: z.number().int().positive(),
+  discountCode: z.string().trim().regex(/^[A-Z0-9_-]{2,40}$/).optional(),
+});
+
+export const reviewOrderInput = z.object({
+  id: z.number().int().positive(),
+  decision: z.enum(["confirmed", "rejected"]),
+  note: z.string().trim().max(240).nullable().optional(),
+});
+
+export const paymentMethodInput = z.object({
+  provider: z.enum(["instapay", "vodafone_cash"]),
+  isEnabled: z.boolean(),
+  accountNumber: z.string().trim().min(8).max(32),
+  notes: z.string().trim().max(240).nullable().optional(),
+});
+
+export const businessDiscountInput = z.object({
+  id: z.number().int().positive().optional(),
+  code: z.string().trim().regex(/^[A-Z0-9_-]{2,40}$/),
+  name: z.string().trim().min(2).max(120),
+  discountType: z.enum(["percent", "fixed"]),
+  value: z.number().int().min(1).max(100_000_000),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+  isActive: z.boolean(),
+}).superRefine((input, ctx) => {
+  if (input.endsAt <= input.startsAt) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "انتهاء العرض يجب أن يكون بعد بدايته" });
+  if (input.discountType === "percent" && input.value > 100) ctx.addIssue({ code: "custom", path: ["value"], message: "الخصم النسبي لا يتجاوز 100%" });
+});

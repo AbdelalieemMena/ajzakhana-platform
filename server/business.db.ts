@@ -1,0 +1,543 @@
+import { and, count, desc, eq, gt, gte, inArray, like, lte, or } from "drizzle-orm";
+import {
+  businessAuditLogs,
+  businessDiscounts,
+  businessPaymentMethods,
+  businessPlans,
+  organizationMembers,
+  organizations,
+  subscriptionOrders,
+  userAccessGrants,
+  users,
+} from "../drizzle/schema";
+import { getDb } from "./db";
+import {
+  applyDiscountAmount,
+  canUseStudyRooms,
+  CURRENT_USERS_NOTICE_EMAIL,
+  DEFAULT_SAAS_PLANS,
+  grantWindowFromDuration,
+  isDiscountWindowOpen,
+  isRoomsGracePeriod,
+  ORG_SEAT_LIMIT,
+} from "./saas";
+
+export const ROOT_ADMIN_EMAIL = "abmena333@gmail.com";
+
+export const PAYMENT_METHOD_DEFAULTS = [
+  {
+    provider: "instapay" as const,
+    displayName: "InstaPay",
+    accountNumber: "01154061733",
+    isEnabled: true,
+    notes: "حوّل المبلغ ثم أرسل رقم العملية من داخل أجزخانة.",
+  },
+  {
+    provider: "vodafone_cash" as const,
+    displayName: "Vodafone Cash",
+    accountNumber: "01032868503",
+    isEnabled: true,
+    notes: "حوّل المبلغ ثم أرسل رقم العملية من داخل أجزخانة.",
+  },
+];
+
+export function isAccessGrantActive(grant: { startsAt: Date; expiresAt: Date; isRevoked: boolean }, now = new Date()) {
+  return !grant.isRevoked && grant.startsAt <= now && grant.expiresAt > now;
+}
+
+async function writeAudit(input: {
+  actorUserId: number;
+  action: string;
+  targetType: string;
+  targetId?: number | null;
+  metadata?: Record<string, unknown>;
+}, tx?: any) {
+  const executor = tx ?? await getDb();
+  if (!executor) throw new Error("Database unavailable");
+  await executor.insert(businessAuditLogs).values({
+    actorUserId: input.actorUserId,
+    action: input.action,
+    targetType: input.targetType,
+    targetId: input.targetId ?? null,
+    metadata: input.metadata ? JSON.stringify(input.metadata) : null,
+  });
+}
+
+export async function getUnifiedBusinessOverview() {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const [userRows, planRows, discountRows, grantRows, paymentRows, auditRows, orderRows] = await Promise.all([
+    db.select({ id: users.id, openId: users.openId, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).orderBy(desc(users.lastSignedIn)).limit(100),
+    db.select().from(businessPlans).orderBy(desc(businessPlans.updatedAt)),
+    db.select().from(businessDiscounts).orderBy(desc(businessDiscounts.updatedAt)),
+    db.select().from(userAccessGrants).orderBy(desc(userAccessGrants.createdAt)).limit(200),
+    db.select().from(businessPaymentMethods).orderBy(businessPaymentMethods.id),
+    db.select().from(businessAuditLogs).orderBy(desc(businessAuditLogs.createdAt)).limit(20),
+    db.select().from(subscriptionOrders).orderBy(desc(subscriptionOrders.createdAt)).limit(100),
+  ]);
+
+  const [userCountRows, activeUserCountRows, activeGrantCountRows, pendingOrderCountRows] = await Promise.all([
+    db.select({ value: count() }).from(users),
+    db.select({ value: count() }).from(users).where(gte(users.lastSignedIn, thirtyDaysAgo)),
+    db.select({ value: count() }).from(userAccessGrants).where(and(eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))),
+    db.select({ value: count() }).from(subscriptionOrders).where(eq(subscriptionOrders.status, "pending")),
+  ]);
+  const plansById = new Map(planRows.map((plan) => [plan.id, plan]));
+  const accessByUserId = new Map<number, typeof grantRows[number]>();
+  for (const grant of grantRows) {
+    const current = accessByUserId.get(grant.userId);
+    if (!current || (isAccessGrantActive(grant, now) && !isAccessGrantActive(current, now)) || grant.expiresAt > current.expiresAt) accessByUserId.set(grant.userId, grant);
+  }
+
+  const userSummaries = userRows.map((user) => {
+    const grant = accessByUserId.get(user.id);
+    return {
+      ...user,
+      access: grant ? { ...grant, plan: grant.planId ? plansById.get(grant.planId) ?? null : null, active: isAccessGrantActive(grant, now) } : null,
+    };
+  });
+  const activeGrants = grantRows.filter((grant) => isAccessGrantActive(grant, now));
+  const payments = PAYMENT_METHOD_DEFAULTS.map((fallback) => {
+    const stored = paymentRows.find((row) => row.provider === fallback.provider);
+    return { ...fallback, ...(stored ?? {}), isEnabled: stored?.isEnabled ?? fallback.isEnabled };
+  });
+
+  return {
+    metrics: {
+      totalUsers: Number(userCountRows[0]?.value ?? 0),
+      activeUsers30d: Number(activeUserCountRows[0]?.value ?? 0),
+      activeAccess: Number(activeGrantCountRows[0]?.value ?? activeGrants.length),
+      configuredPlans: planRows.filter((plan) => plan.isActive).length,
+      activeDiscounts: discountRows.filter((discount) => discount.isActive && discount.startsAt <= now && discount.endsAt > now).length,
+      pendingOrders: Number(pendingOrderCountRows[0]?.value ?? 0),
+    },
+    users: userSummaries,
+    plans: planRows,
+    discounts: discountRows,
+    orders: orderRows.map((order) => ({
+      ...order,
+      plan: plansById.get(order.planId) ?? null,
+      user: userRows.find((user) => user.id === order.userId) ?? null,
+    })),
+    paymentMethods: payments,
+    audit: auditRows,
+  };
+}
+
+export async function listBusinessUsers(search?: string, limit = 50) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const normalized = search?.trim();
+  const condition = normalized
+    ? or(like(users.name, `%${normalized}%`), like(users.email, `%${normalized}%`), like(users.openId, `%${normalized}%`))
+    : undefined;
+  const userRows = await db.select({ id: users.id, name: users.name, email: users.email, openId: users.openId, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).where(condition).orderBy(desc(users.lastSignedIn)).limit(limit);
+  const grantRows = userRows.length
+    ? await db.select().from(userAccessGrants).where(or(...userRows.map((user) => eq(userAccessGrants.userId, user.id)))).orderBy(desc(userAccessGrants.expiresAt))
+    : [];
+  const planRows = await db.select().from(businessPlans);
+  const plansById = new Map(planRows.map((plan) => [plan.id, plan]));
+  const now = new Date();
+  return userRows.map((user) => {
+    const grants = grantRows.filter((grant) => grant.userId === user.id);
+    const grant = grants.find((item) => isAccessGrantActive(item, now)) ?? grants[0] ?? null;
+    return { ...user, access: grant ? { ...grant, active: isAccessGrantActive(grant, now), plan: grant.planId ? plansById.get(grant.planId) ?? null : null } : null };
+  });
+}
+
+export async function saveBusinessPlan(input: {
+  actorUserId: number;
+  id?: number;
+  slug: string;
+  name: string;
+  description?: string | null;
+  priceCents: number;
+  durationDays: number;
+  isActive: boolean;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  let id = input.id;
+  await db.transaction(async (tx) => {
+    if (input.id) {
+      await tx.update(businessPlans).set({ slug: input.slug, name: input.name, description: input.description ?? null, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive }).where(eq(businessPlans.id, input.id));
+    } else {
+      const result = await tx.insert(businessPlans).values({ slug: input.slug, name: input.name, description: input.description ?? null, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive });
+      id = Number(result[0].insertId);
+    }
+    await writeAudit({ actorUserId: input.actorUserId, action: input.id ? "update_plan" : "create_plan", targetType: "business_plan", targetId: id, metadata: { slug: input.slug, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive } }, tx);
+  });
+  return (await db.select().from(businessPlans).where(eq(businessPlans.id, id!)).limit(1))[0];
+}
+
+export async function saveAccessGrant(input: {
+  actorUserId: number;
+  userId: number;
+  planId?: number | null;
+  startsAt: Date;
+  expiresAt: Date;
+  note?: string | null;
+  source?: "paid" | "grant" | "org";
+  organizationId?: number | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.transaction(async (tx) => {
+    const target = (await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1))[0];
+    if (!target) throw new Error("User not found");
+    if (input.planId) {
+      const plan = (await tx.select({ id: businessPlans.id }).from(businessPlans).where(eq(businessPlans.id, input.planId)).limit(1))[0];
+      if (!plan) throw new Error("Plan not found");
+    }
+    const result = await tx.insert(userAccessGrants).values({
+      userId: input.userId,
+      planId: input.planId ?? null,
+      organizationId: input.organizationId ?? null,
+      source: input.source ?? "grant",
+      startsAt: input.startsAt,
+      expiresAt: input.expiresAt,
+      note: input.note ?? null,
+      createdBy: input.actorUserId,
+    });
+    await writeAudit({ actorUserId: input.actorUserId, action: input.source === "grant" ? "grant_scholarship" : "grant_access", targetType: "user_access_grant", targetId: Number(result[0].insertId), metadata: { userId: input.userId, planId: input.planId ?? null, source: input.source ?? "grant", startsAt: input.startsAt.toISOString(), expiresAt: input.expiresAt.toISOString(), note: input.note ?? null } }, tx);
+  });
+  return { success: true } as const;
+}
+
+export async function revokeAccessGrant(actorUserId: number, grantId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const grant = (await db.select().from(userAccessGrants).where(eq(userAccessGrants.id, grantId)).limit(1))[0];
+  if (!grant) throw new Error("Access grant not found");
+  await db.transaction(async (tx) => {
+    await tx.update(userAccessGrants).set({ isRevoked: true }).where(eq(userAccessGrants.id, grantId));
+    await writeAudit({ actorUserId, action: "revoke_access", targetType: "user_access_grant", targetId: grantId, metadata: { userId: grant.userId } }, tx);
+  });
+  return { success: true } as const;
+}
+
+export async function saveBusinessDiscount(input: {
+  actorUserId: number;
+  id?: number;
+  code: string;
+  name: string;
+  discountType: "percent" | "fixed";
+  value: number;
+  startsAt: Date;
+  endsAt: Date;
+  isActive: boolean;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  let id = input.id;
+  await db.transaction(async (tx) => {
+    if (input.id) {
+      await tx.update(businessDiscounts).set({ code: input.code, name: input.name, discountType: input.discountType, value: input.value, startsAt: input.startsAt, endsAt: input.endsAt, isActive: input.isActive }).where(eq(businessDiscounts.id, input.id));
+    } else {
+      const result = await tx.insert(businessDiscounts).values({ code: input.code, name: input.name, discountType: input.discountType, value: input.value, startsAt: input.startsAt, endsAt: input.endsAt, isActive: input.isActive, createdBy: input.actorUserId });
+      id = Number(result[0].insertId);
+    }
+    await writeAudit({ actorUserId: input.actorUserId, action: input.id ? "update_discount" : "create_discount", targetType: "business_discount", targetId: id, metadata: { code: input.code, discountType: input.discountType, value: input.value, startsAt: input.startsAt.toISOString(), endsAt: input.endsAt.toISOString(), isActive: input.isActive } }, tx);
+  });
+  return (await db.select().from(businessDiscounts).where(eq(businessDiscounts.id, id!)).limit(1))[0];
+}
+
+export function isRootAdmin(user: { email: string | null | undefined }) {
+  return user.email?.trim().toLowerCase() === ROOT_ADMIN_EMAIL;
+}
+
+export async function setAdminRole(input: { actorUserId: number; targetUserId: number; makeAdmin: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.transaction(async (tx) => {
+    const target = (await tx.select({ id: users.id, email: users.email, role: users.role }).from(users).where(eq(users.id, input.targetUserId)).limit(1))[0];
+    if (!target) throw new Error("User not found");
+    if (target.email?.trim().toLowerCase() === ROOT_ADMIN_EMAIL && !input.makeAdmin) throw new Error("Root admin cannot be demoted");
+    await tx.update(users).set({ role: input.makeAdmin ? "admin" : "user" }).where(eq(users.id, input.targetUserId));
+    await writeAudit({ actorUserId: input.actorUserId, action: input.makeAdmin ? "promote_admin" : "revoke_admin", targetType: "user", targetId: target.id, metadata: { email: target.email, role: input.makeAdmin ? "admin" : "user" } }, tx);
+  });
+  return { success: true } as const;
+}
+
+export async function getUserAccessStatus(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const now = new Date();
+  const rows = await db.select({ grant: userAccessGrants, plan: businessPlans }).from(userAccessGrants).leftJoin(businessPlans, eq(userAccessGrants.planId, businessPlans.id)).where(and(eq(userAccessGrants.userId, userId), eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))).orderBy(desc(userAccessGrants.expiresAt));
+  return rows[0] ? { ...rows[0].grant, plan: rows[0].plan } : null;
+}
+
+export async function ensureDefaultSaasPlans() {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  for (const plan of DEFAULT_SAAS_PLANS) {
+    const existing = (await db.select({ id: businessPlans.id }).from(businessPlans).where(eq(businessPlans.slug, plan.slug)).limit(1))[0];
+    if (existing) {
+      await db.update(businessPlans).set({
+        name: plan.name,
+        description: plan.description,
+        priceCents: plan.priceCents,
+        durationDays: plan.durationDays,
+        kind: plan.kind,
+        seatLimit: plan.seatLimit,
+        isActive: true,
+      }).where(eq(businessPlans.id, existing.id));
+    } else {
+      await db.insert(businessPlans).values({
+        slug: plan.slug,
+        name: plan.name,
+        description: plan.description,
+        priceCents: plan.priceCents,
+        durationDays: plan.durationDays,
+        kind: plan.kind,
+        seatLimit: plan.seatLimit,
+        isActive: true,
+      });
+    }
+  }
+  for (const method of PAYMENT_METHOD_DEFAULTS) {
+    const existing = (await db.select({ id: businessPaymentMethods.id }).from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, method.provider)).limit(1))[0];
+    if (existing) {
+      await db.update(businessPaymentMethods).set({
+        displayName: method.displayName,
+        accountNumber: method.accountNumber,
+        isEnabled: true,
+        notes: method.notes,
+      }).where(eq(businessPaymentMethods.id, existing.id));
+    } else {
+      await db.insert(businessPaymentMethods).values(method);
+    }
+  }
+}
+
+const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
+
+export async function getPublicBillingCatalog() {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await ensureDefaultSaasPlans();
+  const now = new Date();
+  const [planRows, discountRows, paymentRows] = await Promise.all([
+    db.select().from(businessPlans).where(eq(businessPlans.isActive, true)),
+    db.select().from(businessDiscounts),
+    db.select().from(businessPaymentMethods),
+  ]);
+  const payments = PAYMENT_METHOD_DEFAULTS.map((fallback) => {
+    const stored = paymentRows.find((row) => row.provider === fallback.provider);
+    return { ...fallback, ...(stored ?? {}), isEnabled: stored?.isEnabled ?? fallback.isEnabled };
+  }).filter((method) => method.isEnabled);
+  const activeDiscounts = discountRows.filter((discount) => isDiscountWindowOpen(discount, now));
+  const ordered = DEFAULT_SAAS_PLANS.map((seed) => planRows.find((row) => row.slug === seed.slug)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+  return {
+    plans: ordered.length ? ordered : planRows,
+    paymentMethods: payments,
+    discounts: activeDiscounts.map((discount) => ({ code: discount.code, name: discount.name, discountType: discount.discountType, value: discount.value })),
+    graceUntil: ROOMS_PAID_STARTS_AT_ISO,
+    roomsStillOpen: isRoomsGracePeriod(now),
+  };
+}
+
+export async function previewCheckoutAmount(planId: number, discountCode?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const plan = (await db.select().from(businessPlans).where(and(eq(businessPlans.id, planId), eq(businessPlans.isActive, true))).limit(1))[0];
+  if (!plan) throw new Error("Plan not found");
+  let discount = null as typeof businessDiscounts.$inferSelect | null;
+  if (discountCode) {
+    discount = (await db.select().from(businessDiscounts).where(eq(businessDiscounts.code, discountCode)).limit(1))[0] ?? null;
+  }
+  const amountCents = applyDiscountAmount(plan.priceCents, discount);
+  return { plan, discount: discount && isDiscountWindowOpen(discount) ? discount : null, amountCents };
+}
+
+export async function submitSubscriptionOrder(input: {
+  userId: number;
+  planId: number;
+  provider: "instapay" | "vodafone_cash";
+  transferReference: string;
+  discountCode?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const catalog = await getPublicBillingCatalog();
+  const method = catalog.paymentMethods.find((item) => item.provider === input.provider);
+  if (!method) throw new Error("Payment method is not enabled");
+  const pending = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(and(eq(subscriptionOrders.userId, input.userId), eq(subscriptionOrders.status, "pending"))).limit(1))[0];
+  if (pending) throw new Error("لديك طلب قيد المراجعة. انتظر التأكيد أو راسل الدعم.");
+  const preview = await previewCheckoutAmount(input.planId, input.discountCode);
+  const result = await db.insert(subscriptionOrders).values({
+    userId: input.userId,
+    planId: preview.plan.id,
+    discountId: preview.discount?.id ?? null,
+    provider: input.provider,
+    status: "pending",
+    amountCents: preview.amountCents,
+    currency: preview.plan.currency,
+    transferReference: input.transferReference,
+  });
+  return { id: Number(result[0].insertId), amountCents: preview.amountCents, plan: preview.plan };
+}
+
+export async function listMySubscriptionOrders(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const orders = await db.select().from(subscriptionOrders).where(eq(subscriptionOrders.userId, userId)).orderBy(desc(subscriptionOrders.createdAt)).limit(20);
+  const planRows = await db.select().from(businessPlans);
+  const plansById = new Map(planRows.map((plan) => [plan.id, plan]));
+  return orders.map((order) => ({ ...order, plan: plansById.get(order.planId) ?? null }));
+}
+
+async function ensureOwnedOrganization(tx: any, ownerUserId: number, ownerName: string | null) {
+  const existing = (await tx.select().from(organizations).where(eq(organizations.ownerUserId, ownerUserId)).limit(1))[0];
+  if (existing) return existing;
+  const inserted = await tx.insert(organizations).values({
+    name: ownerName ? `دائرة ${ownerName}` : "دائرة المذاكرة",
+    ownerUserId,
+  });
+  const organizationId = Number(inserted[0].insertId);
+  await tx.insert(organizationMembers).values({ organizationId, userId: ownerUserId, role: "owner" });
+  return (await tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1))[0];
+}
+
+export async function reviewSubscriptionOrder(input: {
+  actorUserId: number;
+  id: number;
+  decision: "confirmed" | "rejected";
+  note?: string | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.transaction(async (tx) => {
+    const order = (await tx.select().from(subscriptionOrders).where(eq(subscriptionOrders.id, input.id)).limit(1))[0];
+    if (!order) throw new Error("Order not found");
+    if (order.status !== "pending") throw new Error("Order already reviewed");
+    await tx.update(subscriptionOrders).set({
+      status: input.decision,
+      note: input.note ?? order.note,
+      reviewedBy: input.actorUserId,
+      reviewedAt: new Date(),
+    }).where(eq(subscriptionOrders.id, input.id));
+    if (input.decision === "confirmed") {
+      const plan = (await tx.select().from(businessPlans).where(eq(businessPlans.id, order.planId)).limit(1))[0];
+      if (!plan) throw new Error("Plan not found");
+      const window = grantWindowFromDuration(plan.durationDays);
+      const buyer = (await tx.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, order.userId)).limit(1))[0];
+      let organizationId: number | null = null;
+      let source: "paid" | "org" = "paid";
+      if (plan.kind === "organization") {
+        const org = await ensureOwnedOrganization(tx, order.userId, buyer?.name ?? null);
+        organizationId = org.id;
+        source = "org";
+      }
+      await tx.insert(userAccessGrants).values({
+        userId: order.userId,
+        planId: plan.id,
+        organizationId,
+        source,
+        startsAt: window.startsAt,
+        expiresAt: window.expiresAt,
+        note: "تفعيل بعد تأكيد التحويل",
+        createdBy: input.actorUserId,
+      });
+    }
+    await writeAudit({ actorUserId: input.actorUserId, action: input.decision === "confirmed" ? "confirm_order" : "reject_order", targetType: "subscription_order", targetId: input.id, metadata: { userId: order.userId, decision: input.decision, note: input.note ?? null } }, tx);
+  });
+  return { success: true } as const;
+}
+
+export async function getRoomAccessSnapshot(userId: number, role: string) {
+  const now = new Date();
+  const grace = isRoomsGracePeriod(now);
+  if (role === "admin") {
+    return { allowed: true, reason: "admin" as const, grace, expiresAt: null as Date | null, source: null as string | null, label: "وصول إداري" };
+  }
+  const entitlement = await resolveActiveEntitlement(userId, now);
+  const allowed = canUseStudyRooms({ isAdmin: false, hasActiveEntitlement: Boolean(entitlement), now });
+  let label = "الغرف مفتوحة حتى 1 نوفمبر";
+  if (!grace && !allowed) label = "تحتاج اشتراك غرف أو منحة أجزخانة";
+  if (entitlement?.source === "grant") label = "وصول الغرف: منحة أجزخانة";
+  if (entitlement?.source === "paid") label = "اشتراك فردي ساري";
+  if (entitlement?.source === "org") label = "وصول ضمن دائرة المذاكرة";
+  return {
+    allowed,
+    reason: grace ? "grace" as const : entitlement ? "entitlement" as const : "paywall" as const,
+    grace,
+    expiresAt: entitlement?.expiresAt ?? (grace ? new Date(ROOMS_PAID_STARTS_AT_ISO) : null),
+    source: entitlement?.source ?? null,
+    label,
+  };
+}
+
+async function resolveActiveEntitlement(userId: number, now = new Date()) {
+  const db = await getDb();
+  if (!db) return null;
+  const personal = (await db.select().from(userAccessGrants).where(and(eq(userAccessGrants.userId, userId), eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))).orderBy(desc(userAccessGrants.expiresAt)).limit(1))[0];
+  if (personal) return personal;
+  const memberships = await db.select({ organizationId: organizationMembers.organizationId }).from(organizationMembers).where(eq(organizationMembers.userId, userId));
+  if (!memberships.length) return null;
+  const orgIds = memberships.map((row) => row.organizationId);
+  const orgGrant = (await db.select().from(userAccessGrants).where(and(inArray(userAccessGrants.organizationId, orgIds), eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))).orderBy(desc(userAccessGrants.expiresAt)).limit(1))[0];
+  return orgGrant ?? null;
+}
+
+export async function userHasRoomAccess(userId: number, role: string) {
+  const snapshot = await getRoomAccessSnapshot(userId, role);
+  return snapshot.allowed;
+}
+
+export async function getMyOrganization(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const membership = (await db.select().from(organizationMembers).where(eq(organizationMembers.userId, userId)).limit(1))[0];
+  if (!membership) return null;
+  const org = (await db.select().from(organizations).where(eq(organizations.id, membership.organizationId)).limit(1))[0];
+  if (!org) return null;
+  const members = await db.select({
+    id: organizationMembers.id,
+    userId: organizationMembers.userId,
+    role: organizationMembers.role,
+    name: users.name,
+    email: users.email,
+  }).from(organizationMembers).leftJoin(users, eq(users.id, organizationMembers.userId)).where(eq(organizationMembers.organizationId, org.id));
+  return { ...org, myRole: membership.role, seatLimit: ORG_SEAT_LIMIT, members };
+}
+
+export async function inviteOrganizationMember(ownerUserId: number, email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const normalized = email.trim().toLowerCase();
+  await db.transaction(async (tx) => {
+    const org = (await tx.select().from(organizations).where(eq(organizations.ownerUserId, ownerUserId)).limit(1))[0];
+    if (!org) throw new Error("أنشئ اشتراك مؤسسة أولًا حتى تدعو رفاقك.");
+    const memberCount = (await tx.select({ value: count() }).from(organizationMembers).where(eq(organizationMembers.organizationId, org.id)))[0];
+    if (Number(memberCount?.value ?? 0) >= ORG_SEAT_LIMIT) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
+    const target = (await tx.select().from(users).where(eq(users.email, normalized)).limit(1))[0];
+    if (!target) throw new Error("لا يوجد حساب بهذا البريد بعد. اطلب من رفيقك إنشاء حساب أولًا.");
+    const already = (await tx.select({ id: organizationMembers.id }).from(organizationMembers).where(and(eq(organizationMembers.organizationId, org.id), eq(organizationMembers.userId, target.id))).limit(1))[0];
+    if (already) throw new Error("هذا الحساب داخل الدائرة بالفعل.");
+    await tx.insert(organizationMembers).values({ organizationId: org.id, userId: target.id, role: "member" });
+    await writeAudit({ actorUserId: ownerUserId, action: "invite_org_member", targetType: "organization", targetId: org.id, metadata: { invitedUserId: target.id, email: normalized } }, tx);
+  });
+  return { success: true } as const;
+}
+
+export async function removeOrganizationMember(ownerUserId: number, memberUserId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const org = (await db.select().from(organizations).where(eq(organizations.ownerUserId, ownerUserId)).limit(1))[0];
+  if (!org) throw new Error("Organization not found");
+  if (memberUserId === ownerUserId) throw new Error("لا يمكن إزالة مالك الدائرة.");
+  await db.delete(organizationMembers).where(and(eq(organizationMembers.organizationId, org.id), eq(organizationMembers.userId, memberUserId)));
+  return { success: true } as const;
+}
+
+export async function exportLaunchNoticeAudience() {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.select({ email: users.email, name: users.name }).from(users);
+  const emails = Array.from(new Set(rows.map((row) => row.email?.trim().toLowerCase()).filter((email): email is string => Boolean(email))));
+  return { emails, count: emails.length, ...CURRENT_USERS_NOTICE_EMAIL };
+}
+

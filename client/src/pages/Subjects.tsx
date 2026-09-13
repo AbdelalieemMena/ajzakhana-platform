@@ -1,0 +1,98 @@
+import { useState } from "react";
+import { BookOpen, CalendarDays, Check, ClipboardList, Plus, TimerReset, Trophy } from "lucide-react";
+import { Link } from "wouter";
+import { toast } from "sonner";
+import DashboardLayout from "@/components/DashboardLayout";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { trpc } from "@/lib/trpc";
+import { formatLinkedFocusSession } from "@/lib/productPresentation";
+
+const activityLabels: Record<string, string> = {
+  study: "مذاكرة",
+  review: "مراجعة",
+  problem_set: "حل مسائل",
+  project: "مشروع",
+  reading: "قراءة",
+  planning: "تخطيط",
+};
+
+function toDateTime(value: string) {
+  return value ? new Date(`${value}T12:00:00`) : new Date();
+}
+
+export default function Subjects() {
+  const { user } = useAuth();
+  const utils = trpc.useUtils();
+  const study = trpc.product.study.list.useQuery(undefined, { enabled: Boolean(user) });
+  const terms = trpc.product.academic.terms.useQuery(undefined, { enabled: Boolean(user) });
+  const exams = trpc.product.academic.exams.useQuery(undefined, { enabled: Boolean(user) });
+  const addTerm = trpc.product.academic.addTerm.useMutation({ onSuccess: () => { utils.product.academic.terms.invalidate(); toast.success("أُضيف الفصل الدراسي."); } });
+  const addSubject = trpc.product.study.addSubject.useMutation({ onSuccess: () => { utils.product.study.list.invalidate(); toast.success("أُضيفت المادة."); } });
+  const addExam = trpc.product.academic.addExam.useMutation({ onSuccess: () => { utils.product.academic.exams.invalidate(); utils.product.study.list.invalidate(); toast.success("تم تسجيل الامتحان."); } });
+  const addItem = trpc.product.study.addItem.useMutation({ onSuccess: () => utils.product.study.list.invalidate() });
+  const toggleItem = trpc.product.study.toggleItem.useMutation({ onSuccess: () => utils.product.study.list.invalidate() });
+  const toggleExam = trpc.product.academic.toggleExam.useMutation({ onSuccess: () => { utils.product.academic.exams.invalidate(); utils.product.study.list.invalidate(); } });
+
+  const [termTitle, setTermTitle] = useState("");
+  const [termStartsAt, setTermStartsAt] = useState("");
+  const [termEndsAt, setTermEndsAt] = useState("");
+  const [termCurrent, setTermCurrent] = useState(true);
+  const [subjectTitle, setSubjectTitle] = useState("");
+  const [subjectTermId, setSubjectTermId] = useState("");
+  const [activeSubjectId, setActiveSubjectId] = useState<number | null>(null);
+  const [itemTitle, setItemTitle] = useState("");
+  const [itemType, setItemType] = useState<"lecture" | "exam">("lecture");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [examSubjectId, setExamSubjectId] = useState("");
+  const [examTitle, setExamTitle] = useState("");
+  const [examDate, setExamDate] = useState("");
+  const [examNotes, setExamNotes] = useState("");
+
+  const createTerm = () => {
+    if (!termTitle.trim() || !termStartsAt || !termEndsAt) return toast.error("أكمل اسم الفصل وتاريخيه أولًا.");
+    addTerm.mutate({ title: termTitle, startsAt: toDateTime(termStartsAt), endsAt: toDateTime(termEndsAt), isCurrent: termCurrent });
+    setTermTitle(""); setTermStartsAt(""); setTermEndsAt("");
+  };
+  const createSubject = () => {
+    if (!subjectTitle.trim()) return toast.error("اكتب اسم المادة أولًا.");
+    addSubject.mutate({ title: subjectTitle, termId: subjectTermId ? Number(subjectTermId) : null, color: "#705466" });
+    setSubjectTitle("");
+  };
+  const createItem = (subjectId: number) => {
+    if (!itemTitle.trim()) return;
+    addItem.mutate({ subjectId, title: itemTitle, itemType, scheduledFor: scheduledDate ? toDateTime(scheduledDate) : null });
+    setItemTitle(""); setScheduledDate("");
+  };
+  const createExam = () => {
+    if (!examSubjectId || !examTitle.trim() || !examDate) return toast.error("أكمل المادة واسم الامتحان وموعده.");
+    addExam.mutate({ subjectId: Number(examSubjectId), title: examTitle, scheduledFor: toDateTime(examDate), notes: examNotes.trim() || null });
+    setExamTitle(""); setExamDate(""); setExamNotes("");
+  };
+
+  if (user && (study.isLoading || terms.isLoading || exams.isLoading)) return <DashboardLayout><LoadingState /></DashboardLayout>;
+  if (user && (study.isError || terms.isError || exams.isError)) return <DashboardLayout><ErrorState retry={() => { void study.refetch(); void terms.refetch(); void exams.refetch(); }} /></DashboardLayout>;
+
+  return <DashboardLayout><main className="mx-auto max-w-6xl space-y-7" dir="rtl">
+    <header className="relative overflow-hidden rounded-[2.4rem] border border-[#9b7b3d]/20 bg-[linear-gradient(135deg,#ead9dd_0%,#ead9dd_52%,#ead9dd_100%)] p-7 shadow-[0_22px_65px_rgba(55,25,49,.1)] dark:border-white/10 dark:bg-[linear-gradient(135deg,#371931_0%,#5b334f_55%,#371931_100%)] sm:p-9">
+      <div className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full border border-[#9b7b3d]/25" />
+      <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-sm font-bold text-[#9b7b3d]">مذاكرتي</p><h1 className="mt-2 font-display text-5xl leading-tight text-[#371931] dark:text-[#fff3e5]">خريطة فصلك الدراسي.</h1><p className="mt-2 max-w-xl text-[#705466] dark:text-[#fff3e5]">اربط المواد بالامتحانات والجلسات، حتى تعرف ما أنجزته وما يستحق خطوتك التالية.</p></div><div className="flex items-center gap-2 text-xs font-bold text-[#5b334f] dark:text-[#9b7b3d]"><span className="h-2 w-2 rounded-full bg-[#5b334f]" /> {study.data?.length ?? 0} مواد · {exams.data?.length ?? 0} امتحانات</div></div>
+    </header>
+
+    <section className="grid gap-5 lg:grid-cols-[.9fr_1.1fr]">
+      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/50 p-5 dark:border-white/10 dark:bg-white/5">
+        <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ead9dd] text-[#705466]"><CalendarDays className="h-5 w-5" /></span><div><p className="text-xs font-bold text-[#9b7b3d]">الإطار الأكاديمي</p><h2 className="font-display text-2xl text-[#371931] dark:text-[#fff3e5]">فصولك الدراسية</h2></div></div>
+        <div className="mt-4 space-y-2">{terms.data?.length ? terms.data.map((term) => <div key={term.id} className={`flex items-center justify-between rounded-xl px-3 py-2.5 ${term.isCurrent ? "bg-[#371931] text-[#fff3e5]" : "bg-[#ead9dd] text-[#5b334f] dark:bg-white/10 dark:text-[#fff3e5]"}`}><div><p className="font-bold">{term.title}</p><p className="mt-1 text-[11px] opacity-75">{new Date(term.startsAt).toLocaleDateString("ar-EG")} — {new Date(term.endsAt).toLocaleDateString("ar-EG")}</p></div>{term.isCurrent ? <span className="rounded-full bg-[#9b7b3d] px-2 py-1 text-[10px] font-bold text-[#371931]">الحالي</span> : null}</div>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-3 text-center text-xs text-[#705466]">أضف أول فصل لتبني خريطتك.</p>}</div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr]"><input value={termTitle} onChange={(event) => setTermTitle(event.target.value)} placeholder="مثال: خريف 2026" className="min-w-0 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><label className="flex items-center gap-2 rounded-xl bg-[#ead9dd] px-3 text-xs font-bold text-[#705466] dark:bg-white/10 dark:text-[#fff3e5]"><input type="checkbox" checked={termCurrent} onChange={(event) => setTermCurrent(event.target.checked)} /> الفصل الحالي</label><input type="date" value={termStartsAt} onChange={(event) => setTermStartsAt(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><input type="date" value={termEndsAt} onChange={(event) => setTermEndsAt(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /></div>
+        <button onClick={createTerm} className="mt-3 min-h-11 w-full rounded-xl bg-[#371931] px-4 py-2.5 text-sm font-bold text-[#fff3e5] transition hover:-translate-y-0.5">إضافة فصل دراسي</button>
+      </section>
+      <section className="rounded-[2rem] border border-[#371931]/10 bg-[#371931] p-5 text-[#fff3e5] shadow-[0_18px_50px_rgba(55,25,49,.14)]"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-[#9b7b3d]"><Plus className="h-5 w-5" /></span><div><p className="text-xs font-bold text-[#9b7b3d]">مادة جديدة</p><h2 className="font-display text-2xl">ابدأ بمادة واحدة</h2></div></div><div className="mt-5 grid gap-2 sm:grid-cols-[1fr_.8fr_auto]"><input value={subjectTitle} onChange={(event) => setSubjectTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createSubject()} placeholder="اسم المادة" className="min-w-0 rounded-xl border border-white/15 bg-white/10 px-3 py-3 text-sm text-[#fff3e5] outline-none placeholder:text-[#fff3e5]" /><select value={subjectTermId} onChange={(event) => setSubjectTermId(event.target.value)} className="rounded-xl border border-white/15 bg-white/10 px-3 py-3 text-sm text-[#fff3e5] outline-none"><option value="">بدون فصل محدد</option>{terms.data?.map((term) => <option className="text-[#371931]" key={term.id} value={term.id}>{term.title}</option>)}</select><button onClick={createSubject} className="min-h-11 rounded-xl bg-[#9b7b3d] px-4 py-2.5 text-sm font-bold text-[#371931] transition hover:-translate-y-0.5">أضف المادة</button></div><p className="mt-4 text-sm leading-6 text-[#fff3e5]">كل مادة تصبح مساحة تجمع المحاضرات والامتحانات ووقت التركيز، بدل أن تبقى قائمة منفصلة.</p></section>
+    </section>
+
+    <section className="rounded-[2rem] border border-[#371931]/10 bg-white/50 p-5 dark:border-white/10 dark:bg-white/5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ead9dd] text-[#705466]"><ClipboardList className="h-5 w-5" /></span><div><p className="text-xs font-bold text-[#9b7b3d]">المواعيد الحاسمة</p><h2 className="font-display text-2xl text-[#371931] dark:text-[#fff3e5]">الامتحانات القادمة</h2></div></div><div className="mt-4 grid gap-2 sm:grid-cols-2">{exams.data?.length ? exams.data.map(({ exam, subjectTitle }) => <button key={exam.id} onClick={() => toggleExam.mutate({ id: exam.id })} className={`flex items-center justify-between rounded-xl p-3 text-right transition hover:-translate-y-0.5 ${exam.status === "done" ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#5b334f] dark:bg-white/10 dark:text-[#fff3e5]"}`}><span><strong className={exam.status === "done" ? "line-through" : ""}>{exam.title}</strong><small className="mt-1 block text-xs opacity-70">{subjectTitle} · {new Date(exam.scheduledFor).toLocaleDateString("ar-EG")}</small></span><Check className="h-4 w-4" /></button>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-4 text-center text-xs text-[#705466] sm:col-span-2">سجّل أول امتحان حتى يظهر موعده في لوحة اليوم.</p>}</div><div className="mt-4 grid gap-2 sm:grid-cols-[.8fr_1fr_1fr_auto]"><select value={examSubjectId} onChange={(event) => setExamSubjectId(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"><option value="">اختر المادة</option>{study.data?.map((subject) => <option className="text-[#371931]" key={subject.id} value={subject.id}>{subject.title}</option>)}</select><input value={examTitle} onChange={(event) => setExamTitle(event.target.value)} placeholder="اسم الامتحان" className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><input type="datetime-local" value={examDate} onChange={(event) => setExamDate(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><button onClick={createExam} className="min-h-11 rounded-xl bg-[#371931] px-4 py-2 text-sm font-bold text-[#fff3e5]">تسجيل</button></div><textarea value={examNotes} onChange={(event) => setExamNotes(event.target.value)} placeholder="ملاحظة اختيارية: الفصول الداخلة أو شكل الاختبار" className="mt-2 min-h-16 w-full resize-none rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /></section>
+
+    <section className="grid gap-5 lg:grid-cols-2">{study.data?.length ? study.data.map((subject) => { const done = subject.items.filter((item) => item.status === "done").length; const itemPercent = subject.items.length ? Math.round(done / subject.items.length * 100) : 0; return <article key={subject.id} className="overflow-hidden rounded-[2rem] border border-[#371931]/10 bg-white/45 dark:border-white/10 dark:bg-white/5"><div className="border-b border-[#371931]/10 p-6 dark:border-white/10" style={{ borderRight: `8px solid ${subject.color}` }}><div className="flex items-start justify-between"><div><div className="flex items-center gap-3"><h2 className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">{subject.title}</h2><Link href={`/subjects/${subject.id}`} className="rounded-full bg-[#ead9dd] px-3 py-1.5 text-[11px] font-bold text-[#705466] transition hover:-translate-y-0.5 dark:bg-white/10 dark:text-[#9b7b3d]">التفاصيل</Link></div><p className="mt-2 text-sm text-[#705466] dark:text-[#fff3e5]">{subject.termTitle ?? "فصل غير محدد"} · {done}/{subject.items.length} عناصر · {subject.totalFocusMinutes} دقيقة تركيز</p></div><BookOpen className="h-5 w-5 text-[#705466]" /></div><div className="mt-4 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#ead9dd] dark:bg-white/10"><div className="h-full bg-[#705466]" style={{ width: `${itemPercent}%` }} /></div><span className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">{itemPercent}%</span></div></div><div className="p-5"><div className="space-y-2">{subject.items.map((item) => <button onClick={() => toggleItem.mutate({ id: item.id })} key={item.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] p-3 text-right dark:bg-white/10"><div className="flex items-center gap-3"><span className={`grid h-6 w-6 place-items-center rounded-full ${item.status === "done" ? "bg-[#371931] text-[#fff3e5]" : "border border-[#371931]/20 dark:border-white/20"}`}>{item.status === "done" && <Check className="h-3.5 w-3.5" />}</span><span className={item.status === "done" ? "line-through text-[#705466]" : "font-semibold text-[#5b334f] dark:text-[#fff3e5]"}>{item.title}</span></div><span className="flex items-center gap-1 text-xs text-[#705466]">{item.itemType === "exam" ? <CalendarDays className="h-3.5 w-3.5" /> : <TimerReset className="h-3.5 w-3.5" />}{item.itemType === "exam" ? "اختبار" : "محاضرة"}</span></button>)}</div>{subject.exams.length ? <div className="mt-4 rounded-2xl bg-[#ead9dd] p-3 text-[#705466] dark:bg-[#371931] dark:text-[#9b7b3d]"><p className="text-xs font-bold">مواعيد الامتحانات</p>{subject.exams.map((exam) => <p key={exam.id} className="mt-1 text-xs">{exam.title} · {new Date(exam.scheduledFor).toLocaleDateString("ar-EG")}</p>)}</div> : null}{subject.sessions.length ? <div className="mt-4 rounded-2xl bg-[#ead9dd] p-3 dark:bg-white/10"><p className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">جلسات مرتبطة بالمادة</p><div className="mt-2 space-y-2">{subject.sessions.map((session) => { const view = formatLinkedFocusSession(session); return <div key={session.id} className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-semibold text-[#5b334f] dark:text-[#fff3e5]">{view.label}<small className="mr-2 text-xs font-normal text-[#705466]">{activityLabels[session.activityType] ?? "مذاكرة"}</small></span><span className="mr-3 shrink-0 text-xs text-[#705466]">{view.duration}</span></div>; })}</div></div> : <p className="mt-4 rounded-xl border border-dashed border-[#371931]/12 p-3 text-center text-xs text-[#705466]">اربط جلسة تركيز بهذه المادة من لوحة اليوم لتظهر هنا.</p>}<div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]"><input value={activeSubjectId === subject.id ? itemTitle : ""} onFocus={() => setActiveSubjectId(subject.id)} onChange={(event) => setItemTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createItem(subject.id)} placeholder="أضف محاضرة أو اختبار" className="min-w-0 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><input type="date" value={activeSubjectId === subject.id ? scheduledDate : ""} onFocus={() => setActiveSubjectId(subject.id)} onChange={(event) => setScheduledDate(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><select value={itemType} onChange={(event) => setItemType(event.target.value as "lecture" | "exam")} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"><option value="lecture">محاضرة</option><option value="exam">اختبار</option></select><button onClick={() => createItem(subject.id)} className="grid min-h-11 place-items-center rounded-xl bg-[#371931] text-[#fff3e5]"><Plus className="h-4 w-4" /></button></div></div></article>; }) : <div className="rounded-[2rem] border border-dashed border-[#371931]/20 bg-white/30 p-12 text-center lg:col-span-2"><Trophy className="mx-auto h-8 w-8 text-[#9b7b3d]" /><h2 className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ابدأ بأول مادة</h2><p className="mt-2 text-[#705466]">أضف مادة، ثم ضع محاضراتها وامتحاناتها ومواعيد مذاكرتها.</p></div>}</section>
+  </main></DashboardLayout>;
+}
+
+function LoadingState() { return <div className="grid min-h-[55vh] place-items-center" dir="rtl"><div className="rounded-[2rem] border border-[#371931]/10 bg-white/45 px-8 py-10 text-center dark:border-white/10 dark:bg-white/5"><BookOpen className="mx-auto h-7 w-7 animate-pulse text-[#705466]" /><p className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">نفتح خريطة فصلك…</p></div></div>; }
+function ErrorState({ retry }: { retry: () => void }) { return <div className="grid min-h-[55vh] place-items-center" dir="rtl"><div className="rounded-[2rem] border border-[#5b334f]/30 bg-[#ead9dd] px-8 py-10 text-center dark:bg-[#5b334f]"><p className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">تعذر تحميل خريطة الفصل</p><button onClick={retry} className="mt-5 rounded-full bg-[#371931] px-5 py-2.5 font-bold text-[#fff3e5]">إعادة المحاولة</button></div></div>; }
