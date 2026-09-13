@@ -1,0 +1,122 @@
+import { Router, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
+import { CMS_PAGES } from "../../shared/cmsCatalog";
+import { CMS_ADMIN_EMAIL, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants";
+import { readCmsSession, signCmsSession, verifyCmsPassword } from "./cms.auth";
+import {
+  readCmsAnalytics,
+  readCmsCatalog,
+  readCmsPage,
+  recordCmsView,
+  saveCmsFields,
+  saveCmsSeo,
+} from "./cms.store";
+
+function readCookies(header?: string) {
+  const out: Record<string, string> = {};
+  for (const part of (header ?? "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (!key) continue;
+    out[key] = decodeURIComponent(rest.join("="));
+  }
+  return out;
+}
+
+function cookieOptions(req: Request) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    secure: req.protocol === "https" || req.headers["x-forwarded-proto"] === "https",
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+  };
+}
+
+async function requireCmsAdmin(req: Request, res: Response) {
+  const session = await readCmsSession(readCookies(req.headers.cookie)[CMS_COOKIE]);
+  if (!session) {
+    res.status(401).json({ message: "هذه اللوحة للسوبر أدمن فقط" });
+    return null;
+  }
+  return session;
+}
+
+export function createCmsRouter() {
+  const router = Router();
+
+  router.post("/auth/login", async (req, res) => {
+    const ok = await verifyCmsPassword(req.body?.email ?? "", req.body?.password ?? "");
+    if (!ok) {
+      res.status(401).json({ message: "البريد أو كلمة المرور غير صحيحة" });
+      return;
+    }
+    res.cookie(CMS_COOKIE, await signCmsSession(), cookieOptions(req));
+    res.json({ email: CMS_ADMIN_EMAIL, role: "super-admin" });
+  });
+
+  router.post("/auth/logout", (req, res) => {
+    res.clearCookie(CMS_COOKIE, { ...cookieOptions(req), maxAge: 0 });
+    res.json({ success: true });
+  });
+
+  router.get("/auth/me", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json({ email: CMS_ADMIN_EMAIL, role: "super-admin" });
+  });
+
+  router.get("/pages", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json(await readCmsCatalog());
+  });
+
+  router.get("/pages/:key", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json(await readCmsPage(req.params.key));
+  });
+
+  router.put("/pages/:key/fields", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json(await saveCmsFields(req.params.key, req.body?.fields ?? []));
+  });
+
+  router.put("/pages/:key/seo", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json(
+      await saveCmsSeo(req.params.key, {
+        title: req.body?.title ?? "",
+        description: req.body?.description ?? "",
+        keywords: req.body?.keywords ?? "",
+      })
+    );
+  });
+
+  router.get("/analytics", async (req, res) => {
+    if (!(await requireCmsAdmin(req, res))) return;
+    res.json(await readCmsAnalytics());
+  });
+
+  router.get("/public/pages/:key", async (req, res) => {
+    res.json(await readCmsPage(req.params.key));
+  });
+
+  router.get("/public/sitemap", (_req, res) => {
+    res.json(CMS_PAGES.map(page => ({ path: page.path, key: page.key, title: page.seo.title })));
+  });
+
+  router.post("/public/collect", async (req, res) => {
+    const cookies = readCookies(req.headers.cookie);
+    const visitorId = cookies[CMS_VISITOR_COOKIE] || randomUUID();
+    if (!cookies[CMS_VISITOR_COOKIE]) {
+      res.cookie(CMS_VISITOR_COOKIE, visitorId, { ...cookieOptions(req), httpOnly: false });
+    }
+    res.json(
+      await recordCmsView({
+        path: req.body?.path || req.headers.referer || "/",
+        visitorId,
+        referrer: req.body?.referrer ?? null,
+      })
+    );
+  });
+
+  return router;
+}

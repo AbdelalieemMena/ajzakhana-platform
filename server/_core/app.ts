@@ -11,7 +11,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic } from "./vite";
+import { serveStatic } from "./static";
 import { processScheduledReminder } from "../reminders";
 import {
   createObservabilityMiddleware,
@@ -20,13 +20,17 @@ import {
 import { registerCms } from "../cms/cms.bootstrap";
 
 function attachSpaFallback(app: express.Express) {
-  const indexHtml = path.resolve(process.cwd(), "public", "index.html");
-  app.use("/{*splat}", (req, res, next) => {
+  const candidates = [
+    path.resolve(process.cwd(), "public", "index.html"),
+    path.resolve(import.meta.dirname, "../../public/index.html"),
+  ];
+  const indexHtml = candidates.find(candidate => fs.existsSync(candidate));
+  app.use((req, res, next) => {
     if (req.path.startsWith("/api")) {
       next();
       return;
     }
-    if (!fs.existsSync(indexHtml)) {
+    if (!indexHtml) {
       next();
       return;
     }
@@ -81,7 +85,15 @@ export function createApp() {
         });
         return;
       }
-      next(error);
+      console.error("[app] unhandled error", error);
+      if (res.headersSent) {
+        next(error);
+        return;
+      }
+      res.status(500).json({
+        code: "INTERNAL_ERROR",
+        message: "تعذر تنفيذ الطلب الآن.",
+      });
     }
   );
 
