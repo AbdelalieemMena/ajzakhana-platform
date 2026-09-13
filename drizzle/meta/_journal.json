@@ -127,6 +127,13 @@
       "when": 1789310000000,
       "tag": "0017_saas_rooms_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1789400000000,
+      "tag": "0018_lecture_focus_target",
+      "breakpoints": true
     }
   ]
 }

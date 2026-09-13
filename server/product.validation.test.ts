@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { academicExamInput, academicTermInput, canvasCardInput, dailyTaskInput, favoriteSourceInput, focusSessionInput, studyRoomInput, studyRoomSessionCreateInput, subjectInput, unifiedSettingsInput, worshipInput } from "./product.validation";
+import { academicExamInput, academicTermInput, canvasCardInput, dailyTaskInput, favoriteSourceInput, focusSessionInput, studyRoomInput, studyRoomSessionCreateInput, subjectInput, subjectItemInput, subjectItemTargetInput, unifiedSettingsInput, worshipInput } from "./product.validation";
 
 describe("product feature validation", () => {
   it("accepts a daily task anchored to a prayer window", () => {
@@ -20,6 +20,9 @@ describe("product feature validation", () => {
     expect(favoriteSourceInput.safeParse({ name: "مرجع الشبكات", sourceType: "reference", url: "https://example.com/net" }).success).toBe(true);
     expect(academicExamInput.safeParse({ subjectId: 4, title: "اختبار منتصف الفصل", scheduledFor: "2026-10-15T10:00:00Z" }).success).toBe(true);
     expect(focusSessionInput.safeParse({ goal: "حل مسائل", durationMinutes: 30, activityType: "problem_set" }).success).toBe(true);
+    expect(subjectItemInput.safeParse({ subjectId: 3, title: "محاضرة 1", itemType: "lecture", targetMinutes: 90 }).success).toBe(true);
+    expect(subjectItemTargetInput.safeParse({ id: 9, targetMinutes: 150 }).success).toBe(true);
+    expect(subjectItemTargetInput.safeParse({ id: 9, targetMinutes: 5 }).success).toBe(false);
     expect(studyRoomInput.safeParse({ title: "فريق التخرج", goal: "إنهاء النموذج الأولي", subjectId: 4, roomType: "capstone" }).success).toBe(true);
     expect(studyRoomSessionCreateInput.safeParse({ roomId: 2, goal: "مراجعة API", durationMinutes: 25, activityType: "project", meetingNotes: "نحتاج اختبار الصلاحيات" }).success).toBe(true);
   });

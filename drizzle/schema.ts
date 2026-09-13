@@ -99,6 +99,7 @@ export const subjectItems = mysqlTable("subject_items", {
   title: varchar("title", { length: 180 }).notNull(),
   itemType: varchar("itemType", { length: 20 }).notNull(),
   status: varchar("status", { length: 20 }).default("planned").notNull(),
+  targetMinutes: int("targetMinutes").default(120).notNull(),
   scheduledFor: timestamp("scheduledFor"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [

@@ -3,6 +3,7 @@ import { ArrowLeft, Check, HeartHandshake, Sparkles, Users, Wallet } from "lucid
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import {
@@ -74,11 +75,11 @@ export default function Pricing() {
   }, [rooms.data]);
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#fff3e5] text-[#371931]">
+    <main dir="rtl" className="brand-canvas min-h-screen bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
       <div className="arabic-pattern pointer-events-none fixed inset-0 -z-0 opacity-50" />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
-        <button type="button" onClick={() => setLocation("/")} className="text-sm font-bold text-[#705466]">
-          أجزخانة
+        <button type="button" onClick={() => setLocation("/")} className="text-[#705466]" aria-label="أجزخانة">
+          <BrandWordmark imageClassName="h-10 w-[9.5rem]" />
         </button>
         <button type="button" onClick={() => setLocation("/today")} className="inline-flex items-center gap-2 rounded-full bg-[#371931] px-4 py-2 text-sm font-bold text-[#fff3e5]">
           ادخل يومك <ArrowLeft className="h-4 w-4" />

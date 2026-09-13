@@ -11,20 +11,20 @@
   "theme_color": "#371931",
   "icons": [
     {
-      "src": "/manus-storage/favicon-light_269adcdb.png",
+      "src": "/logos/favicon-light.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/manus-storage/favicon-light-512_6dc83073.png",
+      "src": "/logos/favicon-light.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/manus-storage/favicon-light-512_6dc83073.png",
-      "sizes": "512x512",
+      "src": "/logos/favicon-dark.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     }

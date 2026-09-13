@@ -19,6 +19,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { BrandWordmark } from "@/components/BrandWordmark";
+import { brandLogos } from "@/lib/brandAssets";
 import { startLogin } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
@@ -39,6 +41,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { canAccessAdmin } from "@shared/rootAdmin";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
@@ -98,20 +101,21 @@ export default function DashboardLayout({
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center min-h-screen bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
         <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
+          <BrandWordmark imageClassName="h-14 w-56" />
           <div className="flex flex-col items-center gap-6">
-            <h1 className="font-display text-3xl font-bold tracking-tight text-center text-[#371931]">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-center text-[#371931] dark:text-[#fff3e5]">
               سجّل دخولك لمساحتك
             </h1>
-            <p className="text-sm text-[#705466] text-center max-w-sm leading-7">
+            <p className="text-sm text-[#705466] text-center max-w-sm leading-7 dark:text-[#ead9dd]">
               لوحة أجزخانة تحفظ خطتك وموادك وروتينك الشخصي.
             </p>
           </div>
           <Button
             onClick={() => startLogin()}
             size="lg"
-            className="w-full shadow-lg hover:shadow-xl transition-all"
+            className="w-full rounded-full bg-[#371931] text-[#fff3e5] shadow-lg hover:bg-[#5b334f] hover:shadow-xl transition-all dark:bg-[#9b7b3d] dark:text-[#371931] dark:hover:bg-[#ead9dd]"
           >
             ابدأ الدخول
           </Button>
@@ -256,12 +260,24 @@ function DashboardLayoutContent({
                 <PanelLeft className="h-4 w-4 text-muted-foreground" />
               </button>
               {!isCollapsed ? (
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-display font-bold tracking-tight truncate">
-                    أجزخانة
-                  </span>
-                </div>
-              ) : null}
+                <BrandWordmark
+                  className="min-w-0"
+                  imageClassName="h-10 w-[9.5rem]"
+                />
+              ) : (
+                <picture className="site-logo-wrap shrink-0">
+                  <img
+                    src={brandLogos.faviconLight}
+                    alt="أجزخانة"
+                    className="site-logo logo-light h-8 w-8 rounded-lg object-contain"
+                  />
+                  <img
+                    src={brandLogos.faviconDark}
+                    alt=""
+                    className="site-logo logo-dark hidden h-8 w-8 rounded-lg object-contain"
+                  />
+                </picture>
+              )}
             </div>
           </SidebarHeader>
 
@@ -269,7 +285,7 @@ function DashboardLayoutContent({
             <SidebarMenu className="px-2 py-1">
               {menuItems
                 .filter(
-                  item => item.path !== "/admin" || user?.role === "admin"
+                  item => item.path !== "/admin" || canAccessAdmin(user)
                 )
                 .map(item => {
                   const isActive = item.hash
@@ -427,7 +443,7 @@ function DashboardLayoutContent({
         />
       </div>
 
-      <SidebarInset>
+      <SidebarInset className="bg-[#fff3e5] dark:bg-[#371931]">
         {isMobile && (
           <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
             <div className="flex items-center gap-2">

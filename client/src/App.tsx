@@ -6,6 +6,7 @@ import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import BrandLoadingScreen from "@/components/BrandLoadingScreen";
+import { brandLogos } from "@/lib/brandAssets";
 
 const Home = lazy(() => import("./pages/Home"));
 const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
@@ -24,9 +25,8 @@ const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AnNawawi = lazy(() => import("./pages/AnNawawi"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 
-const lightThemeFavicon = "/manus-storage/favicon-light_269adcdb.png";
-const darkThemeFavicon =
-  "/manus-storage/ajzakhana-app-icon-dark-192_3b95dbf9.png";
+const lightThemeFavicon = brandLogos.faviconLight;
+const darkThemeFavicon = brandLogos.faviconDark;
 const lightThemeColor = "#fff3e5";
 const darkThemeColor = "#371931";
 

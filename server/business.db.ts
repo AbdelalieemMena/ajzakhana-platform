@@ -11,6 +11,7 @@ import {
   users,
 } from "../drizzle/schema";
 import { getDb } from "./db";
+import { isRootAdmin } from "../shared/rootAdmin";
 import {
   applyDiscountAmount,
   canUseStudyRooms,
@@ -22,7 +23,7 @@ import {
   ORG_SEAT_LIMIT,
 } from "./saas";
 
-export const ROOT_ADMIN_EMAIL = "abmena333@gmail.com";
+export { ROOT_ADMIN_EMAIL, isRootAdmin } from "../shared/rootAdmin";
 
 export const PAYMENT_METHOD_DEFAULTS = [
   {
@@ -244,17 +245,13 @@ export async function saveBusinessDiscount(input: {
   return (await db.select().from(businessDiscounts).where(eq(businessDiscounts.id, id!)).limit(1))[0];
 }
 
-export function isRootAdmin(user: { email: string | null | undefined }) {
-  return user.email?.trim().toLowerCase() === ROOT_ADMIN_EMAIL;
-}
-
 export async function setAdminRole(input: { actorUserId: number; targetUserId: number; makeAdmin: boolean }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.transaction(async (tx) => {
     const target = (await tx.select({ id: users.id, email: users.email, role: users.role }).from(users).where(eq(users.id, input.targetUserId)).limit(1))[0];
     if (!target) throw new Error("User not found");
-    if (target.email?.trim().toLowerCase() === ROOT_ADMIN_EMAIL && !input.makeAdmin) throw new Error("Root admin cannot be demoted");
+    if (isRootAdmin(target) && !input.makeAdmin) throw new Error("Root admin cannot be demoted");
     await tx.update(users).set({ role: input.makeAdmin ? "admin" : "user" }).where(eq(users.id, input.targetUserId));
     await writeAudit({ actorUserId: input.actorUserId, action: input.makeAdmin ? "promote_admin" : "revoke_admin", targetType: "user", targetId: target.id, metadata: { email: target.email, role: input.makeAdmin ? "admin" : "user" } }, tx);
   });

@@ -10,6 +10,7 @@ import {
   createCanvasCard,
   createSubject,
   createSubjectItem,
+  updateSubjectItemTarget,
   deleteCanvasCard,
   getRecentRestActivities,
   getTodayData,
@@ -89,6 +90,7 @@ import {
   unifiedSettingsInput,
   subjectInput,
   subjectItemInput,
+  subjectItemTargetInput,
   subjectDetailInput,
   studyRoomLeaderInput,
   studyRoomSessionNotesInput,
@@ -214,6 +216,12 @@ export const productRouter = router({
       .input(subjectItemInput)
       .mutation(async ({ ctx, input }) => {
         await createSubjectItem({ userId: ctx.user.id, ...input });
+        return { success: true };
+      }),
+    updateItemTarget: protectedProcedure
+      .input(subjectItemTargetInput)
+      .mutation(async ({ ctx, input }) => {
+        await updateSubjectItemTarget(ctx.user.id, input.id, input.targetMinutes);
         return { success: true };
       }),
     toggleItem: protectedProcedure

@@ -21,6 +21,7 @@ import {
 } from "../drizzle/schema";
 import { getDb, getNotificationPreference } from "./db";
 import { ACHIEVEMENT_DEFINITIONS } from "../shared/achievements";
+import { attachLectureFocus } from "../shared/lectureProgress";
 
 const emptyWorship = (userId: number, dateKey: string) => ({
   id: 0,
@@ -260,7 +261,7 @@ export async function listSubjects(userId: number) {
     return {
       ...subject,
       termTitle: termTitle ?? null,
-      items,
+      items: attachLectureFocus(items, sessions),
       exams,
       sessions: sessions.slice(0, 8).map((session) => ({ ...session, studyItemTitle: items.find((item) => item.id === session.subjectItemId)?.title ?? null })),
       totalFocusMinutes: sessions.reduce((sum, session) => sum + session.durationMinutes, 0),
@@ -289,7 +290,7 @@ export async function getSubjectDetail(userId: number, subjectId: number) {
     ...sessions.map((session) => ({ id: `focus-${session.id}`, kind: "focus", title: session.goal, date: session.completedAt, status: "completed", activityType: session.activityType, durationMinutes: session.durationMinutes })),
     ...sources.map((source) => ({ id: `source-${source.id}`, kind: "source", title: source.name, date: source.lastOpenedAt ?? source.createdAt, status: "saved", sourceType: source.sourceType, url: source.url })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
-  return { ...subject.subject, termTitle: subject.termTitle ?? null, items, exams, sessions, sources, rooms, timeline, totalFocusMinutes: sessions.reduce((sum, session) => sum + session.durationMinutes, 0) };
+  return { ...subject.subject, termTitle: subject.termTitle ?? null, items: attachLectureFocus(items, sessions), exams, sessions, sources, rooms, timeline, totalFocusMinutes: sessions.reduce((sum, session) => sum + session.durationMinutes, 0) };
 }
 
 export async function createSubject(input: { userId: number; termId?: number | null; title: string; color: string }) {
@@ -311,14 +312,29 @@ async function assertSubjectOwnership(userId: number, subjectId: number) {
   if (!subject) throw new Error("Subject not found");
 }
 
-export async function createSubjectItem(input: { userId: number; subjectId: number; title: string; itemType: string; scheduledFor?: Date | null }) {
+export async function createSubjectItem(input: { userId: number; subjectId: number; title: string; itemType: string; scheduledFor?: Date | null; targetMinutes?: number }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.transaction(async (tx) => {
     const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
     if (!subject) throw new Error("Subject not found");
-    await tx.insert(subjectItems).values(input);
+    await tx.insert(subjectItems).values({
+      userId: input.userId,
+      subjectId: input.subjectId,
+      title: input.title,
+      itemType: input.itemType,
+      scheduledFor: input.scheduledFor ?? null,
+      targetMinutes: input.targetMinutes ?? 120,
+    });
   });
+}
+
+export async function updateSubjectItemTarget(userId: number, itemId: number, targetMinutes: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const item = (await db.select().from(subjectItems).where(and(eq(subjectItems.id, itemId), eq(subjectItems.userId, userId))).limit(1))[0];
+  if (!item) throw new Error("Study item not found");
+  await db.update(subjectItems).set({ targetMinutes }).where(and(eq(subjectItems.id, itemId), eq(subjectItems.userId, userId)));
 }
 
 export async function toggleSubjectItem(userId: number, itemId: number) {

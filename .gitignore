@@ -6,6 +6,10 @@
 dist/
 build/
 *.dist
+/public
+
+# Vercel
+.vercel
 
 # Environment variables
 .env

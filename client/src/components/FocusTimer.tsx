@@ -38,12 +38,17 @@ function playCompletionTone(volume = 1) {
   window.setTimeout(() => context.close(), 1400);
 }
 
-export function FocusTimer({ initialMinutes = 25, onComplete, compact = false, canStart = true, onStartBlocked, soundEnabled = true, soundVolume = 70 }: { initialMinutes?: number; onComplete?: (durationMinutes: number) => void; compact?: boolean; canStart?: boolean; onStartBlocked?: () => void; soundEnabled?: boolean; soundVolume?: number; }) {
+export function FocusTimer({ initialMinutes = 25, onComplete, compact = false, canStart = true, onStartBlocked, soundEnabled = true, soundVolume = 70, autoStart = false }: { initialMinutes?: number; onComplete?: (durationMinutes: number) => void; compact?: boolean; canStart?: boolean; onStartBlocked?: () => void; soundEnabled?: boolean; soundVolume?: number; autoStart?: boolean; }) {
   const [state, dispatch] = useReducer(reduceFocusTimer, initialMinutes, createFocusTimerState);
   const [customMinutes, setCustomMinutes] = useState(String(initialMinutes));
   const [customMinutesError, setCustomMinutesError] = useState("");
   const completionHandled = useRef(false);
   const progress = useMemo(() => Math.max(0, Math.min(1, 1 - state.remainingSeconds / (state.selectedMinutes * 60))), [state.remainingSeconds, state.selectedMinutes]);
+
+  useEffect(() => {
+    if (!autoStart) return;
+    dispatch({ type: "toggle", canStart: true });
+  }, [autoStart]);
 
   useEffect(() => {
     if (!state.isRunning) return;

@@ -34,14 +34,28 @@ const fixture = vi.hoisted(() => ({
       id: 3,
       title: "علم الأدوية",
       color: "#371931",
+      termTitle: "خريف 2026",
+      totalFocusMinutes: 25,
       items: [
+        {
+          id: 8,
+          title: "محاضرة الجهاز العصبي",
+          itemType: "lecture",
+          status: "planned",
+          targetMinutes: 120,
+          focusMinutes: 25,
+          progressPercent: 21,
+          focusHistory: [],
+        },
         {
           id: 9,
           title: "اختبار الوحدة",
           itemType: "exam",
+          status: "planned",
           scheduledFor: new Date(),
         },
       ],
+      exams: [],
       sessions: [],
     },
   ],
@@ -175,6 +189,31 @@ vi.mock("@/lib/trpc", () => ({
             refetch: vi.fn(),
           }),
         },
+        addSubject: { useMutation: () => mutation },
+        addItem: { useMutation: () => mutation },
+        updateItemTarget: { useMutation: () => mutation },
+        toggleItem: { useMutation: () => mutation },
+      },
+      academic: {
+        terms: {
+          useQuery: () => ({
+            data: [],
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        exams: {
+          useQuery: () => ({
+            data: [],
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        addTerm: { useMutation: () => mutation },
+        addExam: { useMutation: () => mutation },
+        toggleExam: { useMutation: () => mutation },
       },
       hisn: {
         chapters: {
@@ -586,7 +625,7 @@ vi.mock("@/lib/trpc", () => ({
           get: { invalidate: vi.fn() },
           weeklyProgress: { invalidate: vi.fn() },
         },
-        study: { list: { invalidate: vi.fn() } },
+        study: { list: { invalidate: vi.fn() }, detail: { invalidate: vi.fn() } },
         rooms: { list: { invalidate: vi.fn() } },
         profile: {
           summary: { invalidate: vi.fn() },
@@ -612,6 +651,7 @@ import {
   ManusDialog,
 } from "../client/src/components/ManusDialog";
 import Today from "../client/src/pages/Today";
+import Subjects from "../client/src/pages/Subjects";
 import Calendar from "../client/src/pages/Calendar";
 import Rooms from "../client/src/pages/Rooms";
 import Profile from "../client/src/pages/Profile";
@@ -649,8 +689,8 @@ describe("live product UI for an authenticated learner", () => {
   it("renders the branded initial loading screen", async () => {
     const html = renderToStaticMarkup(createElement(BrandLoadingScreen));
     expect(html).toContain("جاري تجهيز أجزخانة");
-    expect(html).toContain("ajzakhana-wordmark-plum-clean_95f63595.png");
-    expect(html).toContain("ajzakhana-wordmark-teal-clean_57c57168.png");
+    expect(html).toContain("/logos/wordmark-plum.png");
+    expect(html).toContain("/logos/wordmark-teal.png");
     expect(html).toContain('alt="أجزخانة"');
     expect(html).toContain("logo-assembly");
     expect(html).toContain("logo-fragment-top");
@@ -730,7 +770,7 @@ describe("live product UI for an authenticated learner", () => {
       /html\.dark\s+\.site-logo\.logo-dark\s*\{[^}]*display:\s*block\s*!important;/
     );
     expect(css).toMatch(
-      /html\.dark\s+\.logo-fragment\s*\{[^}]*background-image:\s*url\("\/manus-storage\/ajzakhana-wordmark-teal-clean_57c57168\.png"\)/
+      /html\.dark\s+\.logo-fragment\s*\{[^}]*background-image:\s*url\("\/logos\/wordmark-teal\.png"\)/
     );
   });
 
@@ -742,6 +782,7 @@ describe("live product UI for an authenticated learner", () => {
     expect(css).toContain('font-family: "Ajzakhana Lyon"');
     expect(css).toContain('--font-arabic: "Ajzakhana Zain"');
     expect(css).toContain('--font-display: "Ajzakhana Zain"');
+    expect(css).toContain('--font-reading: "Ajzakhana Lyon"');
     expect(css).toMatch(
       /\.font-display\s*\{\s*font-family:\s*var\(--font-display\);\s*font-weight:\s*400;/
     );
@@ -776,12 +817,8 @@ describe("live product UI for an authenticated learner", () => {
     const app = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/App.tsx", import.meta.url), "utf8")
     );
-    expect(app).toMatch(
-      /const lightThemeFavicon\s*=\s*["']\/manus-storage\/favicon-light_269adcdb\.png["']/
-    );
-    expect(app).toMatch(
-      /const darkThemeFavicon\s*=\s*["']\/manus-storage\/ajzakhana-app-icon-dark-192_3b95dbf9\.png["']/
-    );
+    expect(app).toContain("brandLogos.faviconLight");
+    expect(app).toContain("brandLogos.faviconDark");
     expect(app).toMatch(
       /favicon\.href\s*=\s*isDark\s*\?\s*darkThemeFavicon\s*:\s*lightThemeFavicon/
     );
@@ -791,7 +828,7 @@ describe("live product UI for an authenticated learner", () => {
     const html = renderToStaticMarkup(createElement(Home));
     expect(html).toMatch(/افتح لوحة اليوم|شاهد يومك/);
     expect(html).toContain("fixed inset-x-0 top-0");
-    expect(html).toContain("/manus-storage/favicon-light_269adcdb.png");
+    expect(html).toContain("/logos/favicon-light.png");
     expect(html).toContain("يومك له شكلٌ أجمل");
     expect(html).toContain("hero-title");
     expect(html).toContain("hero-title-accent");
@@ -801,8 +838,8 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("arabic-pattern");
     expect(html).toContain("ticker-shell");
     expect(html).toContain("ticker-item");
-    expect(html).toContain("ajzakhana-wordmark-plum-clean_95f63595.png");
-    expect(html).toContain("ajzakhana-wordmark-teal-clean_57c57168.png");
+    expect(html).toContain("/logos/wordmark-plum.png");
+    expect(html).toContain("/logos/wordmark-teal.png");
     expect(html).toContain("شعار أجزخانة");
     expect(html).toContain("ajzakhana-university-students-vector_3cb481a4.svg");
     expect(html).not.toContain(
@@ -964,6 +1001,16 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("حضور العبادة");
     expect(html).toContain("مساحات الراحة");
     expect(html).toContain("مقارنة الأيام");
+  });
+
+  it("renders lecture cards with focus minutes, target, and a quick session action", () => {
+    const html = renderToStaticMarkup(createElement(Subjects));
+    expect(html).toContain("علم الأدوية");
+    expect(html).toContain("محاضرة الجهاز العصبي");
+    expect(html).toContain("25 د تركيز");
+    expect(html).toContain("جلسة سريعة 25 د");
+    expect(html).toContain("أضف محاضرة");
+    expect(html).toContain("جلسة أطول في يومك");
   });
 
   it("renders today data including next prayer, focus session, tasks and wird", () => {

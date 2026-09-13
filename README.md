@@ -23,4 +23,4 @@ pnpm build     Build the client and server
 pnpm db:push   Generate and apply Drizzle migrations
 ```
 
-Database commands require `DATABASE_URL`. Runtime secrets belong in the local or hosting environment and must not be committed.
+Database commands require `DATABASE_URL` in a local `.env`. Copy `.env.example`, paste a MySQL URL from Railway, PlanetScale, or TiDB Cloud, then run `pnpm db:migrate` and `pnpm db:ping`. Runtime secrets must not be committed. See `docs/operations/MYSQL_DATABASE_SETUP.md`.

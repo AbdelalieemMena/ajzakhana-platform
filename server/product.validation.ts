@@ -35,6 +35,12 @@ export const subjectItemInput = z.object({
   title: z.string().trim().min(2).max(180),
   itemType: z.enum(["lecture", "exam"]),
   scheduledFor: z.date().nullable().optional(),
+  targetMinutes: z.number().int().min(15).max(600).default(120),
+});
+
+export const subjectItemTargetInput = z.object({
+  id: z.number().int().positive(),
+  targetMinutes: z.number().int().min(15).max(600),
 });
 
 export const dailyTaskInput = z.object({

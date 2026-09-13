@@ -7,6 +7,7 @@ const productDb = vi.hoisted(() => ({
   createCanvasCard: vi.fn(),
   createSubject: vi.fn(),
   createSubjectItem: vi.fn(),
+  updateSubjectItemTarget: vi.fn(),
   deleteCanvasCard: vi.fn(),
   getRecentRestActivities: vi.fn().mockResolvedValue([]),
   getTodayData: vi.fn().mockResolvedValue({ tasks: [], worship: {}, sessions: [] }),
@@ -83,6 +84,8 @@ describe("product feature flows", () => {
     await caller.product.canvas.remove({ id: 2 });
     expect(productDb.createSubject).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, title: "علم الأدوية" }));
     expect(productDb.createSubjectItem).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, subjectId: 3 }));
+    await caller.product.study.updateItemTarget({ id: 9, targetMinutes: 90 });
+    expect(productDb.updateSubjectItemTarget).toHaveBeenCalledWith(7, 9, 90);
     expect(productDb.toggleSubjectItem).toHaveBeenCalledWith(7, 9);
     expect(productDb.chooseRestActivity).toHaveBeenCalledWith(7, "walk");
     expect(productDb.createCanvasCard).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, title: "خطة الأسبوع" }));

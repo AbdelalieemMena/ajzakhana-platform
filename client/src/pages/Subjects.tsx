@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { BookOpen, CalendarDays, Check, ClipboardList, Plus, TimerReset, Trophy } from "lucide-react";
+import React, { useState } from "react";
+import { BookOpen, CalendarDays, Check, ClipboardList, Plus, Trophy } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
+import { AddStudyItemDialog } from "@/components/study/AddStudyItemDialog";
+import { LectureStudyCard } from "@/components/study/LectureStudyCard";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { formatLinkedFocusSession } from "@/lib/productPresentation";
@@ -29,7 +31,10 @@ export default function Subjects() {
   const addTerm = trpc.product.academic.addTerm.useMutation({ onSuccess: () => { utils.product.academic.terms.invalidate(); toast.success("أُضيف الفصل الدراسي."); } });
   const addSubject = trpc.product.study.addSubject.useMutation({ onSuccess: () => { utils.product.study.list.invalidate(); toast.success("أُضيفت المادة."); } });
   const addExam = trpc.product.academic.addExam.useMutation({ onSuccess: () => { utils.product.academic.exams.invalidate(); utils.product.study.list.invalidate(); toast.success("تم تسجيل الامتحان."); } });
-  const addItem = trpc.product.study.addItem.useMutation({ onSuccess: () => utils.product.study.list.invalidate() });
+  const settings = trpc.product.settings.get.useQuery(undefined, { enabled: Boolean(user) });
+  const addItem = trpc.product.study.addItem.useMutation({ onSuccess: () => { utils.product.study.list.invalidate(); toast.success("أُضيف العنصر إلى المادة."); } });
+  const updateItemTarget = trpc.product.study.updateItemTarget.useMutation({ onSuccess: () => utils.product.study.list.invalidate() });
+  const addFocus = trpc.product.today.addFocus.useMutation({ onSuccess: () => { utils.product.study.list.invalidate(); utils.product.today.get.invalidate(); } });
   const toggleItem = trpc.product.study.toggleItem.useMutation({ onSuccess: () => utils.product.study.list.invalidate() });
   const toggleExam = trpc.product.academic.toggleExam.useMutation({ onSuccess: () => { utils.product.academic.exams.invalidate(); utils.product.study.list.invalidate(); } });
 
@@ -39,10 +44,6 @@ export default function Subjects() {
   const [termCurrent, setTermCurrent] = useState(true);
   const [subjectTitle, setSubjectTitle] = useState("");
   const [subjectTermId, setSubjectTermId] = useState("");
-  const [activeSubjectId, setActiveSubjectId] = useState<number | null>(null);
-  const [itemTitle, setItemTitle] = useState("");
-  const [itemType, setItemType] = useState<"lecture" | "exam">("lecture");
-  const [scheduledDate, setScheduledDate] = useState("");
   const [examSubjectId, setExamSubjectId] = useState("");
   const [examTitle, setExamTitle] = useState("");
   const [examDate, setExamDate] = useState("");
@@ -57,11 +58,6 @@ export default function Subjects() {
     if (!subjectTitle.trim()) return toast.error("اكتب اسم المادة أولًا.");
     addSubject.mutate({ title: subjectTitle, termId: subjectTermId ? Number(subjectTermId) : null, color: "#705466" });
     setSubjectTitle("");
-  };
-  const createItem = (subjectId: number) => {
-    if (!itemTitle.trim()) return;
-    addItem.mutate({ subjectId, title: itemTitle, itemType, scheduledFor: scheduledDate ? toDateTime(scheduledDate) : null });
-    setItemTitle(""); setScheduledDate("");
   };
   const createExam = () => {
     if (!examSubjectId || !examTitle.trim() || !examDate) return toast.error("أكمل المادة واسم الامتحان وموعده.");
@@ -90,7 +86,71 @@ export default function Subjects() {
 
     <section className="rounded-[2rem] border border-[#371931]/10 bg-white/50 p-5 dark:border-white/10 dark:bg-white/5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ead9dd] text-[#705466]"><ClipboardList className="h-5 w-5" /></span><div><p className="text-xs font-bold text-[#9b7b3d]">المواعيد الحاسمة</p><h2 className="font-display text-2xl text-[#371931] dark:text-[#fff3e5]">الامتحانات القادمة</h2></div></div><div className="mt-4 grid gap-2 sm:grid-cols-2">{exams.data?.length ? exams.data.map(({ exam, subjectTitle }) => <button key={exam.id} onClick={() => toggleExam.mutate({ id: exam.id })} className={`flex items-center justify-between rounded-xl p-3 text-right transition hover:-translate-y-0.5 ${exam.status === "done" ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#5b334f] dark:bg-white/10 dark:text-[#fff3e5]"}`}><span><strong className={exam.status === "done" ? "line-through" : ""}>{exam.title}</strong><small className="mt-1 block text-xs opacity-70">{subjectTitle} · {new Date(exam.scheduledFor).toLocaleDateString("ar-EG")}</small></span><Check className="h-4 w-4" /></button>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-4 text-center text-xs text-[#705466] sm:col-span-2">سجّل أول امتحان حتى يظهر موعده في لوحة اليوم.</p>}</div><div className="mt-4 grid gap-2 sm:grid-cols-[.8fr_1fr_1fr_auto]"><select value={examSubjectId} onChange={(event) => setExamSubjectId(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"><option value="">اختر المادة</option>{study.data?.map((subject) => <option className="text-[#371931]" key={subject.id} value={subject.id}>{subject.title}</option>)}</select><input value={examTitle} onChange={(event) => setExamTitle(event.target.value)} placeholder="اسم الامتحان" className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><input type="datetime-local" value={examDate} onChange={(event) => setExamDate(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><button onClick={createExam} className="min-h-11 rounded-xl bg-[#371931] px-4 py-2 text-sm font-bold text-[#fff3e5]">تسجيل</button></div><textarea value={examNotes} onChange={(event) => setExamNotes(event.target.value)} placeholder="ملاحظة اختيارية: الفصول الداخلة أو شكل الاختبار" className="mt-2 min-h-16 w-full resize-none rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /></section>
 
-    <section className="grid gap-5 lg:grid-cols-2">{study.data?.length ? study.data.map((subject) => { const done = subject.items.filter((item) => item.status === "done").length; const itemPercent = subject.items.length ? Math.round(done / subject.items.length * 100) : 0; return <article key={subject.id} className="overflow-hidden rounded-[2rem] border border-[#371931]/10 bg-white/45 dark:border-white/10 dark:bg-white/5"><div className="border-b border-[#371931]/10 p-6 dark:border-white/10" style={{ borderRight: `8px solid ${subject.color}` }}><div className="flex items-start justify-between"><div><div className="flex items-center gap-3"><h2 className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">{subject.title}</h2><Link href={`/subjects/${subject.id}`} className="rounded-full bg-[#ead9dd] px-3 py-1.5 text-[11px] font-bold text-[#705466] transition hover:-translate-y-0.5 dark:bg-white/10 dark:text-[#9b7b3d]">التفاصيل</Link></div><p className="mt-2 text-sm text-[#705466] dark:text-[#fff3e5]">{subject.termTitle ?? "فصل غير محدد"} · {done}/{subject.items.length} عناصر · {subject.totalFocusMinutes} دقيقة تركيز</p></div><BookOpen className="h-5 w-5 text-[#705466]" /></div><div className="mt-4 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#ead9dd] dark:bg-white/10"><div className="h-full bg-[#705466]" style={{ width: `${itemPercent}%` }} /></div><span className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">{itemPercent}%</span></div></div><div className="p-5"><div className="space-y-2">{subject.items.map((item) => <button onClick={() => toggleItem.mutate({ id: item.id })} key={item.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] p-3 text-right dark:bg-white/10"><div className="flex items-center gap-3"><span className={`grid h-6 w-6 place-items-center rounded-full ${item.status === "done" ? "bg-[#371931] text-[#fff3e5]" : "border border-[#371931]/20 dark:border-white/20"}`}>{item.status === "done" && <Check className="h-3.5 w-3.5" />}</span><span className={item.status === "done" ? "line-through text-[#705466]" : "font-semibold text-[#5b334f] dark:text-[#fff3e5]"}>{item.title}</span></div><span className="flex items-center gap-1 text-xs text-[#705466]">{item.itemType === "exam" ? <CalendarDays className="h-3.5 w-3.5" /> : <TimerReset className="h-3.5 w-3.5" />}{item.itemType === "exam" ? "اختبار" : "محاضرة"}</span></button>)}</div>{subject.exams.length ? <div className="mt-4 rounded-2xl bg-[#ead9dd] p-3 text-[#705466] dark:bg-[#371931] dark:text-[#9b7b3d]"><p className="text-xs font-bold">مواعيد الامتحانات</p>{subject.exams.map((exam) => <p key={exam.id} className="mt-1 text-xs">{exam.title} · {new Date(exam.scheduledFor).toLocaleDateString("ar-EG")}</p>)}</div> : null}{subject.sessions.length ? <div className="mt-4 rounded-2xl bg-[#ead9dd] p-3 dark:bg-white/10"><p className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">جلسات مرتبطة بالمادة</p><div className="mt-2 space-y-2">{subject.sessions.map((session) => { const view = formatLinkedFocusSession(session); return <div key={session.id} className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-semibold text-[#5b334f] dark:text-[#fff3e5]">{view.label}<small className="mr-2 text-xs font-normal text-[#705466]">{activityLabels[session.activityType] ?? "مذاكرة"}</small></span><span className="mr-3 shrink-0 text-xs text-[#705466]">{view.duration}</span></div>; })}</div></div> : <p className="mt-4 rounded-xl border border-dashed border-[#371931]/12 p-3 text-center text-xs text-[#705466]">اربط جلسة تركيز بهذه المادة من لوحة اليوم لتظهر هنا.</p>}<div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]"><input value={activeSubjectId === subject.id ? itemTitle : ""} onFocus={() => setActiveSubjectId(subject.id)} onChange={(event) => setItemTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createItem(subject.id)} placeholder="أضف محاضرة أو اختبار" className="min-w-0 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm outline-none dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><input type="date" value={activeSubjectId === subject.id ? scheduledDate : ""} onFocus={() => setActiveSubjectId(subject.id)} onChange={(event) => setScheduledDate(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 py-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" /><select value={itemType} onChange={(event) => setItemType(event.target.value as "lecture" | "exam")} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"><option value="lecture">محاضرة</option><option value="exam">اختبار</option></select><button onClick={() => createItem(subject.id)} className="grid min-h-11 place-items-center rounded-xl bg-[#371931] text-[#fff3e5]"><Plus className="h-4 w-4" /></button></div></div></article>; }) : <div className="rounded-[2rem] border border-dashed border-[#371931]/20 bg-white/30 p-12 text-center lg:col-span-2"><Trophy className="mx-auto h-8 w-8 text-[#9b7b3d]" /><h2 className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ابدأ بأول مادة</h2><p className="mt-2 text-[#705466]">أضف مادة، ثم ضع محاضراتها وامتحاناتها ومواعيد مذاكرتها.</p></div>}</section>
+    <section className="grid gap-5 lg:grid-cols-2">
+      {study.data?.length ? study.data.map((subject) => {
+        const done = subject.items.filter((item) => item.status === "done").length;
+        const itemPercent = subject.items.length ? Math.round(done / subject.items.length * 100) : 0;
+        return (
+          <article key={subject.id} className="overflow-hidden rounded-[2rem] border border-[#371931]/10 bg-white/45 dark:border-white/10 dark:bg-white/5">
+            <div className="border-b border-[#371931]/10 p-6 dark:border-white/10" style={{ borderRight: `8px solid ${subject.color}` }}>
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <h2 className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">{subject.title}</h2>
+                    <Link href={`/subjects/${subject.id}`} className="rounded-full bg-[#ead9dd] px-3 py-1.5 text-[11px] font-bold text-[#705466] transition hover:-translate-y-0.5 dark:bg-white/10 dark:text-[#9b7b3d]">التفاصيل</Link>
+                  </div>
+                  <p className="mt-2 text-sm text-[#705466] dark:text-[#fff3e5]">{subject.termTitle ?? "فصل غير محدد"} · {done}/{subject.items.length} عناصر · {subject.totalFocusMinutes} دقيقة تركيز</p>
+                </div>
+                <BookOpen className="h-5 w-5 text-[#705466]" />
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#ead9dd] dark:bg-white/10"><div className="h-full bg-[#705466]" style={{ width: `${itemPercent}%` }} /></div>
+                <span className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">{itemPercent}%</span>
+              </div>
+            </div>
+            <div className="space-y-3 p-5">
+              {subject.items.map((item) => item.itemType === "lecture" ? (
+                <LectureStudyCard
+                  key={item.id}
+                  item={item}
+                  subjectId={subject.id}
+                  soundEnabled={settings.data?.soundEnabled ?? true}
+                  soundVolume={settings.data?.soundVolume ?? 70}
+                  onToggle={() => toggleItem.mutate({ id: item.id })}
+                  onUpdateTarget={(targetMinutes) => updateItemTarget.mutate({ id: item.id, targetMinutes })}
+                  onCompleteSession={(input) => addFocus.mutate({ ...input, activityType: "study" })}
+                />
+              ) : (
+                <button onClick={() => toggleItem.mutate({ id: item.id })} key={item.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] p-3 text-right dark:bg-white/10">
+                  <div className="flex items-center gap-3">
+                    <span className={`grid h-6 w-6 place-items-center rounded-full ${item.status === "done" ? "bg-[#371931] text-[#fff3e5]" : "border border-[#371931]/20 dark:border-white/20"}`}>{item.status === "done" && <Check className="h-3.5 w-3.5" />}</span>
+                    <span className={item.status === "done" ? "line-through text-[#705466]" : "font-semibold text-[#5b334f] dark:text-[#fff3e5]"}>{item.title}</span>
+                  </div>
+                  <span className="flex items-center gap-1 text-xs text-[#705466]"><CalendarDays className="h-3.5 w-3.5" />اختبار</span>
+                </button>
+              ))}
+              {subject.exams.length ? <div className="rounded-2xl bg-[#ead9dd] p-3 text-[#705466] dark:bg-[#371931] dark:text-[#9b7b3d]"><p className="text-xs font-bold">مواعيد الامتحانات</p>{subject.exams.map((exam) => <p key={exam.id} className="mt-1 text-xs">{exam.title} · {new Date(exam.scheduledFor).toLocaleDateString("ar-EG")}</p>)}</div> : null}
+              {subject.sessions.length ? (
+                <div className="rounded-2xl bg-[#ead9dd] p-3 dark:bg-white/10">
+                  <p className="text-xs font-bold text-[#705466] dark:text-[#9b7b3d]">جلسات مرتبطة بالمادة</p>
+                  <div className="mt-2 space-y-2">
+                    {subject.sessions.map((session) => {
+                      const view = formatLinkedFocusSession(session);
+                      return <div key={session.id} className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-semibold text-[#5b334f] dark:text-[#fff3e5]">{view.label}<small className="mr-2 text-xs font-normal text-[#705466]">{activityLabels[session.activityType] ?? "مذاكرة"}</small></span><span className="mr-3 shrink-0 text-xs text-[#705466]">{view.duration}</span></div>;
+                    })}
+                  </div>
+                </div>
+              ) : <p className="rounded-xl border border-dashed border-[#371931]/12 p-3 text-center text-xs text-[#705466]">ابدأ جلسة سريعة من بطاقة المحاضرة، أو اربط جلسة من لوحة اليوم.</p>}
+              <AddStudyItemDialog
+                subjectTitle={subject.title}
+                pending={addItem.isPending}
+                onCreate={(input) => addItem.mutate({ subjectId: subject.id, ...input })}
+              />
+            </div>
+          </article>
+        );
+      }) : <div className="rounded-[2rem] border border-dashed border-[#371931]/20 bg-white/30 p-12 text-center lg:col-span-2"><Trophy className="mx-auto h-8 w-8 text-[#9b7b3d]" /><h2 className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ابدأ بأول مادة</h2><p className="mt-2 text-[#705466]">أضف مادة، ثم ضع محاضراتها وامتحاناتها ومواعيد مذاكرتها.</p></div>}
+    </section>
   </main></DashboardLayout>;
 }
 

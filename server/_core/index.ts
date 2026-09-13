@@ -1,22 +1,8 @@
 import "dotenv/config";
-import express, {
-  type NextFunction,
-  type Request,
-  type Response,
-} from "express";
 import { createServer } from "http";
 import net from "net";
-import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
-import { registerStorageProxy } from "./storageProxy";
-import { appRouter } from "../routers";
-import { createContext } from "./context";
-import { serveStatic, setupVite } from "./vite";
-import { processScheduledReminder } from "../reminders";
-import {
-  createObservabilityMiddleware,
-  registerHealthRoute,
-} from "./observability";
+import { createApp } from "./app";
+import { setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -38,60 +24,14 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function startServer() {
-  const app = express();
+  const app = createApp();
   const server = createServer(app);
-  const observability = createObservabilityMiddleware();
-  app.use(observability.middleware);
-  registerHealthRoute(app);
-  // Keep API payloads bounded; uploads use S3 storage rather than request bodies.
-  app.use(express.json({ limit: "2mb" }));
-  app.use(
-    express.urlencoded({
-      limit: "2mb",
-      extended: true,
-      parameterLimit: 100,
-    })
-  );
-  registerStorageProxy(app);
-  registerOAuthRoutes(app);
-  app.post("/api/scheduled/reminders", processScheduledReminder);
-  // tRPC API
-  app.use(
-    "/api/trpc",
-    createExpressMiddleware({
-      router: appRouter,
-      createContext,
-    })
-  );
   const preferredPort = parseInt(process.env.PORT || "3000");
   const port = await findAvailablePort(preferredPort);
 
-  // development mode uses Vite with the selected external port for HMR; production uses static files
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server, port);
-  } else {
-    serveStatic(app);
   }
-
-  app.use(
-    (error: unknown, _req: Request, res: Response, next: NextFunction) => {
-      const status =
-        typeof error === "object" &&
-        error !== null &&
-        "status" in error &&
-        typeof error.status === "number"
-          ? error.status
-          : null;
-      if (status === 413) {
-        res.status(413).json({
-          code: "PAYLOAD_TOO_LARGE",
-          message: "حجم الطلب أكبر من الحد المسموح.",
-        });
-        return;
-      }
-      next(error);
-    }
-  );
 
   if (port !== preferredPort) {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
@@ -102,4 +42,6 @@ async function startServer() {
   });
 }
 
-startServer().catch(console.error);
+if (!process.env.VERCEL) {
+  startServer().catch(console.error);
+}

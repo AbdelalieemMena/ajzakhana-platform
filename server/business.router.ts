@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { canAccessAdmin } from "../shared/rootAdmin";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import {
   exportLaunchNoticeAudience,
@@ -56,7 +57,7 @@ export const businessRouter = router({
       getUserAccessStatus(ctx.user.id)
     ),
     rooms: protectedProcedure.query(({ ctx }) =>
-      getRoomAccessSnapshot(ctx.user.id, ctx.user.role)
+      getRoomAccessSnapshot(ctx.user.id, canAccessAdmin(ctx.user) ? "admin" : ctx.user.role)
     ),
   }),
   checkout: router({

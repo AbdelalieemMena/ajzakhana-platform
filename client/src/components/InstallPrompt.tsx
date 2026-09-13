@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { INSTALL_DISMISS_KEY, shouldOfferInstall } from "@/lib/installPrompt";
-const appIconUrl = "/manus-storage/ajzakhana-mobile-icon-light-192_d0b65b0f.png";
+import { brandLogos } from "@/lib/brandAssets";
+const appIconUrl = brandLogos.faviconLight;
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;

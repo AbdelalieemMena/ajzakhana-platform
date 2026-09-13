@@ -12,7 +12,7 @@ export default function AchievementShare() {
   );
   const data = shared.data;
 
-  return <main dir="rtl" className="relative flex min-h-screen items-center justify-center bg-[#ead9dd] px-4 py-10"><Link href="/" className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#371931]/10 bg-white/80 px-4 py-2 text-sm font-bold text-[#371931] shadow-sm transition hover:-translate-y-0.5 hover:bg-white"><Home className="h-4 w-4" />الرئيسية</Link>
+  return <main dir="rtl" className="relative flex min-h-screen items-center justify-center bg-[#fff3e5] px-4 py-10 text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]"><Link href="/" className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#371931]/10 bg-white/80 px-4 py-2 text-sm font-bold text-[#371931] shadow-sm transition hover:-translate-y-0.5 hover:bg-white"><Home className="h-4 w-4" />الرئيسية</Link>
     <Card className="w-full max-w-lg border-0 bg-white/90 shadow-xl">
       <CardContent className="space-y-5 p-8 text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[#ead9dd] text-[#9b7b3d]"><Award className="h-8 w-8" /></div>

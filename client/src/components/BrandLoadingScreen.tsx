@@ -1,7 +1,9 @@
 import React from "react";
 
-const wordmarkOnDarkSurface = "/manus-storage/ajzakhana-wordmark-teal-clean_57c57168.png";
-const wordmarkOnLightSurface = "/manus-storage/ajzakhana-wordmark-plum-clean_95f63595.png";
+import { brandLogos } from "@/lib/brandAssets";
+
+const wordmarkOnDarkSurface = brandLogos.wordmarkDark;
+const wordmarkOnLightSurface = brandLogos.wordmarkLight;
 
 interface BrandLoadingScreenProps {
   isExiting?: boolean;

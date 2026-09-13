@@ -49,7 +49,16 @@ export default function Today() {
   const addTask = trpc.product.today.addTask.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
   const toggleTask = trpc.product.today.toggleTask.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
   const saveWorship = trpc.product.today.saveWorship.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
-  const addFocus = trpc.product.today.addFocus.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); utils.product.study.list.invalidate(); refreshWeekly(); } });
+  const addFocus = trpc.product.today.addFocus.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); utils.product.study.list.invalidate(); void utils.product.study.detail.invalidate(); refreshWeekly(); } });
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const linkedSubjectId = params.get("subjectId");
+    const linkedItemId = params.get("itemId") ?? params.get("subjectItemId");
+    const linkedGoal = params.get("goal");
+    if (linkedSubjectId) setSubjectId(linkedSubjectId);
+    if (linkedItemId) setSubjectItemId(linkedItemId);
+    if (linkedGoal) setGoal(linkedGoal);
+  }, []);
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);

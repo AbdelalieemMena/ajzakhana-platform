@@ -31,6 +31,7 @@ import { startLogin } from "@/const";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { brandLogos } from "@/lib/brandAssets";
 import { useTheme } from "@/contexts/ThemeContext";
 const LandingAppPreview = lazy(() =>
   import("@/components/LandingAppPreview").then(module => ({
@@ -45,11 +46,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const logoLightUrl =
-  "/manus-storage/ajzakhana-wordmark-plum-clean_95f63595.png";
-const logoDarkUrl = "/manus-storage/ajzakhana-wordmark-teal-clean_57c57168.png";
-const welcomeWordmarkUrl =
-  "/manus-storage/ajzakhana-wordmark-teal-clean_57c57168.png";
+const logoLightUrl = brandLogos.wordmarkLight;
+const logoDarkUrl = brandLogos.wordmarkDark;
+const welcomeWordmarkUrl = brandLogos.wordmarkDark;
 const studentIdentityImage =
   "/manus-storage/ajzakhana-university-students-vector_3cb481a4.svg";
 const images = {
@@ -189,7 +188,7 @@ export default function Home() {
 
   return (
     <div
-      className="home-page min-h-screen overflow-x-hidden bg-[#fff3e5] text-[#371931]"
+      className="home-page min-h-screen overflow-x-hidden bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]"
       dir="rtl"
     >
       <div className="arabic-pattern pointer-events-none fixed inset-0 -z-0 opacity-70" />
@@ -397,7 +396,7 @@ export default function Home() {
                 >
                   <span className="inline-flex items-center gap-2">
                     <img
-                      src="/manus-storage/favicon-light_269adcdb.png"
+                      src={brandLogos.faviconLight}
                       alt=""
                       className="h-6 w-6 rounded-md bg-[#fff3e5] object-contain p-0.5"
                     />{" "}

@@ -66,5 +66,5 @@ CREATE INDEX `academic_terms_user_idx` ON `academic_terms` (`userId`);--> statem
 CREATE INDEX `favorite_sources_user_idx` ON `favorite_sources` (`userId`);--> statement-breakpoint
 CREATE INDEX `favorite_sources_subject_idx` ON `favorite_sources` (`subjectId`);--> statement-breakpoint
 CREATE INDEX `study_room_goals_room_idx` ON `study_room_goals` (`roomId`);--> statement-breakpoint
-ALTER TABLE `subjects` ADD CONSTRAINT `subjects_term_owner_fk` FOREIGN KEY (`termId`,`userId`) REFERENCES `academic_terms`(`id`,`userId`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `subjects` ADD CONSTRAINT `subjects_term_owner_fk` FOREIGN KEY (`termId`,`userId`) REFERENCES `academic_terms`(`id`,`userId`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX `subjects_term_idx` ON `subjects` (`termId`);

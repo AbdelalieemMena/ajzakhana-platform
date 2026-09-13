@@ -1,7 +1,9 @@
 import { Skeleton } from './ui/skeleton';
 
-const wordmarkOnLightSurface = "/manus-storage/ajzakhana-wordmark-plum-clean_95f63595.png";
-const wordmarkOnDarkSurface = "/manus-storage/ajzakhana-wordmark-teal-clean_57c57168.png";
+import { brandLogos } from "@/lib/brandAssets";
+
+const wordmarkOnLightSurface = brandLogos.wordmarkLight;
+const wordmarkOnDarkSurface = brandLogos.wordmarkDark;
 
 export function DashboardLayoutSkeleton() {
   return (

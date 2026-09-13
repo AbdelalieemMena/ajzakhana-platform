@@ -11,8 +11,8 @@ export default function NotFound() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-      <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-white/80 backdrop-blur-sm">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+      <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-[#ead9dd] backdrop-blur-sm dark:bg-[#5b334f]">
         <CardContent className="pt-8 pb-8 text-center">
           <div className="flex justify-center mb-6">
             <div className="relative">
@@ -21,16 +21,16 @@ export default function NotFound() {
             </div>
           </div>
 
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
+          <h1 className="text-4xl font-bold text-[#371931] dark:text-[#fff3e5] mb-2">404</h1>
 
-          <h2 className="text-xl font-semibold text-slate-700 mb-4">
-            Page Not Found
+          <h2 className="text-xl font-semibold text-[#371931] dark:text-[#fff3e5] mb-4">
+            الصفحة غير موجودة
           </h2>
 
-          <p className="text-slate-600 mb-8 leading-relaxed">
-            Sorry, the page you are looking for doesn't exist.
+          <p className="text-[#705466] dark:text-[#ead9dd] mb-8 leading-relaxed">
+            الصفحة التي تبحث عنها ليست هنا.
             <br />
-            It may have been moved or deleted.
+            ربما نُقلت أو لم تعد موجودة.
           </p>
 
           <div
@@ -39,10 +39,10 @@ export default function NotFound() {
           >
             <Button
               onClick={handleGoHome}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
+              className="bg-[#371931] hover:bg-[#5b334f] text-[#fff3e5] px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg dark:bg-[#9b7b3d] dark:text-[#371931]"
             >
               <Home className="w-4 h-4 mr-2" />
-              Go Home
+              الرئيسية
             </Button>
           </div>
         </CardContent>

@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { getAchievementDefinition } from "../shared/achievements";
+import { resolvePersistedRole } from "../shared/rootAdmin";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -53,12 +54,19 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.lastSignedIn = user.lastSignedIn;
       updateSet.lastSignedIn = user.lastSignedIn;
     }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
+
+    const existing = (
+      await db.select({ email: users.email, role: users.role }).from(users).where(eq(users.openId, user.openId)).limit(1)
+    )[0];
+    const persistedRole = resolvePersistedRole({
+      requestedRole: user.role,
+      email: user.email !== undefined ? user.email : existing?.email,
+      openId: user.openId,
+      ownerOpenId: ENV.ownerOpenId || null,
+    });
+    if (persistedRole === "admin" || user.role !== undefined) {
+      values.role = persistedRole;
+      updateSet.role = persistedRole;
     }
 
     if (!values.lastSignedIn) {
