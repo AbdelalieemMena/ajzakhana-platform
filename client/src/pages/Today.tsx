@@ -4,6 +4,7 @@ import { BookOpen, Check, ChevronLeft, Clock3, Flame, MoonStar, Plus, RefreshCw,
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
+import FirstDayActivation from "@/components/FirstDayActivation";
 import { FocusTimer } from "@/components/FocusTimer";
 import HisnMuslim from "@/components/HisnMuslim";
 import QuranWird from "@/components/QuranWird";
@@ -43,6 +44,7 @@ export default function Today() {
   const weekStartDate = useMemo(() => mondayDateKey(dateKey), [dateKey]);
   const weeklyProgress = trpc.product.today.weeklyProgress.useQuery({ weekStartDate }, { enabled: Boolean(user) });
   const study = trpc.product.study.list.useQuery(undefined, { enabled: Boolean(user) });
+  const academic = trpc.profile.getAcademic.useQuery(undefined, { enabled: Boolean(user) });
   const prayer = trpc.prayer.get.useQuery(coordinates, { enabled: Boolean(user) });
   const utils = trpc.useUtils();
   const refreshWeekly = () => utils.product.today.weeklyProgress.invalidate({ weekStartDate });
@@ -136,7 +138,15 @@ export default function Today() {
     toast.info("حُفظ تقدم عبادتك على جهازك وسيُزامن لاحقًا.");
   };
 
-  const finishFocus = (durationMinutes: number) => { if (!goal.trim()) { toast.error("أضف هدف الجلسة قبل البدء."); return; } addFocus.mutate({ goal, durationMinutes, activityType, subjectId: subjectId ? Number(subjectId) : null, subjectItemId: subjectItemId ? Number(subjectItemId) : null }); setGoal(""); toast.success("اكتملت الجلسة وسُجلت في يومك."); };
+  const finishFocus = (durationMinutes: number, linked?: { subjectId?: string; subjectItemId?: string; goal?: string }) => {
+    const sessionGoal = (linked?.goal ?? goal).trim();
+    if (!sessionGoal) { toast.error("أضف هدف الجلسة قبل البدء."); return; }
+    const linkedSubject = linked?.subjectId ?? subjectId;
+    const linkedItem = linked?.subjectItemId ?? subjectItemId;
+    addFocus.mutate({ goal: sessionGoal, durationMinutes, activityType, subjectId: linkedSubject ? Number(linkedSubject) : null, subjectItemId: linkedItem ? Number(linkedItem) : null });
+    setGoal("");
+    toast.success("اكتملت الجلسة وسُجلت في يومك.");
+  };
   const requestLocation = () => { if (!navigator.geolocation) { toast.error("المتصفح لا يدعم تحديد الموقع. أضف مدينتك من الإعدادات."); return; } navigator.geolocation.getCurrentPosition((position) => { setCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude }); toast.success("سنحدّث المواقيت من موقعك الحالي."); }, () => toast.error("تعذر الوصول إلى موقعك. يمكنك إدخال المدينة من الإعدادات."), { enableHighAccuracy: false, timeout: 10000 }); };
 
   if (user && ((today.isLoading && !offlineSnapshot && !isOffline) || (study.isLoading && !isOffline) || (weeklyProgress.isLoading && !isOffline))) return <DashboardLayout><StatePanel icon={<Clock3 className="h-7 w-7 animate-pulse text-[#705466]" />} title="نرتّب يومك بهدوء…" /></DashboardLayout>;
@@ -144,6 +154,14 @@ export default function Today() {
 
   return <DashboardLayout><main className="mx-auto max-w-6xl space-y-7" dir="rtl">
     {isOffline ? <div role="status" className="flex items-center justify-between gap-3 rounded-2xl border border-[#9b7b3d]/25 bg-[#ead9dd] px-4 py-3 text-sm text-[#705466] dark:border-[#9b7b3d]/20 dark:bg-[#371931] dark:text-[#9b7b3d]"><span><strong>أنت تعمل دون اتصال.</strong> المهام والورد محفوظان على جهازك وسيُزامنان عند عودة الشبكة.</span><span className="hidden text-xs sm:inline">Offline</span></div> : null}
+    {user && !academic.isLoading ? <FirstDayActivation
+      hasAcademicProfile={Boolean(academic.data)}
+      subjects={study.data ?? []}
+      soundEnabled={settings.data?.soundEnabled ?? true}
+      soundVolume={settings.data?.soundVolume ?? 70}
+      onReadyToFocus={(input) => { setSubjectId(input.subjectId); setSubjectItemId(input.subjectItemId); setGoal(input.goal); }}
+      onCompleteSession={(durationMinutes, linked) => finishFocus(durationMinutes, linked)}
+    /> : null}
     <header className="relative overflow-hidden rounded-[2.4rem] border border-[#9b7b3d]/20 bg-[linear-gradient(135deg,#ead9dd_0%,#ead9dd_52%,#ead9dd_100%)] p-7 shadow-[0_22px_65px_rgba(55,25,49,.1)] dark:border-white/10 dark:bg-[linear-gradient(135deg,#371931_0%,#5b334f_55%,#371931_100%)] sm:p-9"><div className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full border border-[#9b7b3d]/25" /><div className="pointer-events-none absolute -bottom-28 right-24 h-52 w-52 rounded-full border border-[#5b334f]/20" /><div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><p className="text-sm font-bold tracking-wide text-[#9b7b3d]">لوحة اليوم</p><h1 className="today-hero-title mt-2 font-display text-5xl leading-tight text-[#371931] dark:text-[#fff3e5]">يومك، كما تريده.</h1><p className="today-supporting-copy mt-3 max-w-xl text-[#705466] dark:text-[#fff3e5]">الصلاة، الجلسة، المهام والورد في إيقاع واحد؛ ابدأ بما تستطيع واترك الباقي لخطوتك التالية.</p></div><button onClick={() => setLocation("/subjects")} className="inline-flex items-center justify-center rounded-full bg-[#371931] px-5 py-3 text-sm font-bold text-[#fff3e5] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#5b334f]">افتح خريطة مادتي <ChevronLeft className="mr-1 inline h-4 w-4" /></button></div></header>
     <section aria-label="اختصارات يومك" className="grid gap-3 sm:grid-cols-4">{[{ label: "خريطة المواد", hint: "رتّب مذاكرتك", href: "/subjects", icon: BookOpen }, { label: "غرف المذاكرة", hint: "ذاكر مع رفاقك", href: "/rooms", icon: Users }, { label: "مساحتي", hint: "نظّم أفكارك", href: "/space", icon: Sparkles }, { label: "التقويم", hint: "راجع أسبوعك", href: "/calendar", icon: CalendarDays }].map(({ label, hint, href, icon: Icon }) => <button key={href} onClick={() => setLocation(href)} className="group flex items-center gap-3 rounded-2xl border border-[#371931]/10 bg-white/55 p-4 text-right transition hover:-translate-y-0.5 hover:border-[#9b7b3d]/40 hover:bg-white"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ead9dd] text-[#705466] transition group-hover:bg-[#371931] group-hover:text-[#fff3e5]"><Icon className="h-4 w-4" /></span><span><strong className="block text-sm text-[#371931]">{label}</strong><small className="mt-1 block text-xs text-[#705466]">{hint}</small></span><ChevronLeft className="mr-auto h-4 w-4 text-[#705466] transition group-hover:-translate-x-1" /></button>)}</section>
     <section id="focus-timer" className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]"><div className="rounded-[2rem] bg-[#371931] p-6 text-[#fff3e5] shadow-[0_20px_60px_rgba(55,25,49,.18)]"><div className="flex items-start justify-between"><div><p className="text-sm text-[#fff3e5]">إيقاع اليوم</p><h2 className="mt-2 font-display text-4xl">خطوة واحدة تكفي.</h2></div><div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10"><Clock3 className="h-5 w-5" /></div></div><div className="mt-8 h-3 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#9b7b3d] transition-all" style={{ width: `${progress}%` }} /></div><div className="mt-3 flex justify-between text-sm text-[#fff3e5]"><span>تقدمك اليوم</span><span>{progress}%</span></div><div className="mt-6 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-white/8 p-4"><p className="text-xs text-[#fff3e5]">جلسات مكتملة</p><p className="mt-2 text-3xl font-bold">{data?.sessions.length ?? 0}</p></div><div className="rounded-2xl bg-white/8 p-4"><p className="text-xs text-[#fff3e5]">صفحات الورد</p><p className="mt-2 text-3xl font-bold">{data?.worship.wirdPages ?? 0}</p></div></div></div>

@@ -116,7 +116,10 @@ vi.mock("@/components/ui/skeleton", () => ({
 }));
 vi.mock("wouter", () => ({
   useLocation: () => ["/today", vi.fn()],
-  useRoute: () => [true, { shareToken: "share-token" }],
+  useRoute: (pattern?: string) =>
+    pattern === "/rooms/:roomId"
+      ? [true, { roomId: "4" }]
+      : [true, { shareToken: "share-token" }],
   Link: ({
     href,
     children,
@@ -377,12 +380,66 @@ vi.mock("@/lib/trpc", () => ({
         },
         history: {
           useQuery: () => ({
-            data: [],
+            data: [{ id: 21, goal: "حل مسائل", meetingNotes: "راجعنا الفصل", status: "completed" }],
             isLoading: false,
             isError: false,
             refetch: vi.fn(),
           }),
         },
+        get: {
+          useQuery: () => ({
+            data: fixture.rooms[0],
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        board: {
+          useQuery: () => ({
+            data: {
+              role: "member",
+              canManageTree: false,
+              pages: [
+                {
+                  id: 1,
+                  roomId: 4,
+                  title: "محضر الغرفة",
+                  kind: "lecture",
+                  blocks: [{ id: "b1", type: "heading", text: "محضر الغرفة" }],
+                  updatedByName: "سارة",
+                },
+              ],
+            },
+            isLoading: false,
+            isError: false,
+            dataUpdatedAt: 1,
+            refetch: vi.fn(),
+          }),
+        },
+        subjectPins: {
+          useQuery: () => ({
+            data: [{ id: 9, title: "محاضرة الجهاز العصبي", itemType: "lecture" }],
+            isLoading: false,
+          }),
+        },
+        presence: {
+          useQuery: () => ({
+            data: [{ userId: 8, pageId: 1, name: "سارة", isSelf: false }],
+            isLoading: false,
+          }),
+        },
+        roster: {
+          useQuery: () => ({
+            data: [{ id: 8, name: "سارة", role: "member" }],
+            isLoading: false,
+          }),
+        },
+        addPage: { useMutation: () => mutation },
+        renamePage: { useMutation: () => mutation },
+        deletePage: { useMutation: () => mutation },
+        savePage: { useMutation: () => mutation },
+        appendSession: { useMutation: () => mutation },
+        touchPresence: { useMutation: () => mutation },
         create: { useMutation: () => mutation },
         addGoal: { useMutation: () => mutation },
         setLeader: { useMutation: () => mutation },
@@ -542,7 +599,10 @@ vi.mock("@/lib/trpc", () => ({
             data: {
               metrics: {
                 totalUsers: 1,
+                activeUsers7d: 1,
                 activeUsers30d: 1,
+                universityWeeklyActive: 1,
+                universityWeeklyReturning: 0,
                 activeAccess: 1,
                 configuredPlans: 1,
                 activeDiscounts: 1,
@@ -625,12 +685,19 @@ vi.mock("@/lib/trpc", () => ({
           get: { invalidate: vi.fn() },
           weeklyProgress: { invalidate: vi.fn() },
         },
-        study: { list: { invalidate: vi.fn() }, detail: { invalidate: vi.fn() } },
-        rooms: { list: { invalidate: vi.fn() } },
+        study: { list: { invalidate: vi.fn(), fetch: vi.fn() }, detail: { invalidate: vi.fn() } },
+        rooms: {
+          list: { invalidate: vi.fn() },
+          get: { invalidate: vi.fn() },
+          board: { invalidate: vi.fn() },
+        },
         profile: {
           summary: { invalidate: vi.fn() },
           shares: { invalidate: vi.fn() },
         },
+      },
+      profile: {
+        getAcademic: { invalidate: vi.fn() },
       },
       business: {
         admin: { overview: { invalidate: vi.fn() } },
@@ -644,6 +711,7 @@ vi.mock("@/lib/trpc", () => ({
 import { LandingAppPreview } from "../client/src/components/LandingAppPreview";
 import SupportHub from "../client/src/components/SupportHub";
 import BrandLoadingScreen from "../client/src/components/BrandLoadingScreen";
+import { DashboardLayoutSkeleton } from "../client/src/components/DashboardLayoutSkeleton";
 import { buildSupportLinks } from "../client/src/lib/supportLinks";
 import Home from "../client/src/pages/Home";
 import {
@@ -654,6 +722,7 @@ import Today from "../client/src/pages/Today";
 import Subjects from "../client/src/pages/Subjects";
 import Calendar from "../client/src/pages/Calendar";
 import Rooms from "../client/src/pages/Rooms";
+import RoomDetail from "../client/src/pages/RoomDetail";
 import Profile from "../client/src/pages/Profile";
 import AchievementShare from "../client/src/pages/AchievementShare";
 import Settings from "../client/src/pages/Settings";
@@ -697,15 +766,25 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("logo-fragment-base");
     expect(html).toContain("جاري تجهيز أجزخانة");
     expect(html).toContain("loading-dots");
+    expect(html).toContain("items-center");
+    expect(html).toContain("justify-center");
+    expect(html).toContain("min-h-[100dvh]");
     const exitingHtml = renderToStaticMarkup(
       createElement(BrandLoadingScreen, { isExiting: true })
     );
     expect(exitingHtml).toContain("is-exiting");
+    const skeleton = renderToStaticMarkup(createElement(DashboardLayoutSkeleton));
+    expect(skeleton).toContain("dashboard-loading-shell");
+    expect(skeleton).toContain("items-center");
+    expect(skeleton).toContain("justify-center");
+    expect(skeleton).not.toContain("sidebar");
     const css = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
     );
     expect(css).toContain("brand-loading-fade-out");
     expect(css).toContain("app-content-fade-in");
+    expect(css).toContain("animation: logo-assembly-core 5s ease-in-out infinite");
+    expect(css).not.toContain("translate3d(-18px");
   });
 
   it("builds matching WhatsApp and email suggestion links", () => {
@@ -1013,6 +1092,19 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("جلسة أطول في يومك");
   });
 
+  it("renders first-day activation when the learner has no subjects yet", () => {
+    const previous = fixture.subjects;
+    fixture.subjects = [];
+    try {
+      const html = renderToStaticMarkup(createElement(Today));
+      expect(html).toContain("أول يومك في ثلاث دقائق");
+      expect(html).toContain("أول مادة هذا الترم");
+      expect(html).not.toContain("جلسة سريعة 25 د");
+    } finally {
+      fixture.subjects = previous;
+    }
+  });
+
   it("renders today data including next prayer, focus session, tasks and wird", () => {
     const html = renderToStaticMarkup(createElement(Today));
     expect(html).toContain("مواقيت اليوم");
@@ -1059,9 +1151,16 @@ describe("live product UI for an authenticated learner", () => {
 
   it("renders rooms, shared timer resume state, and profile statistics", () => {
     const roomsHtml = renderToStaticMarkup(createElement(Rooms));
+    const roomHtml = renderToStaticMarkup(createElement(RoomDetail));
     const profileHtml = renderToStaticMarkup(createElement(Profile));
     expect(roomsHtml).toContain("غرف المذاكرة");
-    expect(roomsHtml).toContain("استئناف");
+    expect(roomsHtml).toContain("ادخل الغرفة");
+    expect(roomHtml).toContain("استئناف");
+    expect(roomHtml).toContain("محضر يعيش بين الجلسات");
+    expect(roomHtml).toContain("+ محاضرة");
+    expect(roomHtml).toContain("ابحث في البورد");
+    expect(roomHtml).toContain("تصدير PDF");
+    expect(roomHtml).toContain("جدول امتحان");
     expect(profileHtml).toContain("مساحتي الشخصية");
     expect(profileHtml).toContain("100");
   });

@@ -18,7 +18,23 @@ import {
   restSelections,
   favoriteSources,
   studyRoomGoals,
+  studyRoomBoardPages,
+  studyRoomBoardPresence,
+  users,
 } from "../drizzle/schema";
+import {
+  appendMeetingNotesBlock,
+  canManageRoomBoardTree,
+  blocksForTemplate,
+  defaultRoomBoardBlocks,
+  parseBoardTemplateId,
+  parsePageKind,
+  ROOM_BOARD_PAGE_LIMIT,
+  ROOM_BOARD_TEMPLATES,
+  ROOM_BOARD_PRESENCE_MS,
+  sanitizeRoomBoardBlocks,
+  type RoomBoardBlock,
+} from "../shared/roomBoard";
 import { getDb, getNotificationPreference } from "./db";
 import { ACHIEVEMENT_DEFINITIONS } from "../shared/achievements";
 import { attachLectureFocus } from "../shared/lectureProgress";
@@ -296,12 +312,13 @@ export async function getSubjectDetail(userId: number, subjectId: number) {
 export async function createSubject(input: { userId: number; termId?: number | null; title: string; color: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     if (input.termId) {
       const term = (await tx.select().from(academicTerms).where(and(eq(academicTerms.id, input.termId), eq(academicTerms.userId, input.userId))).limit(1))[0];
       if (!term) throw new Error("Term not found");
     }
-    await tx.insert(subjects).values({ ...input, termId: input.termId ?? null });
+    const result = await tx.insert(subjects).values({ ...input, termId: input.termId ?? null });
+    return { id: Number(result[0].insertId) };
   });
 }
 
@@ -315,10 +332,10 @@ async function assertSubjectOwnership(userId: number, subjectId: number) {
 export async function createSubjectItem(input: { userId: number; subjectId: number; title: string; itemType: string; scheduledFor?: Date | null; targetMinutes?: number }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
     if (!subject) throw new Error("Subject not found");
-    await tx.insert(subjectItems).values({
+    const result = await tx.insert(subjectItems).values({
       userId: input.userId,
       subjectId: input.subjectId,
       title: input.title,
@@ -326,6 +343,7 @@ export async function createSubjectItem(input: { userId: number; subjectId: numb
       scheduledFor: input.scheduledFor ?? null,
       targetMinutes: input.targetMinutes ?? 120,
     });
+    return { id: Number(result[0].insertId) };
   });
 }
 
@@ -427,6 +445,14 @@ export async function createStudyRoom(input: { userId: number; subjectId: number
     if (!roomId) throw new Error("Room creation failed");
     await tx.insert(studyRoomMembers).values({ roomId, userId: input.userId, role: "owner" });
     await tx.insert(studyRoomGoals).values({ roomId, createdBy: input.userId, title: input.goal });
+    await tx.insert(studyRoomBoardPages).values({
+      roomId,
+      title: "محضر الغرفة",
+      kind: input.roomType === "capstone" ? "project" : "lecture",
+      sortOrder: 0,
+      blocksJson: JSON.stringify(defaultRoomBoardBlocks()),
+      updatedBy: input.userId,
+    });
     return { id: roomId, inviteCode };
   });
 }
@@ -518,6 +544,227 @@ export async function leaveStudyRoom(userId: number, roomId: number) {
   if (!membership) throw new Error("Membership not found");
   if (membership.role === "owner") throw new Error("Room owner cannot leave the room");
   await db.delete(studyRoomMembers).where(and(eq(studyRoomMembers.roomId, roomId), eq(studyRoomMembers.userId, userId)));
+}
+
+export async function getStudyRoom(userId: number, roomId: number) {
+  const rooms = await listStudyRooms(userId);
+  const room = rooms.find((item) => item.id === roomId);
+  if (!room) throw new Error("Study room not found");
+  return room;
+}
+
+function serializeBoardPage(
+  page: typeof studyRoomBoardPages.$inferSelect,
+  editorName: string | null
+) {
+  return {
+    id: page.id,
+    roomId: page.roomId,
+    title: page.title,
+    kind: parsePageKind(page.kind),
+    sortOrder: page.sortOrder,
+    blocks: sanitizeRoomBoardBlocks(safeParseBlocks(page.blocksJson)),
+    updatedBy: page.updatedBy,
+    updatedByName: editorName,
+    updatedAt: page.updatedAt,
+  };
+}
+
+function safeParseBlocks(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return defaultRoomBoardBlocks();
+  }
+}
+
+async function ensureRoomBoardPages(roomId: number, userId: number, roomType: "course" | "capstone") {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const existing = await db.select().from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, roomId)).limit(1);
+  if (existing.length) return;
+  await db.insert(studyRoomBoardPages).values({
+    roomId,
+    title: "محضر الغرفة",
+    kind: roomType === "capstone" ? "project" : "lecture",
+    sortOrder: 0,
+    blocksJson: JSON.stringify(defaultRoomBoardBlocks()),
+    updatedBy: userId,
+  });
+}
+
+async function assertBoardTreeRole(userId: number, roomId: number) {
+  const membership = await assertRoomMembership(userId, roomId);
+  if (!canManageRoomBoardTree(membership.role)) throw new Error("تعديل شجرة الصفحات للقائد والمالك");
+  return membership;
+}
+
+export async function listRoomBoardPages(userId: number, roomId: number) {
+  const membership = await assertRoomMembership(userId, roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const room = (await db.select().from(studyRooms).where(eq(studyRooms.id, roomId)).limit(1))[0];
+  if (!room) throw new Error("Study room not found");
+  await ensureRoomBoardPages(roomId, userId, room.roomType);
+  const pages = await db.select().from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, roomId)).orderBy(asc(studyRoomBoardPages.sortOrder), asc(studyRoomBoardPages.id));
+  const editorIds = Array.from(new Set(pages.map((page) => page.updatedBy).filter((id): id is number => Boolean(id))));
+  const editors = editorIds.length
+    ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, editorIds))
+    : [];
+  const names = new Map(editors.map((editor) => [editor.id, editor.name]));
+  return {
+    role: membership.role,
+    canManageTree: canManageRoomBoardTree(membership.role),
+    pages: pages.map((page) => serializeBoardPage(page, page.updatedBy ? names.get(page.updatedBy) ?? null : null)),
+  };
+}
+
+export async function createRoomBoardPage(input: {
+  userId: number;
+  roomId: number;
+  title?: string;
+  kind: "lecture" | "exam" | "project";
+  template?: string | null;
+}) {
+  await assertBoardTreeRole(input.userId, input.roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const count = (await db.select({ id: studyRoomBoardPages.id }).from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, input.roomId))).length;
+  if (count >= ROOM_BOARD_PAGE_LIMIT) throw new Error("اكتملت صفحات الغرفة العشرين");
+  const templateId = parseBoardTemplateId(input.template);
+  const template = templateId ? ROOM_BOARD_TEMPLATES.find((item) => item.id === templateId) : null;
+  const title = input.title?.trim() || template?.title || "صفحة جديدة";
+  const kind = template?.kind ?? input.kind;
+  const blocks = templateId ? blocksForTemplate(templateId) : defaultRoomBoardBlocks();
+  const inserted = await db.insert(studyRoomBoardPages).values({
+    roomId: input.roomId,
+    title,
+    kind,
+    sortOrder: count,
+    blocksJson: JSON.stringify(blocks),
+    updatedBy: input.userId,
+  }).$returningId();
+  return { id: inserted[0]?.id ?? null };
+}
+
+export async function listRoomRoster(userId: number, roomId: number) {
+  await assertRoomMembership(userId, roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.select({
+    id: users.id,
+    name: users.name,
+    role: studyRoomMembers.role,
+  })
+    .from(studyRoomMembers)
+    .innerJoin(users, eq(users.id, studyRoomMembers.userId))
+    .where(eq(studyRoomMembers.roomId, roomId));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name || "رفيق",
+    role: row.role,
+  }));
+}
+
+export async function renameRoomBoardPage(input: { userId: number; roomId: number; pageId: number; title: string; kind: "lecture" | "exam" | "project" }) {
+  await assertBoardTreeRole(input.userId, input.roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const page = (await db.select().from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).limit(1))[0];
+  if (!page) throw new Error("Board page not found");
+  await db.update(studyRoomBoardPages).set({ title: input.title, kind: input.kind, updatedBy: input.userId }).where(eq(studyRoomBoardPages.id, input.pageId));
+  return { success: true };
+}
+
+export async function deleteRoomBoardPage(input: { userId: number; roomId: number; pageId: number }) {
+  await assertBoardTreeRole(input.userId, input.roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const pages = await db.select().from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, input.roomId));
+  if (pages.length <= 1) throw new Error("تبقى صفحة واحدة على الأقل");
+  const page = pages.find((item) => item.id === input.pageId);
+  if (!page) throw new Error("Board page not found");
+  await db.delete(studyRoomBoardPages).where(eq(studyRoomBoardPages.id, input.pageId));
+  return { success: true };
+}
+
+export async function saveRoomBoardPage(input: { userId: number; roomId: number; pageId: number; blocks: unknown }) {
+  await assertRoomMembership(input.userId, input.roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const page = (await db.select().from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).limit(1))[0];
+  if (!page) throw new Error("Board page not found");
+  const blocks = sanitizeRoomBoardBlocks(input.blocks);
+  await db.update(studyRoomBoardPages).set({ blocksJson: JSON.stringify(blocks), updatedBy: input.userId }).where(eq(studyRoomBoardPages.id, input.pageId));
+  await touchRoomBoardPresence({ userId: input.userId, roomId: input.roomId, pageId: input.pageId });
+  return { blocks };
+}
+
+export async function appendRoomSessionToBoard(input: { userId: number; roomId: number; pageId: number; sessionId: number }) {
+  const membership = await assertRoomMembership(input.userId, input.roomId);
+  if (!canManageRoomBoardTree(membership.role)) throw new Error("إلحاق المحضر للقائد والمالك");
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const session = (await db.select().from(studyRoomSessions).where(and(eq(studyRoomSessions.id, input.sessionId), eq(studyRoomSessions.roomId, input.roomId), eq(studyRoomSessions.status, "completed"))).limit(1))[0];
+  if (!session) throw new Error("Completed room session not found");
+  const page = (await db.select().from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).limit(1))[0];
+  if (!page) throw new Error("Board page not found");
+  const blocks = appendMeetingNotesBlock(safeParseBlocks(page.blocksJson) as RoomBoardBlock[], {
+    goal: session.goal,
+    notes: session.meetingNotes ?? "",
+    at: session.completedAt ?? new Date(),
+  });
+  await db.update(studyRoomBoardPages).set({ blocksJson: JSON.stringify(blocks), updatedBy: input.userId }).where(eq(studyRoomBoardPages.id, input.pageId));
+  return { blocks };
+}
+
+export async function listRoomSubjectPins(userId: number, roomId: number) {
+  await assertRoomMembership(userId, roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const room = (await db.select().from(studyRooms).where(eq(studyRooms.id, roomId)).limit(1))[0];
+  if (!room) throw new Error("Study room not found");
+  return db.select({ id: subjectItems.id, title: subjectItems.title, itemType: subjectItems.itemType })
+    .from(subjectItems)
+    .where(eq(subjectItems.subjectId, room.subjectId))
+    .orderBy(asc(subjectItems.createdAt));
+}
+
+export async function touchRoomBoardPresence(input: { userId: number; roomId: number; pageId?: number | null }) {
+  await assertRoomMembership(input.userId, input.roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(studyRoomBoardPresence).values({
+    roomId: input.roomId,
+    userId: input.userId,
+    pageId: input.pageId ?? null,
+    seenAt: new Date(),
+  }).onDuplicateKeyUpdate({
+    set: { pageId: input.pageId ?? null, seenAt: new Date() },
+  });
+  return { success: true };
+}
+
+export async function listRoomBoardPresence(userId: number, roomId: number) {
+  await assertRoomMembership(userId, roomId);
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const since = new Date(Date.now() - ROOM_BOARD_PRESENCE_MS);
+  const rows = await db.select({
+    userId: studyRoomBoardPresence.userId,
+    pageId: studyRoomBoardPresence.pageId,
+    seenAt: studyRoomBoardPresence.seenAt,
+    name: users.name,
+  })
+    .from(studyRoomBoardPresence)
+    .innerJoin(users, eq(users.id, studyRoomBoardPresence.userId))
+    .where(and(eq(studyRoomBoardPresence.roomId, roomId), gte(studyRoomBoardPresence.seenAt, since)));
+  return rows.map((row) => ({
+    userId: row.userId,
+    pageId: row.pageId,
+    name: row.name || "رفيق",
+    isSelf: row.userId === userId,
+  }));
 }
 
 async function assertRoomMembership(userId: number, roomId: number) {

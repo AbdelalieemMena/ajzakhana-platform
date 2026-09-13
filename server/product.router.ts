@@ -53,6 +53,17 @@ import {
   toggleStudyRoomGoal,
   setStudyRoomLeader,
   updateCompletedRoomSessionNotes,
+  getStudyRoom,
+  listRoomBoardPages,
+  createRoomBoardPage,
+  renameRoomBoardPage,
+  deleteRoomBoardPage,
+  saveRoomBoardPage,
+  appendRoomSessionToBoard,
+  listRoomSubjectPins,
+  touchRoomBoardPresence,
+  listRoomBoardPresence,
+  listRoomRoster,
 } from "./product.db";
 import {
   getUnreadRoomNotificationEvents,
@@ -94,6 +105,12 @@ import {
   subjectDetailInput,
   studyRoomLeaderInput,
   studyRoomSessionNotesInput,
+  studyRoomBoardPageInput,
+  studyRoomBoardPageIdInput,
+  studyRoomBoardRenameInput,
+  studyRoomBoardSaveInput,
+  studyRoomBoardAppendInput,
+  studyRoomBoardPresenceInput,
   taskIdInput,
   worshipInput,
 } from "./product.validation";
@@ -209,14 +226,14 @@ export const productRouter = router({
     addSubject: protectedProcedure
       .input(subjectInput)
       .mutation(async ({ ctx, input }) => {
-        await createSubject({ userId: ctx.user.id, ...input });
-        return { success: true };
+        const created = await createSubject({ userId: ctx.user.id, ...input });
+        return { success: true, id: created?.id ?? null };
       }),
     addItem: protectedProcedure
       .input(subjectItemInput)
       .mutation(async ({ ctx, input }) => {
-        await createSubjectItem({ userId: ctx.user.id, ...input });
-        return { success: true };
+        const created = await createSubjectItem({ userId: ctx.user.id, ...input });
+        return { success: true, id: created?.id ?? null };
       }),
     updateItemTarget: protectedProcedure
       .input(subjectItemTargetInput)
@@ -313,6 +330,51 @@ export const productRouter = router({
       .input(studyRoomSessionActionInput)
       .mutation(({ ctx, input }) =>
         completeRoomSession(ctx.user.id, input.roomId, input.sessionId)
+      ),
+    get: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getStudyRoom(ctx.user.id, input.roomId)),
+    board: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => listRoomBoardPages(ctx.user.id, input.roomId)),
+    addPage: requireRoomAccess
+      .input(studyRoomBoardPageInput)
+      .mutation(({ ctx, input }) =>
+        createRoomBoardPage({ userId: ctx.user.id, ...input })
+      ),
+    renamePage: requireRoomAccess
+      .input(studyRoomBoardRenameInput)
+      .mutation(({ ctx, input }) =>
+        renameRoomBoardPage({ userId: ctx.user.id, ...input })
+      ),
+    deletePage: requireRoomAccess
+      .input(studyRoomBoardPageIdInput)
+      .mutation(({ ctx, input }) =>
+        deleteRoomBoardPage({ userId: ctx.user.id, ...input })
+      ),
+    savePage: requireRoomAccess
+      .input(studyRoomBoardSaveInput)
+      .mutation(({ ctx, input }) =>
+        saveRoomBoardPage({ userId: ctx.user.id, ...input })
+      ),
+    appendSession: requireRoomAccess
+      .input(studyRoomBoardAppendInput)
+      .mutation(({ ctx, input }) =>
+        appendRoomSessionToBoard({ userId: ctx.user.id, ...input })
+      ),
+    subjectPins: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => listRoomSubjectPins(ctx.user.id, input.roomId)),
+    roster: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => listRoomRoster(ctx.user.id, input.roomId)),
+    presence: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => listRoomBoardPresence(ctx.user.id, input.roomId)),
+    touchPresence: requireRoomAccess
+      .input(studyRoomBoardPresenceInput)
+      .mutation(({ ctx, input }) =>
+        touchRoomBoardPresence({ userId: ctx.user.id, roomId: input.roomId, pageId: input.pageId })
       ),
   }),
   profile: router({

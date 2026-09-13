@@ -180,6 +180,31 @@ export const studyRoomSessions = mysqlTable("study_room_sessions", {
   index("study_room_sessions_creator_idx").on(table.createdBy),
 ]);
 
+export const studyRoomBoardPages = mysqlTable("study_room_board_pages", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 160 }).notNull(),
+  kind: mysqlEnum("kind", ["lecture", "exam", "project"]).default("lecture").notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  blocksJson: text("blocksJson").notNull(),
+  updatedBy: int("updatedBy").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("study_room_board_pages_room_idx").on(table.roomId, table.sortOrder),
+]);
+
+export const studyRoomBoardPresence = mysqlTable("study_room_board_presence", {
+  id: int("id").autoincrement().primaryKey(),
+  roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  pageId: int("pageId").references(() => studyRoomBoardPages.id, { onDelete: "set null" }),
+  seenAt: timestamp("seenAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("study_room_board_presence_room_user_unique").on(table.roomId, table.userId),
+  index("study_room_board_presence_seen_idx").on(table.roomId, table.seenAt),
+]);
+
 export const roomNotificationEvents = mysqlTable("room_notification_events", {
   id: int("id").autoincrement().primaryKey(),
   roomId: int("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
@@ -439,6 +464,8 @@ export type StudyRoom = typeof studyRooms.$inferSelect;
 export type StudyRoomGoal = typeof studyRoomGoals.$inferSelect;
 export type StudyRoomMember = typeof studyRoomMembers.$inferSelect;
 export type StudyRoomSession = typeof studyRoomSessions.$inferSelect;
+export type StudyRoomBoardPage = typeof studyRoomBoardPages.$inferSelect;
+export type StudyRoomBoardPresence = typeof studyRoomBoardPresence.$inferSelect;
 export type QuranWirdPreference = typeof quranWirdPreferences.$inferSelect;
 export type DailyTask = typeof dailyTasks.$inferSelect;
 export type DailyWorship = typeof dailyWorship.$inferSelect;

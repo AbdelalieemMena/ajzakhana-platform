@@ -147,6 +147,46 @@ export const studyRoomSessionNotesInput = z.object({
   meetingNotes: z.string().trim().max(2000),
 });
 
+export const studyRoomBoardPageInput = z.object({
+  roomId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(160).optional(),
+  kind: z.enum(["lecture", "exam", "project"]).default("lecture"),
+  template: z.enum(["first_lecture", "exam_week", "capstone"]).nullable().optional(),
+}).superRefine((value, ctx) => {
+  if (!value.template && !value.title) {
+    ctx.addIssue({ code: "custom", path: ["title"], message: "أدخل عنوانًا أو اختر قالبًا" });
+  }
+});
+
+export const studyRoomBoardPageIdInput = z.object({
+  roomId: z.number().int().positive(),
+  pageId: z.number().int().positive(),
+});
+
+export const studyRoomBoardRenameInput = z.object({
+  roomId: z.number().int().positive(),
+  pageId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(160),
+  kind: z.enum(["lecture", "exam", "project"]),
+});
+
+export const studyRoomBoardSaveInput = z.object({
+  roomId: z.number().int().positive(),
+  pageId: z.number().int().positive(),
+  blocks: z.array(z.unknown()).max(80),
+});
+
+export const studyRoomBoardAppendInput = z.object({
+  roomId: z.number().int().positive(),
+  pageId: z.number().int().positive(),
+  sessionId: z.number().int().positive(),
+});
+
+export const studyRoomBoardPresenceInput = z.object({
+  roomId: z.number().int().positive(),
+  pageId: z.number().int().positive().nullable().optional(),
+});
+
 
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),

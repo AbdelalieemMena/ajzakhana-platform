@@ -1276,91 +1276,67 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
   color: var(--ajzakhana-cream) !important;
 }
 
-/* Branded loading: the wordmark stays legible while its visual shards separate and reassemble. */
+/* Branded loading: the wordmark stays centered and breathes in place for five seconds. */
 @keyframes logo-assembly-core {
   0%,
-  12% {
-    opacity: 0.28;
-    transform: scale(0.96);
-  }
-  26%,
-  78% {
-    opacity: 0.05;
+  100% {
+    opacity: 1;
     transform: scale(1);
   }
-  92%,
-  100% {
-    opacity: 0.28;
-    transform: scale(0.96);
+  50% {
+    opacity: 0.88;
+    transform: scale(1.03);
   }
 }
 @keyframes logo-fragment-top {
   0%,
-  12% {
-    transform: translate3d(-18px, -14px, 0) rotate(-7deg);
-    opacity: 0;
-  }
-  26%,
-  78% {
-    transform: translate3d(0, 0, 0) rotate(0);
-    opacity: 1;
-  }
-  92%,
   100% {
-    transform: translate3d(-18px, -14px, 0) rotate(-7deg);
-    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.7;
   }
 }
 @keyframes logo-fragment-left {
   0%,
-  12% {
-    transform: translate3d(-22px, 13px, 0) rotate(6deg);
-    opacity: 0;
-  }
-  26%,
-  78% {
-    transform: translate3d(0, 0, 0) rotate(0);
-    opacity: 1;
-  }
-  92%,
   100% {
-    transform: translate3d(-22px, 13px, 0) rotate(6deg);
-    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.65;
   }
 }
 @keyframes logo-fragment-right {
   0%,
-  12% {
-    transform: translate3d(22px, -10px, 0) rotate(7deg);
-    opacity: 0;
-  }
-  26%,
-  78% {
-    transform: translate3d(0, 0, 0) rotate(0);
-    opacity: 1;
-  }
-  92%,
   100% {
-    transform: translate3d(22px, -10px, 0) rotate(7deg);
-    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.65;
   }
 }
 @keyframes logo-fragment-base {
   0%,
-  12% {
-    transform: translate3d(15px, 17px, 0) rotate(-5deg);
-    opacity: 0;
-  }
-  26%,
-  78% {
-    transform: translate3d(0, 0, 0) rotate(0);
-    opacity: 1;
-  }
-  92%,
   100% {
-    transform: translate3d(15px, 17px, 0) rotate(-5deg);
-    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.2;
   }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0.6;
+  }
+}
+.brand-loading-screen,
+.dashboard-loading-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .logo-assembly {
   position: relative;
@@ -1368,6 +1344,7 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
   width: 100%;
   max-width: 15rem;
   min-height: 5.5rem;
+  margin-inline: auto;
 }
 .logo-assembly-core,
 .logo-fragment {
@@ -1376,7 +1353,7 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
   margin: auto;
 }
 .logo-assembly-core {
-  animation: logo-assembly-core 3.8s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  animation: logo-assembly-core 5s ease-in-out infinite;
 }
 .logo-fragment {
   pointer-events: none;
@@ -1389,22 +1366,19 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
 }
 .logo-fragment-top {
   clip-path: inset(0 0 57% 0);
-  animation: logo-fragment-top 3.8s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  animation: logo-fragment-top 5s ease-in-out infinite;
 }
 .logo-fragment-left {
   clip-path: inset(42% 52% 0 0);
-  animation: logo-fragment-left 3.8s cubic-bezier(0.23, 1, 0.32, 1) 0.03s
-    infinite;
+  animation: logo-fragment-left 5s ease-in-out infinite;
 }
 .logo-fragment-right {
   clip-path: inset(42% 0 0 48%);
-  animation: logo-fragment-right 3.8s cubic-bezier(0.23, 1, 0.32, 1) 0.06s
-    infinite;
+  animation: logo-fragment-right 5s ease-in-out infinite;
 }
 .logo-fragment-base {
   clip-path: inset(73% 0 0 0);
-  animation: logo-fragment-base 3.8s cubic-bezier(0.23, 1, 0.32, 1) 0.09s
-    infinite;
+  animation: logo-fragment-base 5s ease-in-out infinite;
 }
 html.dark .logo-fragment {
   background-image: url("/logos/wordmark-teal.png");
@@ -1415,7 +1389,7 @@ html.dark .logo-fragment {
   min-height: 4.5rem;
 }
 .loading-mini-mark-image {
-  animation: logo-assembly-core 3.8s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  animation: logo-assembly-core 5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-assembly-core,

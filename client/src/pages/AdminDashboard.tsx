@@ -1,75 +1,254 @@
-import { FormEvent, useMemo, useState } from "react";
-import { useLocation } from "wouter";
-import { BadgeCheck, CalendarClock, Check, ChevronLeft, CircleDollarSign, Clock3, CreditCard, Gift, LockKeyhole, RefreshCw, Search, ShieldCheck, UsersRound, Wallet } from "lucide-react";
+import React, { FormEvent, useState } from "react";
+import { useLocation, useRoute } from "wouter";
+import { LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
-import DashboardLayout from "@/components/DashboardLayout";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { canAccessAdmin, isRootAdmin } from "@shared/rootAdmin";
+import { canAccessAdmin } from "@shared/rootAdmin";
+import { parseSuperAdminSection, type SuperAdminSection } from "@shared/superAdmin";
+import SuperAdminOverview from "./super-admin/Overview";
+import SuperAdminSections from "./super-admin/Sections";
+import SuperAdminShell from "./super-admin/SuperAdminShell";
+import { brandLogos } from "@/lib/brandAssets";
+import { EmptyState, Field, LoadingGrid, fieldClass, ghostBtn, primaryBtn } from "./super-admin/widgets";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const inputClass = "mt-2 w-full rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2.5 text-sm text-[#371931] outline-none transition focus:border-[#9b7b3d] focus:ring-2 focus:ring-[#9b7b3d]/15 dark:border-white/10 dark:bg-[#371931] dark:text-[#fff3e5]";
-const localInput = (date: Date) => { const offset = date.getTimezoneOffset(); return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16); };
-const money = (cents: number) => `${(cents / 100).toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج.م`;
-const date = (value: Date | string | null | undefined) => value ? new Date(value).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "لم يسجل";
+const localInput = (date: Date) => {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
+};
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const [, params] = useRoute("/admin/:section");
   const [, setLocation] = useLocation();
+  const section = parseSuperAdminSection(params?.section);
   const overview = trpc.business.admin.overview.useQuery(undefined, { enabled: canAccessAdmin(user) });
   const utils = trpc.useUtils();
-  const savePlan = trpc.business.admin.savePlan.useMutation({ onSuccess: () => { toast.success("تم حفظ الباقة والسعر"); void utils.business.admin.overview.invalidate(); resetPlan(); }, onError: () => toast.error("تعذر حفظ الباقة. راجع البيانات أو الكود المستخدم.") });
-  const grantAccess = trpc.business.admin.grantAccess.useMutation({ onSuccess: () => { toast.success("فُتحت الغرف بمنحة أجزخانة"); void utils.business.admin.overview.invalidate(); }, onError: () => toast.error("تعذر فتح الوصول بهذه البيانات.") });
-  const reviewOrder = trpc.business.admin.reviewOrder.useMutation({ onSuccess: () => { toast.success("تم تحديث طلب الاشتراك"); void utils.business.admin.overview.invalidate(); }, onError: (error) => toast.error(error.message) });
-  const notice = trpc.business.admin.exportNotice.useQuery(undefined, { enabled: canAccessAdmin(user) });
-  const revokeAccess = trpc.business.admin.revokeAccess.useMutation({ onSuccess: () => { toast.success("تم إلغاء الوصول"); void utils.business.admin.overview.invalidate(); }, onError: () => toast.error("تعذر إلغاء الوصول الآن.") });
-  const saveDiscount = trpc.business.admin.saveDiscount.useMutation({ onSuccess: () => { toast.success("تم حفظ العرض"); void utils.business.admin.overview.invalidate(); resetDiscount(); }, onError: () => toast.error("تعذر حفظ العرض. تأكد من التواريخ والقيمة.") });
-  const setAdminRole = trpc.business.admin.setAdminRole.useMutation({ onSuccess: (_, input) => { toast.success(input.makeAdmin ? "تمت إضافة المدير" : "تم سحب دور المدير"); void utils.business.admin.overview.invalidate(); }, onError: (error) => toast.error(error.message || "تعذر تعديل صلاحية المدير") });
+  const reviewOrder = trpc.business.admin.reviewOrder.useMutation({
+    onSuccess: () => {
+      toast.success("تم تحديث طلب الاشتراك");
+      void utils.business.admin.overview.invalidate();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const grantAccess = trpc.business.admin.grantAccess.useMutation({
+    onSuccess: () => {
+      toast.success("فُتحت الغرف بمنحة أجزخانة");
+      void utils.business.admin.overview.invalidate();
+      setGrantOpen(false);
+    },
+    onError: () => toast.error("تعذر فتح الوصول بهذه البيانات."),
+  });
+
   const [search, setSearch] = useState("");
-  const [planId, setPlanId] = useState<number | undefined>();
-  const [planSlug, setPlanSlug] = useState("pro-monthly");
-  const [planName, setPlanName] = useState("أجزخانة Pro");
-  const [planDescription, setPlanDescription] = useState("مساحة إنتاجية أوسع للطالب");
-  const [planPrice, setPlanPrice] = useState("99");
-  const [planDays, setPlanDays] = useState("30");
-  const [planActive, setPlanActive] = useState(true);
-  const [accessUserId, setAccessUserId] = useState("");
-  const [accessPlanId, setAccessPlanId] = useState("");
-  const [accessStartsAt, setAccessStartsAt] = useState(() => localInput(new Date()));
-  const [accessEndsAt, setAccessEndsAt] = useState(() => localInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)));
-  const [accessNote, setAccessNote] = useState("منحة أجزخانة");
-  const [discountId, setDiscountId] = useState<number | undefined>();
-  const [discountCode, setDiscountCode] = useState("WELCOME");
-  const [discountName, setDiscountName] = useState("عرض ترحيبي");
-  const [discountType, setDiscountType] = useState<"percent" | "fixed">("percent");
-  const [discountValue, setDiscountValue] = useState("20");
-  const [discountStartsAt, setDiscountStartsAt] = useState(() => localInput(new Date()));
-  const [discountEndsAt, setDiscountEndsAt] = useState(() => localInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)));
-  const [discountActive, setDiscountActive] = useState(true);
+  const [range, setRange] = useState("آخر 30 يومًا");
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [confirm, setConfirm] = useState<{ id: number; decision: "confirmed" | "rejected" } | null>(null);
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantUserId, setGrantUserId] = useState("");
+  const [grantNote, setGrantNote] = useState("منحة أجزخانة");
+  const [grantEndsAt, setGrantEndsAt] = useState(() => localInput(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)));
 
-  const resetPlan = () => { setPlanId(undefined); setPlanSlug("pro-monthly"); setPlanName("أجزخانة Pro"); setPlanDescription("مساحة إنتاجية أوسع للطالب"); setPlanPrice("99"); setPlanDays("30"); setPlanActive(true); };
-  const resetDiscount = () => { setDiscountId(undefined); setDiscountCode("WELCOME"); setDiscountName("عرض ترحيبي"); setDiscountType("percent"); setDiscountValue("20"); setDiscountStartsAt(localInput(new Date())); setDiscountEndsAt(localInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000))); setDiscountActive(true); };
-  const filteredUsers = useMemo(() => (overview.data?.users ?? []).filter((item) => `${item.name ?? ""} ${item.email ?? ""}`.toLowerCase().includes(search.toLowerCase())), [overview.data?.users, search]);
+  const go = (next: SuperAdminSection) => {
+    setLocation(next === "overview" ? "/admin" : `/admin/${next}`);
+  };
 
-  const submitPlan = (event: FormEvent) => { event.preventDefault(); savePlan.mutate({ id: planId, slug: planSlug, name: planName, description: planDescription || null, priceCents: Math.round(Number(planPrice) * 100), durationDays: Number(planDays), isActive: planActive }); };
-  const submitAccess = (event: FormEvent) => { event.preventDefault(); if (!accessUserId) return toast.error("اختر مستخدمًا أولًا"); grantAccess.mutate({ userId: Number(accessUserId), planId: accessPlanId ? Number(accessPlanId) : null, startsAt: new Date(accessStartsAt), expiresAt: new Date(accessEndsAt), note: accessNote || null, source: "grant" }); };
-  const submitDiscount = (event: FormEvent) => { event.preventDefault(); saveDiscount.mutate({ id: discountId, code: discountCode.toUpperCase(), name: discountName, discountType, value: discountType === "fixed" ? Math.round(Number(discountValue) * 100) : Number(discountValue), startsAt: new Date(discountStartsAt), endsAt: new Date(discountEndsAt), isActive: discountActive }); };
+  const liveUsers = overview.data?.users ?? [];
+  const liveOrders = overview.data?.orders ?? [];
+  const pending = overview.data?.metrics.pendingOrders ?? 0;
 
-  if (user && !canAccessAdmin(user)) return <DashboardLayout><main className="mx-auto max-w-3xl" dir="rtl"><section className="rounded-[2rem] border border-[#5b334f]/25 bg-[#ead9dd] p-7 text-[#705466]"><LockKeyhole className="h-7 w-7" /><h1 className="mt-4 font-display text-3xl">هذه المساحة للإدارة فقط</h1><p className="mt-2 text-sm leading-6">ليس لديك صلاحية الوصول إلى بيانات المستخدمين أو الأسعار أو المنح.</p><button type="button" onClick={() => setLocation("/today")} className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#371931] px-5 py-3 text-sm font-bold text-[#fff3e5]"><ChevronLeft className="h-4 w-4" /> العودة إلى يومك</button></section></main></DashboardLayout>;
+  const submitGrant = (event: FormEvent) => {
+    event.preventDefault();
+    if (!grantUserId) return toast.error("اختر مستخدمًا أولًا");
+    grantAccess.mutate({
+      userId: Number(grantUserId),
+      planId: null,
+      startsAt: new Date(),
+      expiresAt: new Date(grantEndsAt),
+      note: grantNote || null,
+      source: "grant",
+    });
+  };
 
-  return <DashboardLayout><main className="mx-auto max-w-7xl space-y-7" dir="rtl">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-bold text-[#9b7b3d]">مركز القرار</p><h1 className="mt-2 font-display text-5xl text-[#371931] dark:text-[#fff3e5]">إدارة أجزخانة</h1><p className="mt-2 max-w-3xl text-[#705466] dark:text-[#fff3e5]">أكّد التحويلات، افتح الغرف بمنحة أجزخانة، وصدّر إيميل 1 نوفمبر دون أي بوابة دفع مدفوعة.</p></div><div className="flex gap-2"><button type="button" onClick={() => void overview.refetch()} className="inline-flex items-center gap-2 rounded-full border border-[#371931]/14 bg-white/55 px-4 py-2.5 text-sm font-bold text-[#371931] transition hover:-translate-y-0.5 dark:border-white/10 dark:bg-white/[.05] dark:text-[#fff3e5]"><RefreshCw className="h-4 w-4" /> تحديث</button><button type="button" onClick={() => setLocation("/today")} className="inline-flex items-center gap-2 rounded-full bg-[#371931] px-4 py-2.5 text-sm font-bold text-[#fff3e5] transition hover:-translate-y-0.5"><ChevronLeft className="h-4 w-4" /> التطبيق</button></div></header>
-    {overview.isLoading ? <div className="grid gap-4 sm:grid-cols-5"><div className="h-28 animate-pulse rounded-2xl bg-[#9b7b3d] dark:bg-white/10" /><div className="h-28 animate-pulse rounded-2xl bg-[#9b7b3d] dark:bg-white/10" /><div className="h-28 animate-pulse rounded-2xl bg-[#9b7b3d] dark:bg-white/10" /><div className="h-28 animate-pulse rounded-2xl bg-[#9b7b3d] dark:bg-white/10" /><div className="h-28 animate-pulse rounded-2xl bg-[#9b7b3d] dark:bg-white/10" /></div> : overview.isError ? <section className="rounded-2xl border border-[#5b334f]/25 bg-[#ead9dd] p-6 text-[#705466]"><p className="font-bold">تعذر تحميل بيانات الإدارة.</p><p className="mt-1 text-sm">تحقق من صلاحية الحساب ثم أعد المحاولة.</p></section> : <>
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6"><AdminMetric icon={<UsersRound className="h-5 w-5" />} label="إجمالي المستخدمين" value={overview.data?.metrics.totalUsers ?? 0} /><AdminMetric icon={<Clock3 className="h-5 w-5" />} label="نشطون آخر 30 يومًا" value={overview.data?.metrics.activeUsers30d ?? 0} /><AdminMetric icon={<BadgeCheck className="h-5 w-5" />} label="وصول نشط" value={overview.data?.metrics.activeAccess ?? 0} /><AdminMetric icon={<CircleDollarSign className="h-5 w-5" />} label="باقات مفعلة" value={overview.data?.metrics.configuredPlans ?? 0} /><AdminMetric icon={<Gift className="h-5 w-5" />} label="عروض سارية" value={overview.data?.metrics.activeDiscounts ?? 0} /><AdminMetric icon={<Wallet className="h-5 w-5" />} label="طلبات معلّقة" value={overview.data?.metrics.pendingOrders ?? 0} /></section>
-      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/60 p-5 dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold text-[#9b7b3d]">طابور التحويلات</p><h2 className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">افتح الاشتراك بعد مراجعة الرقم</h2></div></div><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-right text-sm"><thead className="text-xs text-[#705466]"><tr><th className="px-3 py-3">المستخدم</th><th className="px-3 py-3">الباقة</th><th className="px-3 py-3">المبلغ</th><th className="px-3 py-3">رقم العملية</th><th className="px-3 py-3">الحالة</th><th className="px-3 py-3">إجراء</th></tr></thead><tbody>{(overview.data?.orders ?? []).map((order) => <tr key={order.id} className="border-t border-[#371931]/8"><td className="px-3 py-3">{order.user?.name || order.user?.email || order.userId}</td><td className="px-3 py-3">{order.plan?.name}</td><td className="px-3 py-3">{money(order.amountCents)}</td><td className="px-3 py-3 font-mono" dir="ltr">{order.transferReference}</td><td className="px-3 py-3">{order.status === "pending" ? "قيد المراجعة" : order.status === "confirmed" ? "مؤكد" : "مرفوض"}</td><td className="px-3 py-3">{order.status === "pending" ? <div className="flex gap-2"><button type="button" onClick={() => reviewOrder.mutate({ id: order.id, decision: "confirmed" })} className="rounded-full bg-[#371931] px-3 py-1.5 text-xs font-bold text-[#fff3e5]">تأكيد وفتح</button><button type="button" onClick={() => reviewOrder.mutate({ id: order.id, decision: "rejected" })} className="rounded-full border px-3 py-1.5 text-xs font-bold">رفض</button></div> : "—"}</td></tr>)}</tbody></table>{!overview.data?.orders?.length && <p className="p-6 text-center text-sm text-[#705466]">لا طلبات بعد.</p>}</div></section>
-      <section className="rounded-[2rem] border border-[#371931]/10 bg-[#ead9dd] p-5"><p className="text-sm font-bold text-[#9b7b3d]">إيميل 1 نوفمبر</p><h2 className="mt-1 font-display text-3xl">{notice.data?.subject}</h2><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#705466]">{notice.data?.body}</p><p className="mt-3 text-xs">{notice.data?.count ?? 0} بريد جاهز للنسخ والإرسال اليدوي من جيميل.</p><button type="button" onClick={() => { void navigator.clipboard.writeText((notice.data?.emails ?? []).join(", ")); toast.success("نُسخت عناوين البريد"); }} className="mt-3 rounded-full bg-[#371931] px-4 py-2 text-xs font-bold text-[#fff3e5]">نسخ الإيميلات</button></section>
-      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/60 p-5 shadow-[0_18px_50px_rgba(55,25,49,.06)] dark:border-white/10 dark:bg-white/[.06]"><div className="flex flex-col gap-3 border-b border-[#371931]/8 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10"><div><p className="text-sm font-bold text-[#9b7b3d]">قاعدة المستخدمين</p><h2 className="font-display text-3xl text-[#371931] dark:text-[#fff3e5]">من يستخدم أجزخانة؟</h2></div><label className="relative block w-full sm:w-72"><Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#705466]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو البريد" className="w-full rounded-full border border-[#371931]/12 bg-[#ead9dd] py-2.5 pr-9 pl-3 text-sm outline-none dark:border-white/10 dark:bg-[#371931] dark:text-[#fff3e5]" /></label></div><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-right text-sm"><thead className="text-xs text-[#705466] dark:text-[#fff3e5]"><tr><th className="px-3 py-3 font-bold">المستخدم</th><th className="px-3 py-3 font-bold">آخر دخول</th><th className="px-3 py-3 font-bold">الوصول</th><th className="px-3 py-3 font-bold">الدور</th><th className="px-3 py-3 font-bold">إجراء</th></tr></thead><tbody>{filteredUsers.map((item) => <tr key={item.id} className="border-t border-[#371931]/8 dark:border-white/10"><td className="px-3 py-3"><p className="font-bold text-[#371931] dark:text-[#fff3e5]">{item.name || "بدون اسم"}</p><p className="text-xs text-[#705466]">{item.email || item.openId}</p></td><td className="px-3 py-3 text-[#705466] dark:text-[#fff3e5]">{date(item.lastSignedIn)}</td><td className="px-3 py-3">{item.access ? <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${item.access.active ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#705466]"}`}>{item.access.active ? "مفتوح" : "منتهٍ"} · {item.access.plan?.name || "منحة"}</span> : <span className="text-xs text-[#705466]">لا يوجد</span>}</td><td className="px-3 py-3">{isRootAdmin(item) ? <span className="inline-flex items-center gap-1 rounded-full bg-[#9b7b3d]/25 px-2.5 py-1 text-xs font-bold text-[#9b7b3d]"><ShieldCheck className="h-3.5 w-3.5" /> المالك</span> : isRootAdmin(user) ? <button type="button" disabled={setAdminRole.isPending} onClick={() => setAdminRole.mutate({ userId: item.id, makeAdmin: item.role !== "admin" })} className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.role === "admin" ? "border border-[#5b334f]/30 text-[#705466]" : "bg-[#371931] text-[#fff3e5]"}`}>{item.role === "admin" ? "سحب المدير" : "إضافة كمدير"}</button> : <span className="text-xs text-[#705466]">{item.role === "admin" ? "مدير" : "مستخدم"}</span>}</td><td className="px-3 py-3">{item.access?.active ? <button type="button" onClick={() => revokeAccess.mutate({ id: item.access!.id })} className="rounded-full border border-[#5b334f]/30 px-3 py-1.5 text-xs font-bold text-[#705466]">إلغاء الوصول</button> : <button type="button" onClick={() => { setAccessUserId(String(item.id)); document.getElementById("access-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="rounded-full bg-[#371931] px-3 py-1.5 text-xs font-bold text-[#fff3e5]">فتح وصول</button>}</td></tr>)}</tbody></table>{filteredUsers.length === 0 && <p className="p-6 text-center text-sm text-[#705466]">لا يوجد مستخدم مطابق.</p>}</div></section>
-      <section className="grid gap-5 lg:grid-cols-2"><article className="rounded-[2rem] border border-[#371931]/10 bg-white/60 p-6 dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-[#9b7b3d]">الباقات والأسعار</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">كم سيدفع المستخدم؟</h2></div><CircleDollarSign className="h-6 w-6 text-[#9b7b3d]" /></div><div className="mt-4 space-y-2">{overview.data?.plans.map((plan) => <div key={plan.id} className="flex items-center justify-between rounded-2xl bg-[#ead9dd] p-3 dark:bg-white/10"><div><p className="font-bold text-[#371931] dark:text-[#fff3e5]">{plan.name} <span className="text-xs font-normal text-[#705466]">· {plan.durationDays} يوم</span></p><p className="text-xs text-[#705466]">{plan.slug} · {plan.isActive ? "مفعلة" : "متوقفة"}</p></div><div className="flex items-center gap-2"><strong className="text-sm text-[#5b334f] dark:text-[#9b7b3d]">{money(plan.priceCents)}</strong><button type="button" onClick={() => { setPlanId(plan.id); setPlanSlug(plan.slug); setPlanName(plan.name); setPlanDescription(plan.description ?? ""); setPlanPrice(String(plan.priceCents / 100)); setPlanDays(String(plan.durationDays)); setPlanActive(plan.isActive); }} className="rounded-full border border-[#371931]/10 px-3 py-1 text-xs font-bold">تعديل</button></div></div>)}{!overview.data?.plans.length && <p className="rounded-2xl border border-dashed p-4 text-sm text-[#705466]">لم تُنشأ باقات بعد.</p>}</div><form onSubmit={submitPlan} className="mt-5 grid gap-3 sm:grid-cols-2"><input value={planSlug} onChange={(event) => setPlanSlug(event.target.value)} placeholder="slug مثل pro-monthly" className={inputClass} /><input value={planName} onChange={(event) => setPlanName(event.target.value)} placeholder="اسم الباقة" className={inputClass} /><input value={planDescription} onChange={(event) => setPlanDescription(event.target.value)} placeholder="وصف مختصر" className={`${inputClass} sm:col-span-2`} /><label className="text-xs font-bold text-[#705466]">السعر بالجنيه المصري<input type="number" min="0" step="0.01" value={planPrice} onChange={(event) => setPlanPrice(event.target.value)} className={inputClass} /></label><label className="text-xs font-bold text-[#705466]">المدة بالأيام<input type="number" min="1" value={planDays} onChange={(event) => setPlanDays(event.target.value)} className={inputClass} /></label><label className="flex items-center gap-2 text-sm font-bold text-[#5b334f] sm:col-span-2"><input type="checkbox" checked={planActive} onChange={(event) => setPlanActive(event.target.checked)} className="h-4 w-4 accent-[#371931]" /> الباقة متاحة للاستخدام</label><div className="flex gap-2 sm:col-span-2"><button type="submit" disabled={savePlan.isPending} className="rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">{savePlan.isPending ? "جارٍ الحفظ…" : planId ? "تحديث الباقة" : "إضافة الباقة"}</button>{planId && <button type="button" onClick={resetPlan} className="rounded-full border px-5 py-2.5 text-sm font-bold">جديدة</button>}</div></form></article>
-      <article id="access-form" className="rounded-[2rem] border border-[#371931]/10 bg-[#371931] p-6 text-[#fff3e5]"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-bold text-[#9b7b3d]">منحة أجزخانة</p><h2 className="mt-1 font-display text-3xl">منح وصول للغرف</h2><p className="mt-2 text-sm leading-6 text-[#fff3e5]">افتح الغرف لطالب ظرفه لا يناسب الاشتراك. ما يراه: «تم فتح غرف المذاكرة لك بمنحة أجزخانة». السبب الداخلي لا يظهر له.</p></div><ShieldCheck className="h-6 w-6 text-[#9b7b3d]" /></div><form onSubmit={submitAccess} className="mt-5 grid gap-3 sm:grid-cols-2"><label className="text-xs font-bold text-[#fff3e5] sm:col-span-2">المستخدم<select required value={accessUserId} onChange={(event) => setAccessUserId(event.target.value)} className={inputClass}><option value="">اختر مستخدمًا</option>{overview.data?.users.map((item) => <option key={item.id} value={item.id}>{item.name || item.email || item.openId}</option>)}</select></label><label className="text-xs font-bold text-[#fff3e5] sm:col-span-2">الباقة (اختياري)<select value={accessPlanId} onChange={(event) => setAccessPlanId(event.target.value)} className={inputClass}><option value="">منحة عامة بلا باقة</option>{overview.data?.plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {money(plan.priceCents)}</option>)}</select></label><label className="text-xs font-bold text-[#fff3e5]">يبدأ<input type="datetime-local" value={accessStartsAt} onChange={(event) => setAccessStartsAt(event.target.value)} className={inputClass} /></label><label className="text-xs font-bold text-[#fff3e5]">ينتهي<input type="datetime-local" value={accessEndsAt} onChange={(event) => setAccessEndsAt(event.target.value)} className={inputClass} /></label><input value={accessNote} onChange={(event) => setAccessNote(event.target.value)} placeholder="سبب المنحة" className={`${inputClass} sm:col-span-2`} /><button type="submit" disabled={grantAccess.isPending} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#9b7b3d] px-5 py-2.5 text-sm font-bold text-[#371931] sm:col-span-2">{grantAccess.isPending ? "جارٍ الفتح…" : <><Check className="h-4 w-4" /> فتح الوصول الآن</>}</button></form></article></section>
-      <section className="grid gap-5 lg:grid-cols-2"><article className="rounded-[2rem] border border-[#371931]/10 bg-white/60 p-6 dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-start justify-between"><div><p className="text-sm font-bold text-[#9b7b3d]">العروض والخصومات</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">متى نعمل خصمًا؟</h2></div><Gift className="h-6 w-6 text-[#9b7b3d]" /></div><p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">أنشئ نافذة زمنية واضحة لحملة، تجربة ترحيبية، أو عودة المستخدمين. لا يُطبّق العرض تلقائيًا على الدفع قبل تفعيل بوابة التحصيل.</p><div className="mt-4 space-y-2">{overview.data?.discounts.map((discount) => <div key={discount.id} className="flex items-center justify-between rounded-2xl bg-[#ead9dd] p-3 dark:bg-white/10"><div><p className="font-bold text-[#371931] dark:text-[#fff3e5]">{discount.code} · {discount.name}</p><p className="text-xs text-[#705466]">{discount.discountType === "percent" ? `${discount.value}%` : money(discount.value)} · {discount.isActive ? "مفعّل" : "متوقف"}</p></div><button type="button" onClick={() => { setDiscountId(discount.id); setDiscountCode(discount.code); setDiscountName(discount.name); setDiscountType(discount.discountType); setDiscountValue(discount.discountType === "fixed" ? String(discount.value / 100) : String(discount.value)); setDiscountStartsAt(localInput(new Date(discount.startsAt))); setDiscountEndsAt(localInput(new Date(discount.endsAt))); setDiscountActive(discount.isActive); }} className="rounded-full border border-[#371931]/10 px-3 py-1 text-xs font-bold">تعديل</button></div>)}</div><form onSubmit={submitDiscount} className="mt-5 grid gap-3 sm:grid-cols-2"><input value={discountCode} onChange={(event) => setDiscountCode(event.target.value.toUpperCase())} placeholder="كود العرض" className={inputClass} /><input value={discountName} onChange={(event) => setDiscountName(event.target.value)} placeholder="اسم العرض" className={inputClass} /><select value={discountType} onChange={(event) => setDiscountType(event.target.value as "percent" | "fixed")} className={inputClass}><option value="percent">نسبة مئوية</option><option value="fixed">قيمة بالجنيه</option></select><input type="number" min="1" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} placeholder="القيمة" className={inputClass} /><label className="text-xs font-bold text-[#705466]">يبدأ<input type="datetime-local" value={discountStartsAt} onChange={(event) => setDiscountStartsAt(event.target.value)} className={inputClass} /></label><label className="text-xs font-bold text-[#705466]">ينتهي<input type="datetime-local" value={discountEndsAt} onChange={(event) => setDiscountEndsAt(event.target.value)} className={inputClass} /></label><label className="flex items-center gap-2 text-sm font-bold text-[#5b334f] sm:col-span-2"><input type="checkbox" checked={discountActive} onChange={(event) => setDiscountActive(event.target.checked)} className="h-4 w-4 accent-[#371931]" /> العرض متاح ضمن نافذته الزمنية</label><div className="flex gap-2 sm:col-span-2"><button type="submit" disabled={saveDiscount.isPending} className="rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">{saveDiscount.isPending ? "جارٍ الحفظ…" : discountId ? "تحديث العرض" : "إضافة العرض"}</button>{discountId && <button type="button" onClick={resetDiscount} className="rounded-full border px-5 py-2.5 text-sm font-bold">جديد</button>}</div></form></article>
-      <article className="rounded-[2rem] border border-[#371931]/10 bg-[#ead9dd] p-6 dark:border-white/10 dark:bg-white/[.04]"><div className="flex items-start justify-between"><div><p className="text-sm font-bold text-[#9b7b3d]">التحويل اليدوي</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">InstaPay وفودافون كاش مفعّلان</h2></div><CreditCard className="h-6 w-6 text-[#705466]" /></div><div className="mt-4 rounded-2xl border border-[#9b7b3d]/25 bg-[#ead9dd] p-4 text-sm leading-6 text-[#705466] dark:border-[#9b7b3d]/20 dark:bg-[#371931] dark:text-[#9b7b3d]"><strong>بدون بوابة مدفوعة:</strong> المستخدم يحوّل ثم يسجّل رقم العملية، وأنت تؤكد من طابور التحويلات.</div><div className="mt-4 space-y-3">{overview.data?.paymentMethods.map((method) => <div key={method.provider} className="flex items-center justify-between rounded-2xl bg-[#ead9dd] p-4 dark:bg-white/10"><div><p className="font-bold text-[#371931] dark:text-[#fff3e5]">{method.displayName}</p><p className="text-sm text-[#705466] dark:text-[#fff3e5]">{method.accountNumber}</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${method.isEnabled ? "bg-[#9b7b3d] text-[#371931]" : "bg-[#ead9dd] text-[#705466]"}`}>{method.isEnabled ? "مفعّل" : "غير مفعّل"}</span></div>)}</div></article></section>
-      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/60 p-6 dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-[#9b7b3d]" /><div><p className="text-sm font-bold text-[#9b7b3d]">سجل التدقيق</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">آخر تغييرات الإدارة</h2></div></div><div className="mt-4 grid gap-2">{overview.data?.audit.map((entry) => <div key={entry.id} className="flex flex-col gap-1 rounded-2xl bg-[#ead9dd] p-3 text-sm sm:flex-row sm:items-center sm:justify-between dark:bg-white/10"><span className="font-bold text-[#371931] dark:text-[#fff3e5]">{entry.action}</span><span className="text-xs text-[#705466]">{entry.targetType} {entry.targetId ? `#${entry.targetId}` : ""} · {date(entry.createdAt)}</span></div>)}{!overview.data?.audit.length && <p className="text-sm text-[#705466]">لم تُسجل تغييرات إدارية بعد.</p>}</div></section>
-    </>}
-  </main></DashboardLayout>;
+  const quickAction = (action: string) => {
+    setQuickOpen(false);
+    if (action === "review") return go("payments");
+    if (action === "user" || action === "grant") {
+      setGrantOpen(true);
+      return;
+    }
+    if (action === "plan") return go("plans");
+    if (action === "subject" || action === "content") return go("content");
+    if (action === "notify") return go("notifications");
+    if (action === "report") return go("reports");
+    toast.success("تم فتح الوحدة المطلوبة.");
+  };
+
+  if (user && !canAccessAdmin(user)) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#F6F3F5] px-4" dir="rtl">
+        <section className="max-w-lg rounded-2xl border border-[#371931]/10 bg-white p-8 text-[#705466]">
+          <LockKeyhole className="h-7 w-7 text-[#371931]" />
+          <h1 className="mt-4 font-display text-3xl text-[#371931]">هذه المساحة لفريق التشغيل فقط</h1>
+          <p className="mt-2 text-sm leading-7">لوحة سوبر أدمن لا تُفتح من حساب الطالب.</p>
+          <button type="button" onClick={() => setLocation("/today")} className={`${primaryBtn} mt-5`}>العودة إلى يومك</button>
+        </section>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-[#F6F3F5] px-6" dir="rtl">
+        <div className="flex flex-col items-center justify-center gap-4 text-center">
+          <img src={brandLogos.wordmarkLight} alt="" className="h-16 w-auto object-contain" />
+          <p className="text-sm text-[#705466]">جارٍ فتح مركز التحكم…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#F6F3F5] px-4" dir="rtl">
+        <section className="w-full max-w-md rounded-2xl border border-[#371931]/10 bg-white p-8 text-center">
+          <h1 className="font-display text-3xl text-[#371931]">سجّل دخول المشرف</h1>
+          <p className="mt-2 text-sm leading-7 text-[#705466]">لوحة التحكم لا تُفتح إلا بحساب تشغيل مصرّح.</p>
+          <button type="button" onClick={() => startLogin()} className={`${primaryBtn} mt-5 w-full`}>ابدأ الدخول</button>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SuperAdminShell
+        section={section}
+        onSection={go}
+        search={search}
+        onSearch={setSearch}
+        range={range}
+        onRange={setRange}
+        adminName={user.name || "سوبر أدمن"}
+        adminEmail={user.email || ""}
+        systemLabel={pending ? `${pending} تحويل بانتظار المراجعة` : "النظام يعمل"}
+        onQuickAction={() => setQuickOpen(true)}
+      >
+        {overview.isLoading ? (
+          <LoadingGrid count={8} />
+        ) : overview.isError ? (
+          <EmptyState title="تعذر تحميل بيانات التشغيل" text="تحقق من الصلاحية أو أعد المحاولة بعد لحظات." />
+        ) : section === "overview" ? (
+          <SuperAdminOverview
+            liveUsers={overview.data?.metrics.totalUsers ?? 0}
+            liveActive7d={overview.data?.metrics.activeUsers7d ?? 0}
+            liveUniversity={overview.data?.metrics.universityWeeklyActive ?? 0}
+            livePending={pending}
+            liveRevenueHint={(overview.data?.orders ?? []).reduce((sum, order) => sum + (order.status === "confirmed" ? order.amountCents / 100 : 0), 0)}
+            onAction={quickAction}
+            onOpenPayments={() => go("payments")}
+          />
+        ) : (
+          <SuperAdminSections
+            section={section}
+            search={search}
+            liveUsers={liveUsers}
+            liveOrders={liveOrders}
+            livePlans={overview.data?.plans ?? []}
+            liveAudit={overview.data?.audit ?? []}
+            onReviewOrder={(id, decision) => setConfirm({ id, decision })}
+            onGrant={(userId) => {
+              setGrantUserId(String(userId));
+              setGrantOpen(true);
+            }}
+          />
+        )}
+      </SuperAdminShell>
+
+      <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>إجراء سريع</DialogTitle>
+            <DialogDescription>اختر العملية التشغيلية التالية.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {[
+              ["user", "إضافة مستخدم / منحة"],
+              ["plan", "إضافة باقة"],
+              ["content", "إضافة محتوى"],
+              ["notify", "إرسال إشعار"],
+              ["review", "مراجعة تحويل"],
+              ["grant", "منح وصول"],
+              ["report", "إنشاء تقرير"],
+            ].map(([id, label]) => (
+              <button key={id} type="button" onClick={() => quickAction(id)} className={ghostBtn}>{label}</button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={grantOpen} onOpenChange={setGrantOpen}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>منح وصول للغرف</DialogTitle>
+            <DialogDescription>ما يراه الطالب: تم فتح غرف المذاكرة لك بمنحة أجزخانة.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitGrant} className="space-y-3">
+            <Field label="المستخدم">
+              <select required value={grantUserId} onChange={(event) => setGrantUserId(event.target.value)} className={fieldClass}>
+                <option value="">اختر مستخدمًا</option>
+                {liveUsers.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name || item.email || item.id}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="ينتهي">
+              <input type="datetime-local" value={grantEndsAt} onChange={(event) => setGrantEndsAt(event.target.value)} className={fieldClass} />
+            </Field>
+            <Field label="سبب داخلي">
+              <input value={grantNote} onChange={(event) => setGrantNote(event.target.value)} className={fieldClass} />
+            </Field>
+            <button type="submit" disabled={grantAccess.isPending} className={primaryBtn}>
+              {grantAccess.isPending ? "جارٍ الفتح…" : "فتح الوصول"}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(confirm)} onOpenChange={(open) => !open && setConfirm(null)}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.decision === "confirmed" ? "تأكيد التحويل وفتح الغرف؟" : "رفض هذا التحويل؟"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              هذا إجراء تشغيلي يُسجَّل في سجل الأنشطة ولا يُلغى تلقائيًا.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogCancel>تراجع</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!confirm) return;
+                reviewOrder.mutate({ id: confirm.id, decision: confirm.decision });
+                setConfirm(null);
+              }}
+            >
+              تأكيد
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 }
-
-function AdminMetric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) { return <article className="rounded-[1.5rem] border border-[#371931]/10 bg-white/60 p-5 dark:border-white/10 dark:bg-white/[.06]"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ead9dd] text-[#705466] dark:bg-white/10 dark:text-[#9b7b3d]">{icon}</span><p className="mt-4 text-xs font-bold text-[#705466] dark:text-[#fff3e5]">{label}</p><p className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">{value.toLocaleString("ar-EG")}</p></article>; }

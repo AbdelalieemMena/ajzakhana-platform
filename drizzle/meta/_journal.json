@@ -141,6 +141,13 @@
       "when": 1789410000000,
       "tag": "0019_cms_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1789500000000,
+      "tag": "0020_room_board",
+      "breakpoints": true
     }
   ]
 }

@@ -149,7 +149,7 @@ export default function Subjects() {
             </div>
           </article>
         );
-      }) : <div className="rounded-[2rem] border border-dashed border-[#371931]/20 bg-white/30 p-12 text-center lg:col-span-2"><Trophy className="mx-auto h-8 w-8 text-[#9b7b3d]" /><h2 className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ابدأ بأول مادة</h2><p className="mt-2 text-[#705466]">أضف مادة، ثم ضع محاضراتها وامتحاناتها ومواعيد مذاكرتها.</p></div>}
+      }) : <div className="rounded-[2rem] border border-dashed border-[#371931]/20 bg-white/30 p-12 text-center lg:col-span-2"><Trophy className="mx-auto h-8 w-8 text-[#9b7b3d]" /><h2 className="mt-4 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ابدأ بأول مادة</h2><p className="mt-2 text-[#705466]">أضف مادة من هنا، أو ارجع ليومك وأكمل الخطوات الثلاث: كلية، محاضرة، جلسة 25 دقيقة.</p><Link href="/today" className="mt-5 inline-flex rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">أول يومك من لوحة اليوم</Link></div>}
     </section>
   </main></DashboardLayout>;
 }

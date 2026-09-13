@@ -291,7 +291,9 @@ function DashboardLayoutContent({
                   const isActive = item.hash
                     ? location === item.path &&
                       window.location.hash === `#${item.hash}`
-                    : location === item.path;
+                    : item.path === "/rooms"
+                      ? location === "/rooms" || location.startsWith("/rooms/")
+                      : location === item.path;
                   return (
                     <SidebarMenuItem
                       key={`${item.path}-${item.hash ?? "page"}`}

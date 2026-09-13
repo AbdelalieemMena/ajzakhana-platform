@@ -7,6 +7,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import BrandLoadingScreen from "@/components/BrandLoadingScreen";
 import { brandLogos } from "@/lib/brandAssets";
+import { BOOT_HOLD_MS, BOOT_READY_MS } from "@shared/brandMotion";
 
 const Home = lazy(() => import("./pages/Home"));
 const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
@@ -17,6 +18,7 @@ const SubjectDetail = lazy(() => import("./pages/SubjectDetail"));
 const Space = lazy(() => import("./pages/Space"));
 const Calendar = lazy(() => import("./pages/Calendar"));
 const Rooms = lazy(() => import("./pages/Rooms"));
+const RoomDetail = lazy(() => import("./pages/RoomDetail"));
 const Profile = lazy(() => import("./pages/Profile"));
 const AchievementShare = lazy(() => import("./pages/AchievementShare"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -106,8 +108,8 @@ function AppShell() {
   );
 
   useEffect(() => {
-    const exitTimer = window.setTimeout(() => setBootPhase("exiting"), 700);
-    const readyTimer = window.setTimeout(() => setBootPhase("ready"), 1_020);
+    const exitTimer = window.setTimeout(() => setBootPhase("exiting"), BOOT_HOLD_MS);
+    const readyTimer = window.setTimeout(() => setBootPhase("ready"), BOOT_READY_MS);
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(readyTimer);
@@ -157,11 +159,13 @@ function Router() {
         <Route path={"/subjects/:subjectId"} component={SubjectDetail} />
         <Route path={"/calendar"} component={Calendar} />
         <Route path={"/space"} component={Space} />
+        <Route path={"/rooms/:roomId"} component={RoomDetail} />
         <Route path={"/rooms"} component={Rooms} />
         <Route path={"/profile"} component={Profile} />
         <Route path={"/analytics"} component={Analytics} />
         <Route path={"/settings"} component={Settings} />
         <Route path={"/nawawi"} component={AnNawawi} />
+        <Route path={"/admin/:section"} component={AdminDashboard} />
         <Route path={"/admin"} component={AdminDashboard} />
         <Route path={"/pricing"} component={Pricing} />
         <Route

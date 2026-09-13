@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gt, gte, inArray, like, lte, or } from "drizzle-orm";
 import {
+  academicProfiles,
   businessAuditLogs,
   businessDiscounts,
   businessPaymentMethods,
@@ -68,6 +69,7 @@ export async function getUnifiedBusinessOverview() {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const [userRows, planRows, discountRows, grantRows, paymentRows, auditRows, orderRows] = await Promise.all([
     db.select({ id: users.id, openId: users.openId, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).orderBy(desc(users.lastSignedIn)).limit(100),
@@ -79,9 +81,12 @@ export async function getUnifiedBusinessOverview() {
     db.select().from(subscriptionOrders).orderBy(desc(subscriptionOrders.createdAt)).limit(100),
   ]);
 
-  const [userCountRows, activeUserCountRows, activeGrantCountRows, pendingOrderCountRows] = await Promise.all([
+  const [userCountRows, activeUserCountRows, weeklyActiveRows, universityWeeklyRows, universityReturnRows, activeGrantCountRows, pendingOrderCountRows] = await Promise.all([
     db.select({ value: count() }).from(users),
     db.select({ value: count() }).from(users).where(gte(users.lastSignedIn, thirtyDaysAgo)),
+    db.select({ value: count() }).from(users).where(gte(users.lastSignedIn, sevenDaysAgo)),
+    db.select({ value: count() }).from(users).innerJoin(academicProfiles, eq(academicProfiles.userId, users.id)).where(gte(users.lastSignedIn, sevenDaysAgo)),
+    db.select({ value: count() }).from(users).innerJoin(academicProfiles, eq(academicProfiles.userId, users.id)).where(and(gte(users.lastSignedIn, sevenDaysAgo), lte(users.createdAt, sevenDaysAgo))),
     db.select({ value: count() }).from(userAccessGrants).where(and(eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))),
     db.select({ value: count() }).from(subscriptionOrders).where(eq(subscriptionOrders.status, "pending")),
   ]);
@@ -108,7 +113,10 @@ export async function getUnifiedBusinessOverview() {
   return {
     metrics: {
       totalUsers: Number(userCountRows[0]?.value ?? 0),
+      activeUsers7d: Number(weeklyActiveRows[0]?.value ?? 0),
       activeUsers30d: Number(activeUserCountRows[0]?.value ?? 0),
+      universityWeeklyActive: Number(universityWeeklyRows[0]?.value ?? 0),
+      universityWeeklyReturning: Number(universityReturnRows[0]?.value ?? 0),
       activeAccess: Number(activeGrantCountRows[0]?.value ?? activeGrants.length),
       configuredPlans: planRows.filter((plan) => plan.isActive).length,
       activeDiscounts: discountRows.filter((discount) => discount.isActive && discount.startsAt <= now && discount.endsAt > now).length,

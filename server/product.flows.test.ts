@@ -32,6 +32,9 @@ const productDb = vi.hoisted(() => ({
   createStudyRoomGoal: vi.fn(),
   toggleStudyRoomGoal: vi.fn(),
   createRoomSession: vi.fn(),
+  saveRoomBoardPage: vi.fn(),
+  appendRoomSessionToBoard: vi.fn(),
+  createRoomBoardPage: vi.fn(),
 }));
 
 vi.mock("./product.db", () => productDb);
@@ -115,6 +118,12 @@ describe("product feature flows", () => {
     expect(productDb.createStudyRoomGoal).toHaveBeenCalledWith({ userId: 7, roomId: 4, title: "إنهاء مخطط قاعدة البيانات" });
     expect(productDb.toggleStudyRoomGoal).toHaveBeenCalledWith(7, 4, 17);
     expect(productDb.createRoomSession).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, activityType: "project", meetingNotes: "سنراجع الـ API في الجلسة القادمة" }));
+    await caller.product.rooms.savePage({ roomId: 4, pageId: 1, blocks: [{ type: "heading", text: "محضر" }] });
+    await caller.product.rooms.appendSession({ roomId: 4, pageId: 1, sessionId: 21 });
+    await caller.product.rooms.addPage({ roomId: 4, template: "exam_week" });
+    expect(productDb.saveRoomBoardPage).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, roomId: 4, pageId: 1 }));
+    expect(productDb.appendRoomSessionToBoard).toHaveBeenCalledWith({ userId: 7, roomId: 4, pageId: 1, sessionId: 21 });
+    expect(productDb.createRoomBoardPage).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, roomId: 4, template: "exam_week" }));
   });
 
   it("routes room-session resume and profile summary to the authenticated user", async () => {
