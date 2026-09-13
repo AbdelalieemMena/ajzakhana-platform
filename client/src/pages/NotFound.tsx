@@ -2,9 +2,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Home } from "lucide-react";
 import { useLocation } from "wouter";
+import { useCmsPage } from "@/hooks/useCmsPage";
 
 export default function NotFound() {
   const [, setLocation] = useLocation();
+  const cms = useCmsPage("notfound");
 
   const handleGoHome = () => {
     setLocation("/");
@@ -21,16 +23,14 @@ export default function NotFound() {
             </div>
           </div>
 
-          <h1 className="text-4xl font-bold text-[#371931] dark:text-[#fff3e5] mb-2">404</h1>
+          <h1 className="text-4xl font-bold text-[#371931] dark:text-[#fff3e5] mb-2">{cms.t("code", "404")}</h1>
 
           <h2 className="text-xl font-semibold text-[#371931] dark:text-[#fff3e5] mb-4">
-            الصفحة غير موجودة
+            {cms.t("title", "الصفحة غير موجودة")}
           </h2>
 
-          <p className="text-[#705466] dark:text-[#ead9dd] mb-8 leading-relaxed">
-            الصفحة التي تبحث عنها ليست هنا.
-            <br />
-            ربما نُقلت أو لم تعد موجودة.
+          <p className="text-[#705466] dark:text-[#ead9dd] mb-8 leading-relaxed whitespace-pre-line">
+            {cms.t("text", "الصفحة التي تبحث عنها ليست هنا.\nربما نُقلت أو لم تعد موجودة.")}
           </p>
 
           <div
@@ -42,7 +42,7 @@ export default function NotFound() {
               className="bg-[#371931] hover:bg-[#5b334f] text-[#fff3e5] px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg dark:bg-[#9b7b3d] dark:text-[#371931]"
             >
               <Home className="w-4 h-4 mr-2" />
-              الرئيسية
+              {cms.t("cta", "الرئيسية")}
             </Button>
           </div>
         </CardContent>

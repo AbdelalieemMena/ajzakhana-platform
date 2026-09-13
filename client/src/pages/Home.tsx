@@ -33,6 +33,7 @@ import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { brandLogos } from "@/lib/brandAssets";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useCmsPage } from "@/hooks/useCmsPage";
 const LandingAppPreview = lazy(() =>
   import("@/components/LandingAppPreview").then(module => ({
     default: module.LandingAppPreview,
@@ -167,6 +168,19 @@ export default function Home() {
   const [activeNav, setActiveNav] = useState("top");
   const [, setLocation] = useLocation();
   const { theme, toggleTheme } = useTheme();
+  const cms = useCmsPage("home");
+  const featureKeys = ["study", "rest", "worship", "ilm", "library", "timer", "rooms"] as const;
+  const liveFeatures = features
+    .map((feature, index) => {
+      const key = featureKeys[index];
+      return {
+        ...feature,
+        title: cms.t(`feature.${key}.title`, feature.title),
+        text: cms.t(`feature.${key}.text`, feature.text),
+        hidden: !cms.show(`feature.${key}.title`),
+      };
+    })
+    .filter(feature => !feature.hidden);
 
   useEffect(() => {
     if (localStorage.getItem("ajzakhana-welcome-seen") !== "1")
@@ -223,7 +237,7 @@ export default function Home() {
               className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "features" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
               href="#features"
             >
-              المساحات
+              {cms.t("nav.spaces", "المساحات")}
             </a>
             <button
               className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "today" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
@@ -236,28 +250,28 @@ export default function Home() {
                       ?.scrollIntoView({ behavior: "smooth" });
               }}
             >
-              اليوم
+              {cms.t("nav.today", "اليوم")}
             </button>
             <a
               onClick={() => setActiveNav("ritual")}
               className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "ritual" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
               href="#ritual"
             >
-              إيقاعك
+              {cms.t("nav.ritual", "إيقاعك")}
             </a>
             <a
               onClick={() => setActiveNav("pricing")}
               className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "pricing" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
               href="/pricing"
             >
-              الباقات
+              {cms.t("nav.pricing", "الباقات")}
             </a>
             <a
               onClick={() => setActiveNav("footer")}
               className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "footer" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
               href="#footer"
             >
-              عن أجزخانة
+              {cms.t("nav.about", "عن أجزخانة")}
             </a>
           </nav>
 
@@ -288,7 +302,7 @@ export default function Home() {
               onClick={beginJourney}
               className="rounded-full bg-[#371931] px-5 py-3 text-sm font-bold text-[#fff3e5] shadow-[0_14px_32px_rgba(55,25,49,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#5b334f] active:scale-[.97]"
             >
-              {isAuthenticated ? "ادخل مساحتك" : "ابدأ يومك"}
+              {isAuthenticated ? cms.t("nav.enter", "ادخل مساحتك") : cms.t("nav.start", "ابدأ يومك")}
               <ArrowLeft className="mr-2 inline-block h-4 w-4" />
             </button>
           </div>
@@ -366,26 +380,32 @@ export default function Home() {
                 className="hero-eyebrow inline-flex items-center gap-2 rounded-full border border-[#371931]/15 bg-white/45 px-4 py-2 text-sm text-[#705466] backdrop-blur-sm dark:border-white/15 dark:bg-white/10 dark:text-[#fff3e5]"
               >
                 <Sparkles className="h-4 w-4 text-[#9b7b3d]" />
-                مساحة واحدة تلمّ يومك على مهل
+                {cms.t("hero.eyebrow", "مساحة واحدة تلمّ يومك على مهل")}
               </motion.div>
               <motion.h1
                 id="hero-title"
                 variants={fadeUp}
                 className="hero-title hero-title-main mt-6 max-w-[34rem] text-[#371931] dark:text-[#fff3e5]"
               >
-                <span className="hero-title-line block">يومك له شكلٌ أجمل</span>
+                <span className="hero-title-line block">{cms.t("hero.title", "يومك له شكلٌ أجمل")}</span>
                 <span className="hero-title-accent mt-1 block text-[#705466] dark:text-[#fff3e5]">
-                  حين يكون لك.
+                  {cms.t("hero.titleAccent", "حين يكون لك.")}
                 </span>
               </motion.h1>
               <motion.p
                 variants={fadeUp}
                 className="hero-supporting-copy mt-5 max-w-[31rem] text-base leading-8 text-[#705466] dark:text-[#fff3e5] sm:text-lg sm:leading-9"
               >
-                أجزخانة هي ركنك العربي الهادئ للمذاكرة والعبادة والراحة. رتّب ما
-                يهمك، ابدأ جلسة بتركيز، واترك الباقي يأخذ مكانه. الغرف للرفقة —
-                ويومك كله يبقى لك مجانًا.
+                {cms.t(
+                  "hero.support",
+                  "أجزخانة هي ركنك العربي الهادئ للمذاكرة والعبادة والراحة. رتّب ما يهمك، ابدأ جلسة بتركيز، واترك الباقي يأخذ مكانه. الغرف للرفقة — ويومك كله يبقى لك مجانًا."
+                )}
               </motion.p>
+              {cms.show("hero.audience") ? (
+                <motion.p variants={fadeUp} className="mt-3 max-w-[31rem] text-sm font-bold text-[#5b334f] dark:text-[#9b7b3d]">
+                  {cms.t("hero.audience")}
+                </motion.p>
+              ) : null}
               <motion.div
                 variants={fadeUp}
                 className="mt-8 flex flex-wrap items-center gap-3"
@@ -400,7 +420,7 @@ export default function Home() {
                       alt=""
                       className="h-6 w-6 rounded-md bg-[#fff3e5] object-contain p-0.5"
                     />{" "}
-                    ابدأ مساحتك الآن{" "}
+                    {cms.t("hero.cta", "ابدأ مساحتك الآن")}{" "}
                     <ArrowLeft className="mr-1 inline-block h-4 w-4" />
                   </span>
                 </button>
@@ -408,7 +428,7 @@ export default function Home() {
                   onClick={() => setLocation("/pricing")}
                   className="rounded-full border border-[#371931]/18 bg-white/30 px-7 py-4 text-base font-bold text-[#5b334f] backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/55 active:scale-[.98]"
                 >
-                  غرف الرفقة من 40 جنيه
+                  {cms.t("hero.roomsCta", "غرف الرفقة من 40 جنيه")}
                 </button>
                 <button
                   onClick={() =>
@@ -420,7 +440,7 @@ export default function Home() {
                   }
                   className="rounded-full border border-[#371931]/10 px-5 py-4 text-sm font-bold text-[#705466]"
                 >
-                  {isAuthenticated ? "افتح لوحة اليوم" : "شاهد يومك"}{" "}
+                  {isAuthenticated ? "افتح لوحة اليوم" : cms.t("hero.preview", "شاهد يومك")}{" "}
                   <ChevronDown className="mr-2 inline-block h-4 w-4" />
                 </button>
               </motion.div>
@@ -429,13 +449,13 @@ export default function Home() {
                 className="hero-benefits mt-10 flex flex-wrap gap-6 text-sm text-[#705466] dark:text-[#fff3e5]"
               >
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> خطة على مقاسك
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit1", "خطة على مقاسك")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> خصوصية أولًا
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit2", "خصوصية أولًا")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> عربي من البداية
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit3", "عربي من البداية")}
                 </span>
               </motion.div>
             </motion.div>
@@ -478,17 +498,16 @@ export default function Home() {
               </div>
               <div className="relative z-10 order-1 max-w-xl border-r-2 border-[#9b7b3d] pr-5 text-right sm:pr-7 lg:order-2">
                 <p className="text-sm font-bold text-[#705466] dark:text-[#9b7b3d]">
-                  لطلاب الجامعة، في كل مرحلة
+                  {cms.t("identity.kicker", "لطلاب الجامعة، في كل مرحلة")}
                 </p>
                 <h2
                   id="student-identity-title"
                   className="mt-3 font-display text-3xl leading-[1.15] text-[#371931] dark:text-[#fff3e5] sm:text-4xl"
                 >
-                  من أول محاضرة إلى مشروع التخرج.
+                  {cms.t("identity.title", "من أول محاضرة إلى مشروع التخرج.")}
                 </h2>
                 <p className="mt-4 max-w-lg text-sm leading-8 text-[#705466] dark:text-[#fff3e5] sm:text-base">
-                  أجزخانة تجمع مادتك، تركيزك، فريقك، ووقتك الهادئ في مساحة واحدة
-                  تعرف إيقاعك.
+                  {cms.t("identity.text", "أجزخانة تجمع مادتك، تركيزك، فريقك، ووقتك الهادئ في مساحة واحدة تعرف إيقاعك.")}
                 </p>
               </div>
             </div>
@@ -533,15 +552,13 @@ export default function Home() {
             className="max-w-2xl"
           >
             <p className="text-sm font-bold tracking-[.16em] text-[#9b7b3d]">
-              المساحات التي تحتاجها
+              {cms.t("features.kicker", "المساحات التي تحتاجها")}
             </p>
             <h2 className="mt-3 font-display text-5xl leading-tight sm:text-6xl">
-              أجزخانة لا تجمع أدوات،
-              <br />
-              بل تجمعك أنت.
+              {cms.t("features.title", "أجزخانة لا تجمع أدوات، بل تجمعك أنت.")}
             </h2>
             <p className="mt-5 text-lg leading-8 text-[#705466]">
-              كل مساحة لها دور بسيط، لكنها تعمل مع غيرها في يومك الحقيقي.
+              {cms.t("features.text", "كل مساحة لها دور بسيط، لكنها تعمل مع غيرها في يومك الحقيقي.")}
             </p>
           </motion.div>
           <motion.div
@@ -551,7 +568,7 @@ export default function Home() {
             variants={{ visible: { transition: { staggerChildren: 0.07 } } }}
             className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {features.map(({ title, text, icon: Icon, tone, path }) => (
+            {liveFeatures.map(({ title, text, icon: Icon, tone, path }) => (
               <motion.article
                 key={title}
                 variants={fadeUp}
@@ -862,10 +879,10 @@ export default function Home() {
 
       <section id="pricing" className="relative z-10 mx-auto max-w-7xl px-5 pb-16 lg:px-8">
         <div className="overflow-hidden rounded-[2.4rem] bg-[#371931] px-7 py-10 text-[#fff3e5] sm:px-12">
-          <p className="text-sm font-bold text-[#9b7b3d]">الرفقة ليست رفاهية… لكنها تستحق بابًا</p>
-          <h2 className="mt-3 max-w-3xl font-display text-4xl leading-tight sm:text-5xl">يومك مجاني. الغرفة لمن اختار أن لا يذاكر وحده.</h2>
+          <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("pricing.kicker", "الرفقة ليست رفاهية… لكنها تستحق بابًا")}</p>
+          <h2 className="mt-3 max-w-3xl font-display text-4xl leading-tight sm:text-5xl">{cms.t("pricing.title", "يومك مجاني. الغرفة لمن اختار أن لا يذاكر وحده.")}</h2>
           <p className="mt-4 max-w-2xl leading-8 text-[#ead9dd]">
-            فردي من أربعين جنيهًا في الشهر. دائرة حتى خمسة بمائة وثمانين. حتى نوفمبر الغرف مفتوحة للجميع كرمًا.
+            {cms.t("pricing.text", "فردي من أربعين جنيهًا في الشهر. دائرة حتى خمسة بمائة وثمانين. حتى نوفمبر الغرف مفتوحة للجميع كرمًا.")}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <span className="rounded-full bg-white/10 px-4 py-2 text-sm">40 ج للفرد / شهر</span>
@@ -873,7 +890,7 @@ export default function Home() {
             <span className="rounded-full bg-[#9b7b3d] px-4 py-2 text-sm font-bold text-[#371931]">منحة أجزخانة إن لزم الأمر</span>
           </div>
           <button type="button" onClick={() => setLocation("/pricing")} className="mt-8 rounded-full bg-[#fff3e5] px-6 py-3 text-sm font-bold text-[#371931]">
-            اقرأ الباقات بهدوء
+            {cms.t("pricing.cta", "اقرأ الباقات بهدوء")}
           </button>
         </div>
       </section>
@@ -895,8 +912,7 @@ export default function Home() {
                 />
               </picture>
               <p className="mt-5 max-w-xs leading-8 text-[#9b7b3d]">
-              منصة عربية تجعل الإنتاجية أقرب، والمذاكرة أهدأ، والعبادة جزءًا
-              طبيعيًا من يومك. الغرف للرفقة، ويومك يبقى لك.
+              {cms.t("footer.blurb", "منصة عربية تجعل الإنتاجية أقرب، والمذاكرة أهدأ، والعبادة جزءًا طبيعيًا من يومك. الغرف للرفقة، ويومك يبقى لك.")}
             </p>
             </div>
             <div>
@@ -921,7 +937,7 @@ export default function Home() {
             <div>
               <h3 className="font-display text-2xl">تواصل معنا</h3>
               <p className="mt-4 text-sm leading-7 text-[#9b7b3d]">
-                نسعد بتواصلك إلى أن تكتمل حسابات أجزخانة الرسمية.
+                {cms.t("footer.contact", "نسعد بتواصلك إلى أن تكتمل حسابات أجزخانة الرسمية.")}
               </p>
               <a
                 href="https://t.me/Ajzak7hana"

@@ -24,6 +24,9 @@ const Analytics = lazy(() => import("./pages/Analytics"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AnNawawi = lazy(() => import("./pages/AnNawawi"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Studio = lazy(() => import("./pages/Studio"));
+const CmsSeo = lazy(() => import("@/components/CmsSeo"));
+const CmsTracker = lazy(() => import("@/components/CmsTracker"));
 
 const lightThemeFavicon = brandLogos.faviconLight;
 const darkThemeFavicon = brandLogos.faviconDark;
@@ -117,6 +120,10 @@ function AppShell() {
       <PrimaryColorSync />
       <FaviconSync />
       <HashScrollManager />
+      <Suspense fallback={null}>
+        <CmsSeo />
+        <CmsTracker />
+      </Suspense>
       <Router />
       <Suspense fallback={null}>
         <InstallPrompt />
@@ -142,6 +149,8 @@ function Router() {
   return (
     <Suspense fallback={<BrandLoadingScreen />}>
       <Switch>
+        <Route path={"/studio"} component={Studio} />
+        <Route path={"/studio/:pageKey"} component={Studio} />
         <Route path={"/"} component={Home} />
         <Route path={"/today"} component={Today} />
         <Route path={"/subjects"} component={Subjects} />

@@ -1,0 +1,33 @@
+import { useEffect, useMemo, useState } from "react";
+import type { CmsPageState } from "@shared/cmsMerge";
+import { cmsFieldMap } from "@shared/cmsMerge";
+import { cmsApi, fallbackCmsPage } from "@/lib/cmsApi";
+
+export function useCmsPage(pageKey: string) {
+  const [page, setPage] = useState<CmsPageState | null>(() => fallbackCmsPage(pageKey));
+
+  useEffect(() => {
+    let active = true;
+    void cmsApi
+      .publicPage(pageKey)
+      .then(next => {
+        if (active && next) setPage(next);
+      })
+      .catch(() => {
+        if (active) setPage(fallbackCmsPage(pageKey));
+      });
+    return () => {
+      active = false;
+    };
+  }, [pageKey]);
+
+  return useMemo(() => {
+    const fields = page ? cmsFieldMap(page) : {};
+    return {
+      page,
+      t: (key: string, fallback = "") => fields[key]?.value ?? fallback,
+      show: (key: string) => fields[key]?.visible !== false,
+      seo: page?.seo,
+    };
+  }, [page]);
+}

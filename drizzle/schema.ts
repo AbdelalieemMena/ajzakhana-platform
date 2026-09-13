@@ -443,4 +443,40 @@ export type QuranWirdPreference = typeof quranWirdPreferences.$inferSelect;
 export type DailyTask = typeof dailyTasks.$inferSelect;
 export type DailyWorship = typeof dailyWorship.$inferSelect;
 export type FocusSession = typeof focusSessions.$inferSelect;
+export const cmsFieldOverrides = mysqlTable("cms_field_overrides", {
+  id: int("id").autoincrement().primaryKey(),
+  pageKey: varchar("pageKey", { length: 64 }).notNull(),
+  fieldKey: varchar("fieldKey", { length: 120 }).notNull(),
+  value: text("value"),
+  visible: boolean("visible").default(true).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("cms_field_overrides_page_field_unique").on(table.pageKey, table.fieldKey),
+  index("cms_field_overrides_page_idx").on(table.pageKey),
+]);
+
+export const cmsPageSeo = mysqlTable("cms_page_seo", {
+  id: int("id").autoincrement().primaryKey(),
+  pageKey: varchar("pageKey", { length: 64 }).notNull().unique(),
+  title: varchar("title", { length: 180 }).notNull(),
+  description: varchar("description", { length: 360 }).notNull(),
+  keywords: varchar("keywords", { length: 360 }).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const cmsPageViews = mysqlTable("cms_page_views", {
+  id: int("id").autoincrement().primaryKey(),
+  path: varchar("path", { length: 240 }).notNull(),
+  visitorId: varchar("visitorId", { length: 64 }).notNull(),
+  referrer: varchar("referrer", { length: 320 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("cms_page_views_path_idx").on(table.path),
+  index("cms_page_views_visitor_idx").on(table.visitorId),
+  index("cms_page_views_created_idx").on(table.createdAt),
+]);
+
 export type CanvasCard = typeof canvasCards.$inferSelect;
+export type CmsFieldOverride = typeof cmsFieldOverrides.$inferSelect;
+export type CmsPageSeo = typeof cmsPageSeo.$inferSelect;
+export type CmsPageView = typeof cmsPageViews.$inferSelect;

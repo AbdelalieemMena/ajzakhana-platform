@@ -134,6 +134,13 @@
       "when": 1789400000000,
       "tag": "0018_lecture_focus_target",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "5",
+      "when": 1789410000000,
+      "tag": "0019_cms_studio",
+      "breakpoints": true
     }
   ]
 }

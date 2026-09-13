@@ -13,12 +13,14 @@ import {
   pricingHeadline,
   pricingSubhead,
 } from "@/lib/saasCopy";
+import { useCmsPage } from "@/hooks/useCmsPage";
 
 const money = (cents: number) =>
   `${(cents / 100).toLocaleString("ar-EG", { maximumFractionDigits: 0 })} جنيه`;
 
 export default function Pricing() {
   const { isAuthenticated } = useAuth();
+  const cms = useCmsPage("pricing");
   const [, setLocation] = useLocation();
   const catalog = trpc.business.catalog.useQuery();
   const rooms = trpc.business.access.rooms.useQuery(undefined, { enabled: isAuthenticated });
@@ -88,18 +90,18 @@ export default function Pricing() {
 
       <section className="relative z-10 mx-auto max-w-6xl px-5 pb-8 pt-4">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#371931]/12 bg-white/55 px-4 py-2 text-sm text-[#705466]">
-          <Sparkles className="h-4 w-4 text-[#9b7b3d]" /> الغرف من 1 نوفمبر · الباقي مجاني دائمًا
+          <Sparkles className="h-4 w-4 text-[#9b7b3d]" /> {cms.t("kicker", "الغرف من 1 نوفمبر · الباقي مجاني دائمًا")}
         </p>
-        <h1 className="mt-6 max-w-3xl font-display text-4xl leading-tight sm:text-6xl">{pricingHeadline}</h1>
-        <p className="mt-5 max-w-2xl text-lg leading-9 text-[#705466]">{pricingSubhead}</p>
+        <h1 className="mt-6 max-w-3xl font-display text-4xl leading-tight sm:text-6xl">{cms.t("headline", pricingHeadline)}</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-9 text-[#705466]">{cms.t("subhead", pricingSubhead)}</p>
         {statusTone ? <p className="mt-4 text-sm font-bold text-[#5b334f]">{statusTone}</p> : null}
       </section>
 
       <section className="relative z-10 mx-auto grid max-w-6xl gap-6 px-5 pb-10 lg:grid-cols-2">
         <article className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-7">
-          <p className="text-sm font-bold text-[#9b7b3d]">{individualPitch.kicker}</p>
-          <h2 className="mt-2 font-display text-4xl">{individualPitch.title}</h2>
-          <p className="mt-3 leading-8 text-[#705466]">{individualPitch.promise}</p>
+          <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("individual.kicker", individualPitch.kicker)}</p>
+          <h2 className="mt-2 font-display text-4xl">{cms.t("individual.title", individualPitch.title)}</h2>
+          <p className="mt-3 leading-8 text-[#705466]">{cms.t("individual.promise", individualPitch.promise)}</p>
           <div className="mt-6 grid gap-3">
             {individual.map((plan) => (
               <button
@@ -118,9 +120,9 @@ export default function Pricing() {
           </div>
         </article>
         <article className="rounded-[2.2rem] bg-[#371931] p-7 text-[#fff3e5]">
-          <p className="text-sm font-bold text-[#9b7b3d]">{organizationPitch.kicker}</p>
-          <h2 className="mt-2 font-display text-4xl">{organizationPitch.title}</h2>
-          <p className="mt-3 leading-8 text-[#ead9dd]">{organizationPitch.promise}</p>
+          <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("org.kicker", organizationPitch.kicker)}</p>
+          <h2 className="mt-2 font-display text-4xl">{cms.t("org.title", organizationPitch.title)}</h2>
+          <p className="mt-3 leading-8 text-[#ead9dd]">{cms.t("org.promise", organizationPitch.promise)}</p>
           <p className="mt-4 text-sm text-[#9b7b3d]">خمسة أوفر من خمسة أفراد: 180 بدل 200 في الشهر.</p>
           <div className="mt-6 grid gap-3">
             {organization.map((plan) => (
@@ -185,9 +187,9 @@ export default function Pricing() {
 
           <aside className="space-y-5">
             <div className="rounded-[2.2rem] bg-[#ead9dd] p-6">
-              <h3 className="flex items-center gap-2 font-display text-2xl"><HeartHandshake className="h-5 w-5" /> منحة أجزخانة</h3>
+              <h3 className="flex items-center gap-2 font-display text-2xl"><HeartHandshake className="h-5 w-5" /> {cms.t("grant.title", "منحة أجزخانة")}</h3>
               <p className="mt-3 text-sm leading-7 text-[#705466]">
-                لو الظروف مش مناسبة للاشتراك دلوقتي، راسلنا. نفتح الغرف بمنحة أجزخانة — بهدوء، ومن غير ما نسمّي الظرف على الملأ.
+                {cms.t("grant.text", "لو الظروف مش مناسبة للاشتراك دلوقتي، راسلنا. نفتح الغرف بمنحة أجزخانة — بهدوء، ومن غير ما نسمّي الظرف على الملأ.")}
               </p>
             </div>
             <div className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-6">

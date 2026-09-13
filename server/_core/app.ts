@@ -17,6 +17,7 @@ import {
   createObservabilityMiddleware,
   registerHealthRoute,
 } from "./observability";
+import { registerCms } from "../cms/cms.bootstrap";
 
 function attachSpaFallback(app: express.Express) {
   const indexHtml = path.resolve(process.cwd(), "public", "index.html");
@@ -47,6 +48,7 @@ export function createApp() {
     })
   );
   registerStorageProxy(app);
+  registerCms(app);
   registerOAuthRoutes(app);
   app.post("/api/scheduled/reminders", processScheduledReminder);
   app.use(
