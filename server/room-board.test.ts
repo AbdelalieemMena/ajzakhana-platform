@@ -6,9 +6,12 @@ import {
   canManageRoomBoardTree,
   createBoardBlock,
   defaultRoomBoardBlocks,
+  mentionRosterName,
   ROOM_BOARD_PAGE_LIMIT,
+  sanitizeBoardUrl,
   sanitizeRoomBoardBlocks,
   searchRoomBoardPages,
+  sortRoomBoardHeadings,
 } from "../shared/roomBoard";
 
 describe("room board blocks", () => {
@@ -42,7 +45,8 @@ describe("room board blocks", () => {
     const examBlocks = blocksForTemplate("exam_week");
     expect(examBlocks.some((block) => block.type === "exam_table")).toBe(true);
     expect(blocksForTemplate("first_lecture")[0]?.text).toBe("أول محاضرة");
-    expect(blocksForTemplate("capstone").some((block) => block.text === "واجهة")).toBe(true);
+    expect(blocksForTemplate("capstone").some((block) => block.type === "kanban" && block.cards?.some((card) => card.text === "واجهة"))).toBe(true);
+    expect(blocksForTemplate("capstone").some((block) => block.type === "link")).toBe(true);
     const hits = searchRoomBoardPages(
       [{ id: 1, title: "أسبوع امتحان", blocks: examBlocks }],
       "امتحان"
@@ -57,5 +61,33 @@ describe("room board blocks", () => {
     expect(html).toContain("dir=\"rtl\"");
     expect(html).not.toContain("watermark");
     expect(html).not.toContain("notion");
+  });
+
+  it("keeps only http(s) links, sorts heading sections, and inserts quiet mentions", () => {
+    expect(sanitizeBoardUrl("https://example.com/notes")).toContain("https://example.com/notes");
+    expect(sanitizeBoardUrl("javascript:alert(1)")).toBe("");
+    expect(sanitizeBoardUrl("ftp://files.local")).toBe("");
+    const sorted = sortRoomBoardHeadings([
+      createBoardBlock("paragraph", { text: "مقدمة لا تُمس" }),
+      createBoardBlock("heading", { text: "باء" }),
+      createBoardBlock("paragraph", { text: "نص الطالب تحت باء" }),
+      createBoardBlock("heading", { text: "ألف" }),
+      createBoardBlock("quote", { text: "نص الطالب تحت ألف" }),
+    ]);
+    expect(sorted.map((block) => block.text)).toEqual([
+      "مقدمة لا تُمس",
+      "ألف",
+      "نص الطالب تحت ألف",
+      "باء",
+      "نص الطالب تحت باء",
+    ]);
+    expect(mentionRosterName("راجع", "سارة")).toBe("راجع @سارة");
+    const html = buildRoomBoardExportHtml({
+      roomTitle: "مشروع التخرج",
+      pages: [{ title: "مشروع", kind: "project", blocks: blocksForTemplate("capstone") }],
+    });
+    expect(html).toContain("كانبان");
+    expect(html).toContain("لم يبدأ");
+    expect(html).not.toContain("watermark");
   });
 });

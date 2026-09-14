@@ -121,9 +121,11 @@ describe("product feature flows", () => {
     await caller.product.rooms.savePage({ roomId: 4, pageId: 1, blocks: [{ type: "heading", text: "محضر" }] });
     await caller.product.rooms.appendSession({ roomId: 4, pageId: 1, sessionId: 21 });
     await caller.product.rooms.addPage({ roomId: 4, template: "exam_week" });
+    await caller.product.rooms.addPage({ roomId: 4, template: "capstone" });
     expect(productDb.saveRoomBoardPage).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, roomId: 4, pageId: 1 }));
     expect(productDb.appendRoomSessionToBoard).toHaveBeenCalledWith({ userId: 7, roomId: 4, pageId: 1, sessionId: 21 });
     expect(productDb.createRoomBoardPage).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, roomId: 4, template: "exam_week" }));
+    expect(productDb.createRoomBoardPage).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, roomId: 4, template: "capstone" }));
   });
 
   it("routes room-session resume and profile summary to the authenticated user", async () => {
