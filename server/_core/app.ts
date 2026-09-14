@@ -18,6 +18,13 @@ import {
   registerHealthRoute,
 } from "./observability";
 import { registerCms } from "../cms/cms.bootstrap";
+import {
+  consumeRateLimit,
+  rateLimitScope,
+  readLimitEnv,
+  SECURITY_HEADERS,
+  type RateBucket,
+} from "../httpLimits";
 
 function attachSpaFallback(app: express.Express) {
   const candidates = [
@@ -41,9 +48,41 @@ function attachSpaFallback(app: express.Express) {
 export function createApp() {
   const app = express();
   const observability = createObservabilityMiddleware();
+  const rateBuckets = new Map<string, RateBucket>();
   app.use(observability.middleware);
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
+      res.setHeader(header, value);
+    }
+    next();
+  });
   registerHealthRoute(app);
   app.use(express.json({ limit: "2mb" }));
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const scope = rateLimitScope(req.originalUrl || req.url);
+    if (!scope) {
+      next();
+      return;
+    }
+    const windowMs = readLimitEnv("RATE_LIMIT_WINDOW_MS", 10 * 60 * 1000);
+    const max =
+      scope === "auth"
+        ? readLimitEnv("RATE_LIMIT_AUTH_MAX", 30)
+        : readLimitEnv("RATE_LIMIT_CHECKOUT_MAX", 8);
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    const key = `${scope}:${ip}`;
+    const result = consumeRateLimit(rateBuckets.get(key), Date.now(), windowMs, max);
+    rateBuckets.set(key, result.bucket);
+    if (!result.allowed) {
+      res.setHeader("Retry-After", String(Math.ceil(result.retryAfterMs / 1000) || 1));
+      res.status(429).json({
+        code: "RATE_LIMITED",
+        message: "بلغت حد المحاولات. انتظر قليلًا ثم أعد المحاولة.",
+      });
+      return;
+    }
+    next();
+  });
   app.use(
     express.urlencoded({
       limit: "2mb",

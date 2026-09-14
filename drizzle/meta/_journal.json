@@ -148,6 +148,13 @@
       "when": 1789500000000,
       "tag": "0020_room_board",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1789600000000,
+      "tag": "0021_user_referral",
+      "breakpoints": true
     }
   ]
 }

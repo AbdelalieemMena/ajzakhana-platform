@@ -26,6 +26,7 @@ const Analytics = lazy(() => import("./pages/Analytics"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AnNawawi = lazy(() => import("./pages/AnNawawi"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 const Studio = lazy(() => import("./pages/Studio"));
 const CmsSeo = lazy(() => import("@/components/CmsSeo"));
 const CmsTracker = lazy(() => import("@/components/CmsTracker"));
@@ -168,6 +169,7 @@ function Router() {
         <Route path={"/admin/:section"} component={AdminDashboard} />
         <Route path={"/admin"} component={AdminDashboard} />
         <Route path={"/pricing"} component={Pricing} />
+        <Route path={"/privacy"} component={Privacy} />
         <Route
           path={"/share/achievement/:shareToken"}
           component={AchievementShare}

@@ -46,6 +46,8 @@ import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import SubscriptionNotice from "./SubscriptionNotice";
+import { NovemberBanner } from "./NovemberBanner";
+import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { trpc } from "@/lib/trpc";
 import { Button } from "./ui/button";
 
@@ -147,7 +149,8 @@ type DashboardLayoutContentProps = {
 
 function RoomNotificationListener() {
   const pending = trpc.product.rooms.notifications.useQuery(undefined, {
-    refetchInterval: 2500,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
   const markSeen = trpc.product.rooms.markNotificationSeen.useMutation();
   const announced = useRef(new Set<number>());
@@ -461,6 +464,8 @@ function DashboardLayoutContent({
           </div>
         )}
         <main className="page-motion flex-1 p-4 md:p-6 lg:p-8">
+          <NovemberBanner />
+          <AchievementSharePrompt />
           <SubscriptionNotice />
           {children}
         </main>

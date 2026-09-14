@@ -14,6 +14,8 @@ export const ROOM_BOARD_BLOCK_TYPES = [
   "exam",
   "lecture",
   "exam_table",
+  "kanban",
+  "link",
 ] as const;
 
 export const ROOM_BOARD_TEMPLATE_IDS = ["first_lecture", "exam_week", "capstone"] as const;
@@ -32,6 +34,28 @@ export type RoomBoardExamRow = {
   assigneeId: number | null;
 };
 
+export const ROOM_BOARD_KANBAN_COLUMNS = [
+  { id: "todo", label: "لم يبدأ" },
+  { id: "doing", label: "جارٍ" },
+  { id: "done", label: "تم" },
+] as const;
+
+export type RoomBoardKanbanColumn = (typeof ROOM_BOARD_KANBAN_COLUMNS)[number]["id"];
+
+export type RoomBoardKanbanCard = {
+  id: string;
+  text: string;
+  column: RoomBoardKanbanColumn;
+  assigneeId: number | null;
+};
+
+export type RoomBoardComment = {
+  id: string;
+  authorId: number;
+  text: string;
+  at: string;
+};
+
 export type RoomBoardBlock = {
   id: string;
   type: RoomBoardBlockType;
@@ -41,6 +65,8 @@ export type RoomBoardBlock = {
   lectureId?: number | null;
   assigneeId?: number | null;
   rows?: RoomBoardExamRow[];
+  cards?: RoomBoardKanbanCard[];
+  comments?: RoomBoardComment[];
 };
 
 export type RoomBoardSearchHit = {
@@ -66,6 +92,8 @@ export function createBoardBlock(
     lectureId: extras.lectureId ?? null,
     assigneeId: extras.assigneeId ?? null,
     rows: extras.rows ?? (type === "exam_table" ? emptyExamRows() : []),
+    cards: extras.cards ?? (type === "kanban" ? emptyKanbanCards() : []),
+    comments: extras.comments ?? [],
   };
 }
 
@@ -76,6 +104,30 @@ export function emptyExamRows(count = 3): RoomBoardExamRow[] {
     date: "",
     assigneeId: null,
   }));
+}
+
+export function emptyKanbanCards(): RoomBoardKanbanCard[] {
+  return [
+    { id: createBoardId(), text: "واجهة", column: "todo", assigneeId: null },
+    { id: createBoardId(), text: "قاعدة البيانات", column: "doing", assigneeId: null },
+    { id: createBoardId(), text: "مراجعة", column: "done", assigneeId: null },
+  ];
+}
+
+function isKanbanColumn(value: unknown): value is RoomBoardKanbanColumn {
+  return value === "todo" || value === "doing" || value === "done";
+}
+
+export function sanitizeBoardUrl(value: string): string {
+  const trimmed = value.trim().slice(0, 700);
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
 }
 
 export function defaultRoomBoardBlocks(): RoomBoardBlock[] {
@@ -121,11 +173,13 @@ export function sanitizeRoomBoardBlocks(input: unknown): RoomBoardBlock[] {
       id,
       type: row.type,
       text: asString(row.text),
-      detail: asString(row.detail),
+      detail: row.type === "link" ? sanitizeBoardUrl(asString(row.detail)) : asString(row.detail),
       done: Boolean(row.done),
       lectureId,
       assigneeId,
       rows: row.type === "exam_table" ? sanitizeExamRows(row.rows) : [],
+      cards: row.type === "kanban" ? sanitizeKanbanCards(row.cards) : [],
+      comments: sanitizeComments(row.comments),
     });
   }
   return blocks.length ? blocks : defaultRoomBoardBlocks();
@@ -176,6 +230,64 @@ function sanitizeExamRows(value: unknown): RoomBoardExamRow[] {
   return rows.length ? rows : emptyExamRows();
 }
 
+function sanitizeKanbanCards(value: unknown): RoomBoardKanbanCard[] {
+  if (!Array.isArray(value)) return emptyKanbanCards();
+  const cards: RoomBoardKanbanCard[] = [];
+  for (const item of value.slice(0, 24)) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    cards.push({
+      id: typeof row.id === "string" && row.id.trim() ? row.id.slice(0, 40) : createBoardId(),
+      text: asString(row.text).slice(0, 180),
+      column: isKanbanColumn(row.column) ? row.column : "todo",
+      assigneeId:
+        typeof row.assigneeId === "number" && Number.isInteger(row.assigneeId) && row.assigneeId > 0
+          ? row.assigneeId
+          : null,
+    });
+  }
+  return cards.length ? cards : emptyKanbanCards();
+}
+
+function sanitizeComments(value: unknown): RoomBoardComment[] {
+  if (!Array.isArray(value)) return [];
+  const comments: RoomBoardComment[] = [];
+  for (const item of value.slice(0, 8)) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const text = asString(row.text).slice(0, 280);
+    const authorId = typeof row.authorId === "number" && Number.isInteger(row.authorId) && row.authorId > 0 ? row.authorId : 0;
+    if (!text || !authorId) continue;
+    comments.push({
+      id: typeof row.id === "string" && row.id.trim() ? row.id.slice(0, 40) : createBoardId(),
+      authorId,
+      text,
+      at: typeof row.at === "string" ? row.at.slice(0, 40) : new Date().toISOString(),
+    });
+  }
+  return comments;
+}
+
+export function sortRoomBoardHeadings(blocks: RoomBoardBlock[]): RoomBoardBlock[] {
+  const sanitized = sanitizeRoomBoardBlocks(blocks);
+  const firstHeading = sanitized.findIndex((block) => block.type === "heading");
+  if (firstHeading < 0) return sanitized;
+  const preamble = sanitized.slice(0, firstHeading);
+  const groups: RoomBoardBlock[][] = [];
+  for (const block of sanitized.slice(firstHeading)) {
+    if (block.type === "heading" || !groups.length) groups.push([block]);
+    else groups[groups.length - 1].push(block);
+  }
+  groups.sort((left, right) => (left[0]?.text ?? "").localeCompare(right[0]?.text ?? "", "ar"));
+  return [...preamble, ...groups.flat()].slice(0, ROOM_BOARD_BLOCK_LIMIT);
+}
+
+export function mentionRosterName(text: string, name: string): string {
+  const tag = `@${name.trim()}`;
+  if (!name.trim() || text.includes(tag)) return text.slice(0, 280);
+  return `${text}${text && !text.endsWith(" ") ? " " : ""}${tag}`.slice(0, 280);
+}
+
 export const ROOM_BOARD_TEMPLATES: Array<{
   id: RoomBoardTemplateId;
   title: string;
@@ -184,7 +296,7 @@ export const ROOM_BOARD_TEMPLATES: Array<{
 }> = [
   { id: "first_lecture", title: "أول محاضرة", kind: "lecture", hint: "تعريف ومهمة تلخيص" },
   { id: "exam_week", title: "أسبوع امتحان", kind: "exam", hint: "جدول المادة والتاريخ ومن يلخّص" },
-  { id: "capstone", title: "مشروع تخرج", kind: "project", hint: "هدف الأسبوع ومهام الفريق" },
+  { id: "capstone", title: "مشروع تخرج", kind: "project", hint: "كانبان وروابط الفريق" },
 ];
 
 export function blocksForTemplate(id: RoomBoardTemplateId): RoomBoardBlock[] {
@@ -210,9 +322,8 @@ export function blocksForTemplate(id: RoomBoardTemplateId): RoomBoardBlock[] {
   return [
     createBoardBlock("heading", { text: "مشروع التخرج" }),
     createBoardBlock("paragraph", { text: "هدف هذا الأسبوع للفريق." }),
-    createBoardBlock("tasks", { text: "واجهة" }),
-    createBoardBlock("tasks", { text: "قاعدة البيانات" }),
-    createBoardBlock("tasks", { text: "مراجعة" }),
+    createBoardBlock("kanban"),
+    createBoardBlock("link", { text: "مرجع المشروع", detail: "" }),
     createBoardBlock("quote", { text: "قرار الدفعة يُكتب هنا." }),
   ];
 }
@@ -231,6 +342,9 @@ export function searchRoomBoardPages(
         block.text,
         block.detail ?? "",
         ...(block.rows ?? []).map((row) => `${row.subject} ${row.date}`),
+        ...(block.cards ?? []).map((card) => card.text),
+        ...(block.comments ?? []).map((comment) => comment.text),
+        block.type === "link" ? block.detail ?? "" : "",
       ]),
     ];
     const match = haystacks.find((item) => item.includes(needle));
@@ -267,6 +381,20 @@ export function buildRoomBoardExportHtml(input: {
               .map((row) => `<tr><td>${escapeHtml(row.subject)}</td><td dir="ltr">${escapeHtml(row.date)}</td><td>${escapeHtml(row.assigneeId ? input.names?.[row.assigneeId] ?? "رفيق" : "—")}</td></tr>`)
               .join("");
             return `<table><thead><tr><th>المادة</th><th>التاريخ</th><th>من يلخّص</th></tr></thead><tbody>${rows}</tbody></table>`;
+          }
+          if (block.type === "kanban") {
+            const cards = (block.cards ?? [])
+              .map((card) => {
+                const column = ROOM_BOARD_KANBAN_COLUMNS.find((item) => item.id === card.column)?.label ?? card.column;
+                const who = card.assigneeId ? input.names?.[card.assigneeId] ?? "رفيق" : "";
+                return `<li>${escapeHtml(card.text)} — ${escapeHtml(column)}${who ? ` · ${escapeHtml(who)}` : ""}</li>`;
+              })
+              .join("");
+            return `<h2>كانبان</h2><ul>${cards}</ul>`;
+          }
+          if (block.type === "link") {
+            const href = sanitizeBoardUrl(block.detail ?? "");
+            return href ? `<p><a href="${escapeHtml(href)}">${escapeHtml(block.text || href)}</a></p>` : "";
           }
           if (block.type === "toggle") {
             return `<p><strong>${escapeHtml(block.text)}</strong><br />${escapeHtml(block.detail ?? "")}</p>`;

@@ -1,8 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card";
-import React from "react";
+import React, { useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Award, CheckCircle2, Home, LockKeyhole } from "lucide-react";
 import { Link, useRoute } from "wouter";
+import { REFERRAL_COOKIE, sanitizeShareToken } from "@shared/referrals";
 
 export default function AchievementShare() {
   const [, params] = useRoute("/share/achievement/:shareToken");
@@ -11,6 +12,12 @@ export default function AchievementShare() {
     { enabled: Boolean(params?.shareToken) },
   );
   const data = shared.data;
+
+  useEffect(() => {
+    const token = sanitizeShareToken(params?.shareToken ?? "");
+    if (!token || !data) return;
+    document.cookie = `${REFERRAL_COOKIE}=${token}; path=/; max-age=${14 * 24 * 60 * 60}; samesite=lax`;
+  }, [params?.shareToken, data]);
 
   return <main dir="rtl" className="relative flex min-h-screen items-center justify-center bg-[#fff3e5] px-4 py-10 text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]"><Link href="/" className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#371931]/10 bg-white/80 px-4 py-2 text-sm font-bold text-[#371931] shadow-sm transition hover:-translate-y-0.5 hover:bg-white"><Home className="h-4 w-4" />الرئيسية</Link>
     <Card className="w-full max-w-lg border-0 bg-white/90 shadow-xl">

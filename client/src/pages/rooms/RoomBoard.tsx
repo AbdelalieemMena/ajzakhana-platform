@@ -4,15 +4,24 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import {
   buildRoomBoardExportHtml,
   createBoardBlock,
+  createBoardId,
   emptyExamRows,
+  mentionRosterName,
+  ROOM_BOARD_KANBAN_COLUMNS,
   ROOM_BOARD_TEMPLATES,
   searchRoomBoardPages,
+  sortRoomBoardHeadings,
+  sanitizeBoardUrl,
   type RoomBoardBlock,
   type RoomBoardBlockType,
+  type RoomBoardComment,
   type RoomBoardExamRow,
+  type RoomBoardKanbanCard,
+  type RoomBoardKanbanColumn,
   type RoomBoardPageKind,
   type RoomBoardTemplateId,
 } from "@shared/roomBoard";
@@ -27,6 +36,8 @@ const blockButtons: Array<[RoomBoardBlockType, string]> = [
   ["quote", "اقتباس"],
   ["exam", "للامتحان"],
   ["exam_table", "جدول امتحان"],
+  ["kanban", "كانبان"],
+  ["link", "رابط"],
   ["divider", "فاصل"],
   ["lecture", "محاضرة"],
 ];
@@ -44,6 +55,7 @@ function printBoard(html: string) {
 }
 
 export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: string }) {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
   const board = trpc.product.rooms.board.useQuery({ roomId });
   const pins = trpc.product.rooms.subjectPins.useQuery({ roomId });
@@ -244,6 +256,9 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
             إلحق آخر محضر
           </Button>
         ) : null}
+        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => updateBlocks(sortRoomBoardHeadings(blocks))}>
+          رتّب العناوين
+        </Button>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto">
@@ -274,6 +289,18 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
                 <input value={block.text} onChange={(event) => updateBlocks(blocks.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item))} className="w-full bg-transparent font-bold outline-none" placeholder="المصطلح" />
                 <textarea value={block.detail} onChange={(event) => updateBlocks(blocks.map((item, itemIndex) => itemIndex === index ? { ...item, detail: event.target.value } : item))} className="min-h-16 w-full resize-none bg-transparent text-sm outline-none" placeholder="التعريف يظهر عند الحاجة" />
               </div>
+            ) : block.type === "kanban" ? (
+              <KanbanBoard
+                cards={block.cards ?? []}
+                members={members}
+                onChange={(cards) => updateBlocks(blocks.map((item, itemIndex) => itemIndex === index ? { ...item, cards } : item))}
+              />
+            ) : block.type === "link" ? (
+              <LinkFields
+                title={block.text}
+                url={block.detail ?? ""}
+                onChange={(text, detail) => updateBlocks(blocks.map((item, itemIndex) => itemIndex === index ? { ...item, text, detail } : item))}
+              />
             ) : block.type === "lecture" ? (
               <select
                 value={block.lectureId ?? ""}
@@ -295,6 +322,12 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
                 placeholder={block.type === "exam" ? "مهم للامتحان" : "اكتب هنا"}
               />
             )}
+            <QuietComments
+              comments={block.comments ?? []}
+              members={members}
+              authorId={user?.id ?? 0}
+              onChange={(comments) => updateBlocks(blocks.map((item, itemIndex) => itemIndex === index ? { ...item, comments } : item))}
+            />
           </article>
         ))}
       </div>
@@ -353,6 +386,162 @@ function ExamTable({
       </table>
       {rows.length < 12 ? (
         <button type="button" onClick={() => onChange([...rows, ...emptyExamRows(1)])} className="mt-1 text-[11px] font-bold text-[#371931]">+ صف</button>
+      ) : null}
+    </div>
+  );
+}
+
+function KanbanBoard({
+  cards,
+  members,
+  onChange,
+}: {
+  cards: RoomBoardKanbanCard[];
+  members: Array<{ id: number; name: string }>;
+  onChange: (cards: RoomBoardKanbanCard[]) => void;
+}) {
+  const updateCard = (id: string, patch: Partial<RoomBoardKanbanCard>) => {
+    onChange(cards.map((card) => card.id === id ? { ...card, ...patch } : card));
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        {ROOM_BOARD_KANBAN_COLUMNS.map((column) => (
+          <div key={column.id} className="rounded-xl bg-white/80 p-2 dark:bg-white/5">
+            <p className="mb-2 text-[11px] font-bold text-[#9b7b3d]">{column.label}</p>
+            <div className="space-y-2">
+              {cards.filter((card) => card.column === column.id).map((card) => (
+                <div key={card.id} className="space-y-1 rounded-lg border border-[#371931]/10 p-2">
+                  <input
+                    value={card.text}
+                    onChange={(event) => updateCard(card.id, { text: event.target.value.slice(0, 180) })}
+                    className="w-full bg-transparent text-sm outline-none"
+                    placeholder="بطاقة"
+                    aria-label="نص بطاقة كانبان"
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <select
+                      value={card.column}
+                      onChange={(event) => updateCard(card.id, { column: event.target.value as RoomBoardKanbanColumn })}
+                      aria-label="نقل البطاقة"
+                      className="h-8 rounded-md border border-input bg-white px-1 text-[11px] dark:bg-white/10"
+                    >
+                      {ROOM_BOARD_KANBAN_COLUMNS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                    </select>
+                    <AssigneeSelect members={members} value={card.assigneeId} onChange={(assigneeId) => updateCard(card.id, { assigneeId })} />
+                    <button type="button" onClick={() => onChange(cards.filter((item) => item.id !== card.id))} className="text-[11px] text-[#A33B45]">حذف</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {cards.length < 24 ? (
+        <button
+          type="button"
+          onClick={() => onChange([...cards, { id: createBoardId(), text: "", column: "todo", assigneeId: null }])}
+          className="text-[11px] font-bold text-[#371931]"
+        >
+          + بطاقة
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function LinkFields({
+  title,
+  url,
+  onChange,
+}: {
+  title: string;
+  url: string;
+  onChange: (title: string, url: string) => void;
+}) {
+  const safe = sanitizeBoardUrl(url);
+  return (
+    <div className="space-y-2">
+      <input
+        value={title}
+        onChange={(event) => onChange(event.target.value, url)}
+        className="w-full bg-transparent font-bold outline-none"
+        placeholder="عنوان الرابط"
+        aria-label="عنوان الرابط"
+      />
+      <input
+        value={url}
+        dir="ltr"
+        onChange={(event) => onChange(title, event.target.value)}
+        className="w-full bg-transparent text-sm outline-none"
+        placeholder="https://"
+        aria-label="رابط الملف"
+      />
+      {url.trim() && !safe ? (
+        <p className="text-[11px] text-[#A33B45]">رابط http أو https فقط، بلا رفع ملفات.</p>
+      ) : safe ? (
+        <a href={safe} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-[#5b334f] underline">فتح الرابط</a>
+      ) : null}
+    </div>
+  );
+}
+
+function QuietComments({
+  comments,
+  members,
+  authorId,
+  onChange,
+}: {
+  comments: RoomBoardComment[];
+  members: Array<{ id: number; name: string }>;
+  authorId: number;
+  onChange: (comments: RoomBoardComment[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const names = Object.fromEntries(members.map((member) => [member.id, member.name]));
+  const addComment = () => {
+    const text = draft.trim().slice(0, 280);
+    if (!text || !authorId || comments.length >= 8) return;
+    onChange([...comments, { id: createBoardId(), authorId, text, at: new Date().toISOString() }]);
+    setDraft("");
+  };
+  return (
+    <div className="mt-3 space-y-2 border-t border-[#371931]/10 pt-2">
+      <p className="text-[11px] font-bold text-[#705466]">تعليق</p>
+      {comments.map((comment) => (
+        <p key={comment.id} className="text-xs text-[#371931] dark:text-[#fff3e5]">
+          <strong>{names[comment.authorId] ?? "رفيق"}</strong>
+          <span className="mx-1 text-[#705466]">·</span>
+          {comment.text}
+        </p>
+      ))}
+      {comments.length < 8 ? (
+        <div className="space-y-2">
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value.slice(0, 280))}
+            className="min-h-10 w-full resize-none bg-transparent text-xs outline-none"
+            placeholder="ملاحظة قصيرة للدفعة، ليست دردشة"
+            aria-label="تعليق"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value=""
+              onChange={(event) => {
+                const name = members.find((member) => String(member.id) === event.target.value)?.name;
+                if (name) setDraft((current) => mentionRosterName(current, name));
+              }}
+              aria-label="أشر إلى رفيق"
+              className="h-8 rounded-md border border-input bg-white px-2 text-[11px] dark:bg-white/10"
+            >
+              <option value="">@ رفيق</option>
+              {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </select>
+            <button type="button" onClick={addComment} disabled={!draft.trim() || !authorId} className="text-[11px] font-bold text-[#371931]">
+              أضف تعليق
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );

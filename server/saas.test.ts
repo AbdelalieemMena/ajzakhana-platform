@@ -8,6 +8,7 @@ import {
   ORG_SEAT_LIMIT,
   ROOMS_PAID_STARTS_AT,
 } from "./saas";
+import { organizationSeatSavingsPercent } from "../shared/saasPlans";
 
 describe("saas room entitlement", () => {
   it("seeds the approved individual and organization prices", () => {
@@ -29,6 +30,9 @@ describe("saas room entitlement", () => {
     expect(canUseStudyRooms({ hasActiveEntitlement: false, now: new Date("2026-11-02") })).toBe(false);
     expect(canUseStudyRooms({ hasActiveEntitlement: true, now: new Date("2026-11-02") })).toBe(true);
     expect(canUseStudyRooms({ isAdmin: true, hasActiveEntitlement: false, now: new Date("2026-11-02") })).toBe(true);
+    expect(organizationSeatSavingsPercent()).toBe(10);
+    expect(canUseStudyRooms({ hasActiveEntitlement: false, now: new Date("2026-11-02"), phase: "soft" })).toBe(true);
+    expect(canUseStudyRooms({ hasActiveEntitlement: false, now: new Date("2026-11-02"), phase: "beta" })).toBe(true);
   });
 
   it("applies an open percent discount to a room plan", () => {
