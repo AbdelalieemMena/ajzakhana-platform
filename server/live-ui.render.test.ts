@@ -676,6 +676,33 @@ vi.mock("@/lib/trpc", () => ({
             isLoading: false,
           }),
         },
+        metrics: {
+          useQuery: () => ({
+            data: {
+              window: { label: "آخر 30 يومًا" },
+              week: { label: "أسبوع" },
+              reviewLatencyTargetHours: 12,
+              dailySignups: { ok: true, value: 4 },
+              weeklyActive: { ok: true, value: 3 },
+              monthlyActive: { ok: true, value: 8 },
+              activation: { ok: false, error: "تعذر" },
+              northStar: { ok: true, value: 1.5 },
+              roomAdoption: { ok: true, value: 0.4 },
+              repeatRoom: { ok: true, value: 0.2 },
+              orders: { ok: true, value: { pending: 1, confirmed: 2, rejected: 0 } },
+              reviewLatency: { ok: true, value: 5 },
+              shares: { ok: true, value: 1 },
+              funnel: {
+                ok: true,
+                value: [
+                  { id: "pricing_opens", label: "فتح صفحة التسعير", target: 50, actual: 12, variance: -38, population: "زيارات", unavailable: false },
+                ],
+              },
+            },
+            isLoading: false,
+            isError: false,
+          }),
+        },
         setAdminRole: { useMutation: () => mutation },
       },
     },
@@ -920,7 +947,8 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("/logos/wordmark-plum.png");
     expect(html).toContain("/logos/wordmark-teal.png");
     expect(html).toContain("شعار أجزخانة");
-    expect(html).toContain("ajzakhana-university-students-vector_3cb481a4.svg");
+    expect(html).toContain("/images/ajzakhana-university-students.png");
+    expect(html).not.toContain("/manus-storage/");
     expect(html).not.toContain(
       "ajzakhana-university-students-vector_5f970730.svg"
     );
@@ -1161,6 +1189,10 @@ describe("live product UI for an authenticated learner", () => {
     expect(roomHtml).toContain("ابحث في البورد");
     expect(roomHtml).toContain("تصدير PDF");
     expect(roomHtml).toContain("جدول امتحان");
+    expect(roomHtml).toContain("+ كانبان");
+    expect(roomHtml).toContain("+ رابط");
+    expect(roomHtml).toContain("رتّب العناوين");
+    expect(roomHtml).toContain("تعليق");
     expect(profileHtml).toContain("مساحتي الشخصية");
     expect(profileHtml).toContain("100");
   });

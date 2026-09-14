@@ -50,13 +50,12 @@ import {
 const logoLightUrl = brandLogos.wordmarkLight;
 const logoDarkUrl = brandLogos.wordmarkDark;
 const welcomeWordmarkUrl = brandLogos.wordmarkDark;
-const studentIdentityImage =
-  "/manus-storage/ajzakhana-university-students-vector_3cb481a4.svg";
+const studentIdentityImage = "/images/ajzakhana-university-students.png";
 const images = {
-  study: "/manus-storage/study_908d73e0.jpg",
-  rest: "/manus-storage/rest_bca1604f.jpg",
-  worship: "/manus-storage/worship_ab41fcc0.jpg",
-  ilm: "/manus-storage/ilm_48610d7f.jpg",
+  study: "/images/ajzakhana-study.jpg",
+  rest: "/images/ajzakhana-rest.jpg",
+  worship: "/images/ajzakhana-worship.jpg",
+  ilm: "/images/ajzakhana-ilm.jpg",
 };
 
 const tickerItems = [

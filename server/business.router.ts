@@ -35,6 +35,8 @@ import {
   adminRoleInput,
   reviewOrderInput,
 } from "./product.validation";
+import { loadOperatorMetrics } from "./metrics";
+import { z } from "zod";
 
 const ownerAdminProcedure = adminProcedure.use(({ ctx, next }) => {
   if (!isRootAdmin(ctx.user))
@@ -63,9 +65,9 @@ export const businessRouter = router({
   checkout: router({
     preview: protectedProcedure
       .input(previewCheckoutInput)
-      .query(async ({ input }) => {
+      .query(async ({ ctx, input }) => {
         try {
-          return await previewCheckoutAmount(input.planId, input.discountCode);
+          return await previewCheckoutAmount(input.planId, input.discountCode, ctx.user.email);
         } catch (error) {
           asTrpc(error);
         }
@@ -80,6 +82,7 @@ export const businessRouter = router({
             provider: input.provider,
             transferReference: input.transferReference,
             discountCode: input.discountCode,
+            userEmail: ctx.user.email,
           });
         } catch (error) {
           asTrpc(error);
@@ -143,6 +146,9 @@ export const businessRouter = router({
         }
       }),
     exportNotice: adminProcedure.query(() => exportLaunchNoticeAudience()),
+    metrics: adminProcedure
+      .input(z.object({ days: z.number().int().min(1).max(90).optional() }).optional())
+      .query(({ input }) => loadOperatorMetrics({ days: input?.days })),
     setAdminRole: ownerAdminProcedure
       .input(adminRoleInput)
       .mutation(({ ctx, input }) =>

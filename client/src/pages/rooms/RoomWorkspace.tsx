@@ -22,7 +22,7 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
   const [leaderUserId, setLeaderUserId] = useState("");
   const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
   const [editedNotes, setEditedNotes] = useState("");
-  const active = trpc.product.rooms.activeSession.useQuery({ roomId: room.id }, { refetchInterval: 2000, refetchOnWindowFocus: true });
+  const active = trpc.product.rooms.activeSession.useQuery({ roomId: room.id }, { refetchInterval: 10_000, refetchOnWindowFocus: true });
   const refresh = () => {
     void active.refetch();
     void utils.product.rooms.list.invalidate();

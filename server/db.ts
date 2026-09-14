@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
-import { getAchievementDefinition } from "../shared/achievements";
+import { getAchievementDefinition, toPublicAchievementShare } from "../shared/achievements";
 import { resolvePersistedRole } from "../shared/rootAdmin";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -56,7 +56,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     }
 
     const existing = (
-      await db.select({ email: users.email, role: users.role }).from(users).where(eq(users.openId, user.openId)).limit(1)
+      await db.select({ email: users.email, role: users.role, id: users.id }).from(users).where(eq(users.openId, user.openId)).limit(1)
     )[0];
     const persistedRole = resolvePersistedRole({
       requestedRole: user.role,
@@ -67,6 +67,10 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     if (persistedRole === "admin" || user.role !== undefined) {
       values.role = persistedRole;
       updateSet.role = persistedRole;
+    }
+
+    if (!existing && user.referredByShareToken) {
+      values.referredByShareToken = user.referredByShareToken;
     }
 
     if (!values.lastSignedIn) {
@@ -302,5 +306,14 @@ export async function getPublicAchievementShare(shareToken: string) {
     .limit(1))[0];
   if (!row) return null;
   const definition = getAchievementDefinition(row.share.achievementId);
-  return definition ? { ...row.share, ...definition, userName: row.user.name } : null;
+  if (!definition) return null;
+  return toPublicAchievementShare({
+    achievementId: row.share.achievementId,
+    title: definition.title,
+    description: definition.description,
+    userName: row.user.name,
+    visibility: row.share.visibility,
+    userId: row.user.id,
+    worshipDays: 0,
+  });
 }

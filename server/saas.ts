@@ -1,53 +1,15 @@
-export const TRIAL_DURATION_DAYS = 14;
-export const ORG_SEAT_LIMIT = 5;
-export const ROOMS_PAID_STARTS_AT = new Date("2026-11-01T00:00:00+02:00");
+import { ORG_SEAT_LIMIT } from "../shared/saasPlans";
 
-export const DEFAULT_SAAS_PLANS = [
-  {
-    slug: "individual-monthly",
-    name: "رفيق الغرفة",
-    description: "غرفة لك وحدك، كلما احتجت رفيق مذاكرة",
-    priceCents: 4000,
-    durationDays: 30,
-    kind: "individual" as const,
-    seatLimit: 1,
-    marketingName: "اشتراك فردي",
-    cadenceLabel: "شهريًا",
-  },
-  {
-    slug: "individual-yearly",
-    name: "عام من الرفقة",
-    description: "سنة كاملة من غرف المذاكرة بسعر أوفر",
-    priceCents: 40000,
-    durationDays: 365,
-    kind: "individual" as const,
-    seatLimit: 1,
-    marketingName: "اشتراك فردي",
-    cadenceLabel: "سنويًا",
-  },
-  {
-    slug: "org-monthly",
-    name: "دائرة المذاكرة",
-    description: "دفعة أو مجموعة حتى خمسة، في غرفة واحدة",
-    priceCents: 18000,
-    durationDays: 30,
-    kind: "organization" as const,
-    seatLimit: ORG_SEAT_LIMIT,
-    marketingName: "اشتراك مؤسسة",
-    cadenceLabel: "شهريًا",
-  },
-  {
-    slug: "org-yearly",
-    name: "عام الجماعة",
-    description: "خمسة مقاعد لسنة دراسية كاملة",
-    priceCents: 180000,
-    durationDays: 365,
-    kind: "organization" as const,
-    seatLimit: ORG_SEAT_LIMIT,
-    marketingName: "اشتراك مؤسسة",
-    cadenceLabel: "سنويًا",
-  },
-] as const;
+export { DEFAULT_SAAS_PLANS, ORG_SEAT_LIMIT, organizationPerSeatCents, organizationSeatSavingsPercent, shouldShowNovemberBanner } from "../shared/saasPlans";
+
+export const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
+export const ROOMS_PAID_STARTS_AT = new Date(ROOMS_PAID_STARTS_AT_ISO);
+
+export type LaunchPhase = "beta" | "soft" | "full";
+
+export function getLaunchPhase(value = process.env.LAUNCH_PHASE): LaunchPhase {
+  return value === "beta" || value === "soft" ? value : "full";
+}
 
 export const ROOM_PAYWALL_MESSAGE =
   "غرف المذاكرة هبة الرفقة. من 1 نوفمبر تحتاج اشتراكًا أو منحة أجزخانة حتى تدخلها. يومك وموادك وعبادتك تبقى مجانية.";
@@ -100,7 +62,8 @@ export function grantWindowFromDuration(durationDays: number, now = new Date()) 
   };
 }
 
-export function isRoomsGracePeriod(now = new Date()) {
+export function isRoomsGracePeriod(now = new Date(), phase = getLaunchPhase()) {
+  if (phase === "soft" || phase === "beta") return true;
   return now < ROOMS_PAID_STARTS_AT;
 }
 
@@ -108,10 +71,46 @@ export function canUseStudyRooms(input: {
   isAdmin?: boolean;
   hasActiveEntitlement: boolean;
   now?: Date;
+  phase?: LaunchPhase;
 }) {
   if (input.isAdmin) return true;
-  if (isRoomsGracePeriod(input.now)) return true;
+  if (isRoomsGracePeriod(input.now, input.phase)) return true;
   return input.hasActiveEntitlement;
+}
+
+export function canAddOrganizationSeat(currentCount: number) {
+  return currentCount < ORG_SEAT_LIMIT;
+}
+
+export function assertOrderReviewable(status: string) {
+  if (status !== "pending") throw new Error("Order already reviewed");
+}
+
+export function parseBetaCohort(raw = process.env.BETA_COHORT_EMAILS ?? "") {
+  return new Set(
+    raw
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+export function betaDiscountPercent(raw = process.env.BETA_DISCOUNT_PERCENT ?? "10") {
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.min(90, Math.max(0, value)) : 10;
+}
+
+export function applyLaunchPricing(input: {
+  priceCents: number;
+  email?: string | null;
+  phase?: LaunchPhase;
+  now?: Date;
+}) {
+  const phase = input.phase ?? getLaunchPhase();
+  if (phase !== "beta") return input.priceCents;
+  const email = input.email?.trim().toLowerCase();
+  if (!email || !parseBetaCohort().has(email)) return input.priceCents;
+  return Math.round(input.priceCents * (1 - betaDiscountPercent() / 100));
 }
 
 export function formatEgpFromCents(cents: number) {

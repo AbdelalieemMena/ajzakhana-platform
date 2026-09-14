@@ -22,6 +22,7 @@ import {
   systemServices,
 } from "./model";
 import { AdminCard, AdminTable, EmptyState, Field, SectionTitle, StatusBadge, fieldClass, ghostBtn, primaryBtn } from "./widgets";
+import { trpc } from "@/lib/trpc";
 
 export default function SuperAdminSections({
   section,
@@ -314,26 +315,62 @@ function RoomsSection() {
 }
 
 function ReportsSection() {
-  const exportRows = () => {
-    downloadCsv("ajzakhana-report.csv", [
-      ["المستخدم", "الباقة", "المبلغ", "الحالة"],
-      ...sampleTransactions.map((row) => [row.user, row.plan, String(row.amount), row.status]),
-    ]);
+  const metrics = trpc.business.admin.metrics.useQuery({ days: 30 });
+  const notice = trpc.business.admin.exportNotice.useQuery();
+  const data = metrics.data;
+  const figure = (result: { ok: true; value: unknown } | { ok: false; error: string } | undefined) => {
+    if (!result) return "…";
+    if (!result.ok) return "غير متاح";
+    return String(result.value ?? "—");
+  };
+  const downloadEmails = () => {
+    const emails = notice.data?.emails ?? [];
+    const body = [notice.data?.subject ?? "", notice.data?.body ?? "", "", ...emails].join("\n");
+    const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ajzakhana-launch-notice.txt";
+    link.click();
+    URL.revokeObjectURL(url);
   };
   return (
-    <Page title="التقارير" sub="تصدير CSV / Excel / PDF مع مرشحات التشغيل.">
+    <Page title="التقارير التشغيلية" sub="جداول لا رسوم. أرقام الإطلاق بجانب أهدافها، وكل رقم يعرض نافذته.">
+      {metrics.isError ? <EmptyState title="تعذر تحميل المقاييس" text="الصلاحية أو قاعدة البيانات." /> : null}
       <AdminCard>
-        <div className="grid gap-3 md:grid-cols-4">
-          <Field label="المستخدم"><input className={fieldClass} placeholder="كل المستخدمين" /></Field>
-          <Field label="الاشتراك"><select className={fieldClass}><option>الكل</option><option>نشط</option><option>منحة</option></select></Field>
-          <Field label="حالة الدفع"><select className={fieldClass}><option>الكل</option><option>ناجحة</option><option>قيد المراجعة</option></select></Field>
-          <Field label="الباقة"><select className={fieldClass}><option>الكل</option><option>أساسي</option><option>متقدم</option></select></Field>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={exportRows} className={primaryBtn}>تصدير CSV</button>
-          <button type="button" onClick={exportRows} className={ghostBtn}>تصدير Excel</button>
-          <button type="button" onClick={() => window.print()} className={ghostBtn}>تصدير PDF</button>
-        </div>
+        <p className="text-xs text-[#705466]">النافذة: {data?.window.label ?? "آخر 30 يومًا"} · الأسبوع: {data?.week.label ?? "—"}</p>
+        <AdminTable
+          headers={["المقياس", "القيمة", "الحالة"]}
+          rows={[
+            ["تسجيلات النافذة", figure(data?.dailySignups), data?.window.label ?? ""],
+            ["نشطون أسبوعيًا", figure(data?.weeklyActive), data?.week.label ?? ""],
+            ["نشطون شهريًا", figure(data?.monthlyActive), data?.window.label ?? ""],
+            ["تفعيل (جلسة + عبادة)", figure(data?.activation), data?.window.label ?? ""],
+            ["النجم القطبي", figure(data?.northStar), data?.week.label ?? ""],
+            ["تبنّي الغرف", figure(data?.roomAdoption), data?.window.label ?? ""],
+            ["تكرار الغرفة", figure(data?.repeatRoom), "كل الأعضاء"],
+            ["وسيط زمن المراجعة (ساعة)", figure(data?.reviewLatency), `هدف أقل من ${data?.reviewLatencyTargetHours ?? 12} ساعة`],
+            ["مشاركات الشارات", figure(data?.shares), data?.window.label ?? ""],
+          ]}
+        />
+      </AdminCard>
+      <AdminCard>
+        <SectionTitle title="القمع مقابل الأهداف" />
+        <AdminTable
+          headers={["المرحلة", "الفعلي", "الهدف", "الفرق", "السكان"]}
+          rows={(data?.funnel.value ?? []).map((row) => [
+            row.label,
+            row.unavailable ? "غير متاح" : String(row.actual ?? "—"),
+            String(row.target),
+            row.unavailable ? "—" : String(row.variance ?? "—"),
+            row.population,
+          ])}
+        />
+      </AdminCard>
+      <AdminCard>
+        <SectionTitle title="تصدير البريد اليدوي" />
+        <p className="text-sm leading-7 text-[#705466]">قالب عربي للإنفاذ اليدوي. لا مزوّد بريد. المشرف فقط.</p>
+        <button type="button" onClick={downloadEmails} className={`${primaryBtn} mt-3`}>تنزيل القائمة والقالب</button>
       </AdminCard>
     </Page>
   );

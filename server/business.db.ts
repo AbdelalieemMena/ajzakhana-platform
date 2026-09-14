@@ -15,6 +15,9 @@ import { getDb } from "./db";
 import { isRootAdmin } from "../shared/rootAdmin";
 import {
   applyDiscountAmount,
+  applyLaunchPricing,
+  assertOrderReviewable,
+  canAddOrganizationSeat,
   canUseStudyRooms,
   CURRENT_USERS_NOTICE_EMAIL,
   DEFAULT_SAAS_PLANS,
@@ -344,7 +347,7 @@ export async function getPublicBillingCatalog() {
   };
 }
 
-export async function previewCheckoutAmount(planId: number, discountCode?: string) {
+export async function previewCheckoutAmount(planId: number, discountCode?: string, userEmail?: string | null) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const plan = (await db.select().from(businessPlans).where(and(eq(businessPlans.id, planId), eq(businessPlans.isActive, true))).limit(1))[0];
@@ -353,7 +356,8 @@ export async function previewCheckoutAmount(planId: number, discountCode?: strin
   if (discountCode) {
     discount = (await db.select().from(businessDiscounts).where(eq(businessDiscounts.code, discountCode)).limit(1))[0] ?? null;
   }
-  const amountCents = applyDiscountAmount(plan.priceCents, discount);
+  const catalogAmount = applyDiscountAmount(plan.priceCents, discount);
+  const amountCents = applyLaunchPricing({ priceCents: catalogAmount, email: userEmail });
   return { plan, discount: discount && isDiscountWindowOpen(discount) ? discount : null, amountCents };
 }
 
@@ -363,6 +367,7 @@ export async function submitSubscriptionOrder(input: {
   provider: "instapay" | "vodafone_cash";
   transferReference: string;
   discountCode?: string;
+  userEmail?: string | null;
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -371,7 +376,7 @@ export async function submitSubscriptionOrder(input: {
   if (!method) throw new Error("Payment method is not enabled");
   const pending = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(and(eq(subscriptionOrders.userId, input.userId), eq(subscriptionOrders.status, "pending"))).limit(1))[0];
   if (pending) throw new Error("لديك طلب قيد المراجعة. انتظر التأكيد أو راسل الدعم.");
-  const preview = await previewCheckoutAmount(input.planId, input.discountCode);
+  const preview = await previewCheckoutAmount(input.planId, input.discountCode, input.userEmail);
   const result = await db.insert(subscriptionOrders).values({
     userId: input.userId,
     planId: preview.plan.id,
@@ -417,7 +422,7 @@ export async function reviewSubscriptionOrder(input: {
   await db.transaction(async (tx) => {
     const order = (await tx.select().from(subscriptionOrders).where(eq(subscriptionOrders.id, input.id)).limit(1))[0];
     if (!order) throw new Error("Order not found");
-    if (order.status !== "pending") throw new Error("Order already reviewed");
+    assertOrderReviewable(order.status);
     await tx.update(subscriptionOrders).set({
       status: input.decision,
       note: input.note ?? order.note,
@@ -517,7 +522,7 @@ export async function inviteOrganizationMember(ownerUserId: number, email: strin
     const org = (await tx.select().from(organizations).where(eq(organizations.ownerUserId, ownerUserId)).limit(1))[0];
     if (!org) throw new Error("أنشئ اشتراك مؤسسة أولًا حتى تدعو رفاقك.");
     const memberCount = (await tx.select({ value: count() }).from(organizationMembers).where(eq(organizationMembers.organizationId, org.id)))[0];
-    if (Number(memberCount?.value ?? 0) >= ORG_SEAT_LIMIT) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
+    if (!canAddOrganizationSeat(Number(memberCount?.value ?? 0))) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
     const target = (await tx.select().from(users).where(eq(users.email, normalized)).limit(1))[0];
     if (!target) throw new Error("لا يوجد حساب بهذا البريد بعد. اطلب من رفيقك إنشاء حساب أولًا.");
     const already = (await tx.select({ id: organizationMembers.id }).from(organizationMembers).where(and(eq(organizationMembers.organizationId, org.id), eq(organizationMembers.userId, target.id))).limit(1))[0];

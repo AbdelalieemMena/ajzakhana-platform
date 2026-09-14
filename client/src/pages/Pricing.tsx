@@ -13,6 +13,7 @@ import {
   pricingHeadline,
   pricingSubhead,
 } from "@/lib/saasCopy";
+import { organizationSeatCopy } from "@shared/saasPlans";
 import { useCmsPage } from "@/hooks/useCmsPage";
 
 const money = (cents: number) =>
@@ -123,7 +124,7 @@ export default function Pricing() {
           <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("org.kicker", organizationPitch.kicker)}</p>
           <h2 className="mt-2 font-display text-4xl">{cms.t("org.title", organizationPitch.title)}</h2>
           <p className="mt-3 leading-8 text-[#ead9dd]">{cms.t("org.promise", organizationPitch.promise)}</p>
-          <p className="mt-4 text-sm text-[#9b7b3d]">خمسة أوفر من خمسة أفراد: 180 بدل 200 في الشهر.</p>
+          <p className="mt-4 text-sm text-[#9b7b3d]">{organizationSeatCopy()}</p>
           <div className="mt-6 grid gap-3">
             {organization.map((plan) => (
               <button
@@ -231,6 +232,7 @@ export default function Pricing() {
                 <li key={line} className="flex items-center gap-2"><Check className="h-4 w-4 text-[#5b334f]" /> {line}</li>
               ))}
             </ul>
+            <p className="text-sm font-bold"><a href="/privacy" className="underline">بيان الخصوصية</a></p>
           </aside>
         </div>
       </section>

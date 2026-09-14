@@ -10,3 +10,20 @@ export type AchievementId = keyof typeof ACHIEVEMENT_DEFINITIONS;
 export function getAchievementDefinition(achievementId: string) {
   return ACHIEVEMENT_DEFINITIONS[achievementId as AchievementId] ?? null;
 }
+
+export function toPublicAchievementShare(input: {
+  achievementId: string;
+  title: string;
+  description: string;
+  userName: string | null;
+  visibility: "private" | "link" | "public";
+  [extra: string]: unknown;
+}) {
+  return {
+    achievementId: input.achievementId,
+    title: input.title,
+    description: input.description,
+    userName: input.userName,
+    visibility: input.visibility,
+  };
+}

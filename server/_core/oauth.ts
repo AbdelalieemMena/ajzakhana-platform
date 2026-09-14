@@ -1,4 +1,5 @@
 import { COOKIE_NAME, ONE_YEAR_MS, OAUTH_STATE_COOKIE, decodeOAuthState } from "@shared/const";
+import { REFERRAL_COOKIE, sanitizeShareToken } from "@shared/referrals";
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
@@ -40,12 +41,26 @@ export function registerOAuthRoutes(app: Express) {
         return;
       }
 
+      const referralToken = sanitizeShareToken(
+        parseCookieHeader(req.headers.cookie ?? "")[REFERRAL_COOKIE]
+      );
+      let referredByShareToken: string | null = null;
+      if (referralToken) {
+        try {
+          const share = await db.getPublicAchievementShare(referralToken);
+          if (share) referredByShareToken = referralToken;
+        } catch {
+          referredByShareToken = null;
+        }
+      }
+
       await db.upsertUser({
         openId: userInfo.openId,
         name: userInfo.name || null,
         email: userInfo.email ?? null,
         loginMethod: userInfo.loginMethod ?? userInfo.platform ?? null,
         lastSignedIn: new Date(),
+        referredByShareToken: referredByShareToken ?? undefined,
       });
 
       const sessionToken = await sdk.createSessionToken(userInfo.openId, {

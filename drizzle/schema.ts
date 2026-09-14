@@ -20,7 +20,12 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+  referredByShareToken: varchar("referredByShareToken", { length: 64 }),
+}, (table) => [
+  index("users_createdAt_idx").on(table.createdAt),
+  index("users_lastSignedIn_idx").on(table.lastSignedIn),
+  index("users_referredByShareToken_idx").on(table.referredByShareToken),
+]);
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
