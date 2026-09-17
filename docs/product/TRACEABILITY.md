@@ -9,7 +9,7 @@
 | C-03 | تحصيل بتحويل يدوي ثم تأكيد مشرف | implemented | `submitSubscriptionOrder` `reviewSubscriptionOrder` | `server/saas.payment-path.test.ts` | أرقام الحساب من إعداد المشرف فقط | «حوّل… ثم أتمّ الباب» | 2026-09-17 |
 | C-04 | سقف خمسة مقاعد ورفض السادسة | implemented | `inviteOrganizationMember` | `server/saas.payment-path.test.ts` | المالك يُحتسب مقعدًا اليوم | «اكتملت المقاعد الخمسة» | 2026-09-17 |
 | C-05 | منحة أجزخانة تفتح الغرف دون إيحاء بالنقص | implemented | `saveAccessGrant` | `server/saas.payment-path.test.ts` | الصياغة في `grantUserCopy` | «الرفقة حق، لا منّة» | 2026-09-17 |
-| C-06 | إعلان داخل التطبيق قبل 1 نوفمبر | **gap** | — | — | بند أولوية بلا تنفيذ | — | 2026-09-15 |
+| C-06 | إعلان داخل التطبيق قبل 1 نوفمبر | **implemented** | `NovemberBanner` في قشرة الطالب | `server/november-banner.render.test.ts` | إخفاء أسبوع في localStorage؛ يختفي بعد 1 نوفمبر | `NOVEMBER_BANNER_*` | 2026-09-17 |
 | C-07 | تصدير بريد يدوي وقالب عربي | **partial** | `exportLaunchNoticeAudience` | no non-admin refusal test dedicated | لا مزوّد بريد | القالب في `CURRENT_USERS_NOTICE_EMAIL` بلا زر تنزيل | 2026-09-15 |
 | C-08 | إحالة من رابط مشاركة إلى حساب جديد | **gap** | — | — | لا عمود `referredByShareToken` | — | 2026-09-15 |
 | C-09 | عرض المشاركة لحظة فتح الإنجاز | **partial** | `Profile` `AchievementShare` | `server/social.features.test.ts` | المشاركة موجودة في الملف لا عند الاكتساب | شارة «البداية المباركة» | 2026-09-15 |
@@ -34,6 +34,7 @@
 | NFR-SEC-04 | حد معدل لـ checkout وauth | **shipped** | `NFR-SEC-04 rate-limits…` (8 / 30 لكل 10 دقائق) |
 | NFR-MNT-01 | Type-check نظيف | **enforced** | `.github/workflows/ci.yml` وظيفة `Type-check` → `pnpm check` |
 | NFR-TST-01 | Type-check والحزمة على كل push/PR لـ `main` | **enforced** | `.github/workflows/ci.yml` وظيفتا `Type-check` و`Test suite` |
+| FR-NTF-04 | شريط 1 نوفمبر أسبوعي حتى تاريخ القفل | **shipped** | `server/november-banner.render.test.ts` |
 
 `format:check` غير موجود في `package.json` (يوجد `format` كاتب فقط) فلم يُضف. مراجعة ثغرات الاعتمادات `NFR-SEC-08` مؤجلة لـ R3.
 

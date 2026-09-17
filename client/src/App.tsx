@@ -12,6 +12,7 @@ import { isOperatorPath } from "@shared/operator";
 
 const Home = lazy(() => import("./pages/Home"));
 const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
+const NovemberBanner = lazy(() => import("@/components/NovemberBanner"));
 const SupportHub = lazy(() => import("@/components/SupportHub"));
 const Today = lazy(() => import("./pages/Today"));
 const Subjects = lazy(() => import("./pages/Subjects"));
@@ -135,6 +136,11 @@ function AppShell() {
         <CmsSeo />
         <CmsTracker />
       </Suspense>
+      {!operator ? (
+        <Suspense fallback={null}>
+          <NovemberBanner />
+        </Suspense>
+      ) : null}
       <Router />
       {!operator ? (
         <Suspense fallback={null}>

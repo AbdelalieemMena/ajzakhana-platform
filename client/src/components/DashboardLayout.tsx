@@ -44,8 +44,6 @@ import { toast } from "sonner";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
-import SubscriptionNotice from "./SubscriptionNotice";
-import { NovemberBanner } from "./NovemberBanner";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { trpc } from "@/lib/trpc";
 import { Button } from "./ui/button";
@@ -459,9 +457,7 @@ function DashboardLayoutContent({
           </div>
         )}
         <main className="page-motion flex-1 p-4 md:p-6 lg:p-8">
-          <NovemberBanner />
           <AchievementSharePrompt />
-          <SubscriptionNotice />
           {children}
         </main>
       </SidebarInset>

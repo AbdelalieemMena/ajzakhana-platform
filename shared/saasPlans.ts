@@ -1,12 +1,19 @@
 export const ORG_SEAT_LIMIT = 5;
 export const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
+export const NOVEMBER_BANNER_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const NOVEMBER_BANNER_HEADING = "غرف المذاكرة من 1 نوفمبر";
+export const NOVEMBER_BANNER_BODY =
+  "غرف المذاكرة هتفضل مفتوحة لك مجانًا حتى 1 نوفمبر 2026 بتوقيت القاهرة. بعدها تبدأ الباقات المدفوعة: اشتراك فردي (40 ج/شهر) أو دائرة حتى خمسة (180 ج/شهر)، أو منحة أجزخانة. باقي أجزخانة يبقى مجاني.";
+export const NOVEMBER_BANNER_CTA = "عرض الباقات";
+export const NOVEMBER_BANNER_DISMISS = "إخفاء لأسبوع";
 
 export function shouldShowNovemberBanner(now = new Date(), dismissedAt?: string | null) {
   if (now >= new Date(ROOMS_PAID_STARTS_AT_ISO)) return false;
   if (!dismissedAt) return true;
   const dismissed = Date.parse(dismissedAt);
   if (!Number.isFinite(dismissed)) return true;
-  return now.getTime() - dismissed >= 7 * 24 * 60 * 60 * 1000;
+  return now.getTime() - dismissed >= NOVEMBER_BANNER_WEEK_MS;
 }
 
 export const DEFAULT_SAAS_PLANS = [

@@ -1,54 +1,69 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { shouldShowNovemberBanner } from "@shared/saasPlans";
+import {
+  NOVEMBER_BANNER_BODY,
+  NOVEMBER_BANNER_CTA,
+  NOVEMBER_BANNER_DISMISS,
+  NOVEMBER_BANNER_HEADING,
+  shouldShowNovemberBanner,
+} from "@shared/saasPlans";
 
 const storageKey = (userId: number) => `ajzakhana-november-banner:${userId}`;
 
-export function NovemberBanner() {
+function readDismissedAt(userId: number) {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(storageKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+export function NovemberBanner({ now }: { now?: Date }) {
   const { user } = useAuth();
-  const [visible, setVisible] = useState(false);
+  const [, setTick] = useState(0);
 
-  useEffect(() => {
-    if (!user?.id) {
-      setVisible(false);
-      return;
-    }
-    let dismissedAt: string | null = null;
-    try {
-      dismissedAt = window.localStorage.getItem(storageKey(user.id));
-    } catch {
-      dismissedAt = null;
-    }
-    setVisible(shouldShowNovemberBanner(new Date(), dismissedAt));
-  }, [user?.id]);
-
-  if (!visible || !user?.id) return null;
+  if (!user?.id) return null;
+  const dismissedAt = readDismissedAt(user.id);
+  if (!shouldShowNovemberBanner(now ?? new Date(), dismissedAt)) return null;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#9b7b3d]/40 bg-[#ead9dd] px-4 py-3 text-sm text-[#371931]" role="status">
-      <p>
-        من 1 نوفمبر تحتاج غرف المذاكرة اشتراكًا أو منحة أجزخانة. يومك وموادك وعبادتك تبقى مجانية.
-      </p>
-      <div className="flex items-center gap-2">
-        <Link href="/pricing" className="rounded-full bg-[#371931] px-3 py-1.5 text-xs font-bold text-[#fff3e5]">
-          خطط الغرف
-        </Link>
-        <button
-          type="button"
-          className="text-xs font-bold text-[#705466]"
-          onClick={() => {
-            try {
-              window.localStorage.setItem(storageKey(user.id), new Date().toISOString());
-            } catch {
-              /* ignore */
-            }
-            setVisible(false);
-          }}
-        >
-          إخفاء لأسبوع
-        </button>
+    <div
+      className="sticky top-0 z-50 border-b border-[#9b7b3d]/40 bg-[#371931] px-4 py-3 text-[#fff3e5]"
+      dir="rtl"
+      role="status"
+    >
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <p className="font-display text-base font-bold">{NOVEMBER_BANNER_HEADING}</p>
+          <p className="text-sm leading-7">{NOVEMBER_BANNER_BODY}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <Link
+            href="/pricing"
+            className="rounded-full bg-[#9b7b3d] px-4 py-2 text-sm font-bold text-[#371931]"
+          >
+            {NOVEMBER_BANNER_CTA}
+          </Link>
+          <button
+            type="button"
+            className="text-sm font-bold text-[#ead9dd]"
+            onClick={() => {
+              try {
+                window.localStorage.setItem(storageKey(user.id), new Date().toISOString());
+              } catch {
+                /* private mode / quota */
+              }
+              setTick((tick) => tick + 1);
+            }}
+          >
+            {NOVEMBER_BANNER_DISMISS}
+          </button>
+        </div>
       </div>
     </div>
   );
 }
+
+export default NovemberBanner;
