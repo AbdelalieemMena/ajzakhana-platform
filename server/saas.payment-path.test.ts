@@ -1,0 +1,383 @@
+import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { TrpcContext } from "./_core/context";
+import { NOT_ADMIN_ERR_MSG } from "@shared/const";
+import { grantUserCopy, pricingHeadline } from "../client/src/lib/saasCopy";
+import { CURRENT_USERS_NOTICE_EMAIL, ROOM_PAYWALL_MESSAGE } from "./saas";
+import { consumeRateLimit, rateLimitScope, readLimitEnv } from "./httpLimits";
+import SuperAdminOverview from "../client/src/pages/super-admin/Overview";
+import { accessGrantInput, checkoutInput } from "./product.validation";
+
+const harness = vi.hoisted(() => ({
+  memory: null as null | {
+    store: Record<string, Array<Record<string, unknown>>>;
+    db: unknown;
+    reset: () => void;
+    breakSeatCount: () => void;
+    seedUser: (row: Record<string, unknown>) => Record<string, unknown>;
+    seedPlan: (row: Record<string, unknown>) => Record<string, unknown>;
+  },
+}));
+
+type Memory = NonNullable<typeof harness.memory>;
+
+vi.mock("./db", async () => {
+  const { createPaymentMemory } = await import("./payment-path.memory");
+  harness.memory = createPaymentMemory();
+  return { getDb: async () => harness.memory!.db };
+});
+
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: () => ({ isAuthenticated: true, user: { id: 7, email: "student@example.com", role: "user" } }),
+}));
+
+vi.mock("@/hooks/useCmsPage", () => ({
+  useCmsPage: () => ({
+    t: (_key: string, fallback = "") => fallback,
+    show: () => true,
+    page: null,
+    seo: undefined,
+  }),
+}));
+
+vi.mock("wouter", () => ({
+  useLocation: () => ["/pricing", vi.fn()],
+  Link: ({ children }: { children: unknown }) => children,
+}));
+
+vi.mock("@/lib/trpc", () => {
+  const mutation = { mutate: vi.fn(), isPending: false };
+  return {
+    trpc: {
+      business: {
+        catalog: {
+          useQuery: () => ({
+            data: {
+              plans: [
+                { id: 1, slug: "individual-monthly", name: "رفيق الغرفة", description: "غرفة لك", priceCents: 4000, durationDays: 30, kind: "individual", seatLimit: 1, currency: "EGP", isActive: true },
+                { id: 2, slug: "individual-yearly", name: "عام من الرفقة", description: "سنة", priceCents: 40000, durationDays: 365, kind: "individual", seatLimit: 1, currency: "EGP", isActive: true },
+                { id: 3, slug: "org-monthly", name: "دائرة المذاكرة", description: "خمسة", priceCents: 18000, durationDays: 30, kind: "organization", seatLimit: 5, currency: "EGP", isActive: true },
+                { id: 4, slug: "org-yearly", name: "عام الجماعة", description: "سنة", priceCents: 180000, durationDays: 365, kind: "organization", seatLimit: 5, currency: "EGP", isActive: true },
+              ],
+              paymentMethods: [
+                { provider: "instapay", displayName: "InstaPay", accountNumber: "01154061733", isEnabled: true },
+                { provider: "vodafone_cash", displayName: "فودافون كاش", accountNumber: "01032868503", isEnabled: true },
+              ],
+            },
+            isLoading: false,
+          }),
+        },
+        access: { rooms: { useQuery: () => ({ data: { source: "grant", label: "تم فتح غرف المذاكرة لك بمنحة أجزخانة. الرفقة حق، لا منّة." }, isLoading: false }) } },
+        checkout: {
+          mine: { useQuery: () => ({ data: [], isLoading: false }) },
+          submit: { useMutation: () => mutation },
+        },
+        organization: {
+          mine: { useQuery: () => ({ data: null, isLoading: false }) },
+          invite: { useMutation: () => mutation },
+        },
+      },
+      useUtils: () => ({ business: { checkout: { mine: { invalidate: vi.fn() } } } }),
+    },
+  };
+});
+
+import { appRouter } from "./routers";
+import {
+  getRoomAccessSnapshot,
+  reviewSubscriptionOrder,
+  submitSubscriptionOrder,
+} from "./business.db";
+import Pricing from "../client/src/pages/Pricing";
+
+type Memory = NonNullable<typeof harness.memory>;
+
+const SHAME_COPY = [/مش قادر/, /فقير/, /إعفاء/, /مساعدة مالية/, /unable to pay/i, /can't pay/i, /cannot pay/i];
+
+function context(user: { id: number; email: string; role: "admin" | "user"; name?: string }): TrpcContext {
+  const now = new Date();
+  return {
+    user: {
+      id: user.id,
+      openId: `open-${user.id}`,
+      name: user.name ?? user.email,
+      email: user.email,
+      loginMethod: "test",
+      role: user.role,
+      createdAt: now,
+      updatedAt: now,
+      lastSignedIn: now,
+      referredByShareToken: null,
+    },
+    req: { headers: {}, protocol: "https" } as TrpcContext["req"],
+    res: {} as TrpcContext["res"],
+  };
+}
+
+function seedCatalog(memory: Memory) {
+  memory.seedUser({ id: 1, email: "admin@example.com", name: "مشرف", role: "admin" });
+  memory.seedUser({ id: 7, email: "student@example.com", name: "طالب", role: "user" });
+  memory.seedPlan({ id: 1, slug: "individual-monthly", name: "رفيق الغرفة", priceCents: 4000, durationDays: 30, kind: "individual", seatLimit: 1 });
+  memory.seedPlan({ id: 2, slug: "individual-yearly", name: "عام من الرفقة", priceCents: 40000, durationDays: 365, kind: "individual", seatLimit: 1 });
+  memory.seedPlan({ id: 3, slug: "org-monthly", name: "دائرة المذاكرة", priceCents: 18000, durationDays: 30, kind: "organization", seatLimit: 5 });
+  memory.seedPlan({ id: 4, slug: "org-yearly", name: "عام الجماعة", priceCents: 180000, durationDays: 365, kind: "organization", seatLimit: 5 });
+}
+
+describe("saas payment path", () => {
+  beforeEach(() => {
+    harness.memory?.reset();
+    vi.useRealTimers();
+    (globalThis as unknown as { React: typeof React }).React = React;
+  });
+
+  it("FR-SUB-02 renders the four priced plans and the manual-transfer form", () => {
+    const html = renderToStaticMarkup(createElement(Pricing));
+    expect(html).toContain(pricingHeadline);
+    expect(html).toContain("رفيق الغرفة");
+    expect(html).toContain("عام من الرفقة");
+    expect(html).toContain("دائرة المذاكرة");
+    expect(html).toContain("عام الجماعة");
+    expect(html).toContain("٤٠");
+    expect(html).toContain("٤٠٠");
+    expect(html).toContain("١٨٠");
+    expect(html).toContain("١٬٨٠٠");
+    expect(html).toContain("حوّل… ثم أتمّ الباب");
+    expect(html).toContain("InstaPay");
+    expect(html).toContain("01154061733");
+    expect(html).toContain("رقم العملية");
+    expect(html).toContain("أبلغت عن التحويل");
+    expect(html).toContain("منحة أجزخانة");
+    expect(html).toContain(grantUserCopy);
+    for (const pattern of SHAME_COPY) expect(html).not.toMatch(pattern);
+  });
+
+  it("FR-SUB-03 accepts a transfer declaration for each of the four plans", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    for (const [index, planId] of [1, 2, 3, 4].entries()) {
+      memory.store.subscription_orders.length = 0;
+      const submitted = await student.business.checkout.submit({
+        planId,
+        provider: index % 2 === 0 ? "instapay" : "vodafone_cash",
+        transferReference: `ref-plan-${planId}`,
+      });
+      expect(submitted.plan.id).toBe(planId);
+      const mine = await student.business.checkout.mine();
+      expect(mine).toHaveLength(1);
+      expect(mine[0]?.status).toBe("pending");
+      expect(mine[0]?.plan?.id).toBe(planId);
+      expect(mine[0]?.createdAt).toBeInstanceOf(Date);
+      expect(mine[0]?.transferReference).toBe(`ref-plan-${planId}`);
+    }
+    expect(checkoutInput.safeParse({ planId: 1, provider: "instapay", transferReference: "abc" }).success).toBe(false);
+  });
+
+  it("FR-ADM-01 shows pending orders to admin and rejects a student session", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.setSystemTime(new Date("2026-10-02T09:15:00+02:00"));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    await student.business.checkout.submit({ planId: 1, provider: "instapay", transferReference: "op-5555" });
+    await expect(student.business.admin.overview()).rejects.toMatchObject({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+    await expect(student.business.admin.reviewOrder({ id: 1, decision: "confirmed" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const overview = await admin.business.admin.overview();
+    expect(overview.metrics.pendingOrders).toBe(1);
+    expect(overview.orders[0]?.status).toBe("pending");
+    expect(overview.orders[0]?.plan?.name).toBe("رفيق الغرفة");
+    expect(overview.orders[0]?.transferReference).toBe("op-5555");
+    expect(new Date(overview.orders[0]?.createdAt as Date).toISOString()).toContain("2026-10-02");
+    const html = renderToStaticMarkup(
+      createElement(SuperAdminOverview, {
+        liveUsers: 1,
+        liveActive7d: 1,
+        liveUniversity: 0,
+        livePending: 1,
+        liveRevenueHint: 0,
+        liveOrders: [
+          {
+            id: 1,
+            amountCents: 4000,
+            transferReference: "op-5555",
+            status: "pending",
+            createdAt: "2026-10-02T07:15:00.000Z",
+            user: { name: "طالب", email: "student@example.com" },
+            plan: { name: "رفيق الغرفة" },
+          },
+        ],
+        onAction: () => undefined,
+        onOpenPayments: () => undefined,
+        onReviewOrder: () => undefined,
+      })
+    );
+    expect(html).toContain("op-5555");
+    expect(html).toContain("رفيق الغرفة");
+    expect(html).toContain("قيد المراجعة");
+  });
+
+  it("AC-02 confirms an individual monthly order for 30 days and rejects a second confirm", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const submitted = await student.business.checkout.submit({ planId: 1, provider: "instapay", transferReference: "op-indiv" });
+    await admin.business.admin.reviewOrder({ id: submitted.id, decision: "confirmed" });
+    const grant = memory.store.user_access_grants[0];
+    expect(grant?.source).toBe("paid");
+    expect(grant?.userId).toBe(7);
+    const windowMs = (grant?.expiresAt as Date).getTime() - (grant?.startsAt as Date).getTime();
+    expect(windowMs).toBe(30 * 24 * 60 * 60 * 1000);
+    const snapshot = await student.business.access.rooms();
+    expect(snapshot.allowed).toBe(true);
+    expect(snapshot.source).toBe("paid");
+    await expect(admin.business.admin.reviewOrder({ id: submitted.id, decision: "confirmed" })).rejects.toThrow(/already reviewed|روجع/i);
+    expect(memory.store.user_access_grants).toHaveLength(1);
+    expect((memory.store.user_access_grants[0]?.expiresAt as Date).getTime()).toBe((grant?.expiresAt as Date).getTime());
+    expect(memory.store.subscription_orders[0]?.status).toBe("confirmed");
+  });
+
+  it("AC-02 rolls back when confirmation cannot finish, leaving the order pending", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    await submitSubscriptionOrder({
+      userId: 7,
+      planId: 1,
+      provider: "instapay",
+      transferReference: "op-partial",
+    });
+    memory.store.business_plans = [];
+    await expect(reviewSubscriptionOrder({ actorUserId: 1, id: 1, decision: "confirmed" })).rejects.toThrow("Plan not found");
+    expect(memory.store.subscription_orders[0]?.status).toBe("pending");
+    expect(memory.store.user_access_grants).toHaveLength(0);
+  });
+
+  it("AC-03 refuses a sixth seat, then allows invite after a member is removed", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const owner = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user", name: "مالك" }));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const extras = [8, 9, 10, 11, 12].map((id) => {
+      const email = `member${id}@example.com`;
+      memory.seedUser({ id, email, name: `رفيق ${id}`, role: "user" });
+      return email;
+    });
+    const submitted = await owner.business.checkout.submit({ planId: 3, provider: "instapay", transferReference: "op-org" });
+    await admin.business.admin.reviewOrder({ id: submitted.id, decision: "confirmed" });
+    expect(memory.store.user_access_grants[0]?.source).toBe("org");
+    await owner.business.organization.invite({ email: extras[0] });
+    await owner.business.organization.invite({ email: extras[1] });
+    await owner.business.organization.invite({ email: extras[2] });
+    await owner.business.organization.invite({ email: extras[3] });
+    await expect(owner.business.organization.invite({ email: extras[4] })).rejects.toThrow("اكتملت المقاعد الخمسة في دائرتك.");
+    const sixthBefore = extras[4];
+    expect(memory.store.organization_members).toHaveLength(5);
+    await owner.business.organization.remove({ userId: 8 });
+    await owner.business.organization.invite({ email: sixthBefore });
+    const org = await owner.business.organization.mine();
+    expect(org?.members).toHaveLength(5);
+    expect(org?.members.some((member) => member.email === sixthBefore)).toBe(true);
+  });
+
+  it("AC-03 blocks an invite when the seat count cannot be read", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    memory.store.organizations.push({ id: 1, name: "دائرة", ownerUserId: 7, createdAt: new Date() });
+    memory.store.organization_members.push({ id: 1, organizationId: 1, userId: 7, role: "owner" });
+    memory.seedUser({ id: 20, email: "new@example.com", name: "جديد", role: "user" });
+    memory.breakSeatCount();
+    const owner = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    await expect(owner.business.organization.invite({ email: "new@example.com" })).rejects.toThrow("تعذر قراءة عدد المقاعد. أعد المحاولة.");
+    expect(memory.store.organization_members).toHaveLength(1);
+  });
+
+  it("AC-04 issues a grant, never a payment, and closes it on the expiry date", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    await admin.business.admin.grantAccess({
+      userId: 7,
+      planId: null,
+      startsAt: new Date("2026-11-02T12:00:00+02:00"),
+      expiresAt: new Date("2026-12-02T12:00:00+02:00"),
+      note: "منحة أجزخانة",
+      source: "grant",
+    });
+    expect(memory.store.user_access_grants[0]?.source).toBe("grant");
+    expect(memory.store.business_audit_logs.some((row) => row.action === "grant_scholarship")).toBe(true);
+    const open = await getRoomAccessSnapshot(7, "user");
+    expect(open.allowed).toBe(true);
+    expect(open.source).toBe("grant");
+    expect(open.label).toBe("وصول الغرف: منحة أجزخانة");
+    vi.setSystemTime(new Date("2026-12-02T12:00:00+02:00"));
+    const closed = await getRoomAccessSnapshot(7, "user");
+    expect(closed.allowed).toBe(false);
+    expect(closed.source).toBeNull();
+    expect(accessGrantInput.safeParse({
+      userId: 7,
+      startsAt: "2026-12-02T12:00:00.000Z",
+      expiresAt: "2026-11-02T12:00:00.000Z",
+      source: "grant",
+    }).success).toBe(false);
+    for (const pattern of SHAME_COPY) {
+      expect(grantUserCopy).not.toMatch(pattern);
+      expect(open.label).not.toMatch(pattern);
+      expect(ROOM_PAYWALL_MESSAGE).not.toMatch(pattern);
+      expect(CURRENT_USERS_NOTICE_EMAIL.body).not.toMatch(pattern);
+    }
+  });
+
+  it("FR-SUB-07 rejects an order with an audit reason and no access", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const submitted = await student.business.checkout.submit({ planId: 1, provider: "instapay", transferReference: "op-rej" });
+    await admin.business.admin.reviewOrder({ id: submitted.id, decision: "rejected", note: "الرقم غير مطابق لكشف إنستا باي" });
+    expect(memory.store.subscription_orders[0]?.status).toBe("rejected");
+    expect(memory.store.user_access_grants).toHaveLength(0);
+    const audit = memory.store.business_audit_logs.find((row) => row.action === "reject_order");
+    expect(audit?.targetType).toBe("subscription_order");
+    expect(String(audit?.metadata)).toContain("الرقم غير مطابق لكشف إنستا باي");
+    const snapshot = await student.business.access.rooms();
+    expect(snapshot.allowed).toBe(false);
+  });
+
+  it("NFR-SEC-04 rate-limits checkout and auth per client", () => {
+    expect(rateLimitScope("/api/trpc/business.checkout.submit")).toBe("checkout");
+    expect(rateLimitScope("/api/oauth/callback")).toBe("auth");
+    expect(rateLimitScope("/api/cms/auth/login")).toBe("auth");
+    expect(readLimitEnv("RATE_LIMIT_CHECKOUT_MAX", 8)).toBe(8);
+    expect(readLimitEnv("RATE_LIMIT_AUTH_MAX", 30)).toBe(30);
+    expect(readLimitEnv("RATE_LIMIT_WINDOW_MS", 10 * 60 * 1000)).toBe(10 * 60 * 1000);
+    let bucket: ReturnType<typeof consumeRateLimit>["bucket"] | undefined;
+    for (let index = 0; index < 8; index += 1) {
+      const result = consumeRateLimit(bucket, 1_000 + index, 10 * 60 * 1000, 8);
+      expect(result.allowed).toBe(true);
+      bucket = result.bucket;
+    }
+    expect(consumeRateLimit(bucket, 1_020, 10 * 60 * 1000, 8).allowed).toBe(false);
+    let authBucket: ReturnType<typeof consumeRateLimit>["bucket"] | undefined;
+    for (let index = 0; index < 30; index += 1) {
+      const result = consumeRateLimit(authBucket, 1_000 + index, 10 * 60 * 1000, 30);
+      expect(result.allowed).toBe(true);
+      authBucket = result.bucket;
+    }
+    expect(consumeRateLimit(authBucket, 2_000, 10 * 60 * 1000, 30).allowed).toBe(false);
+    const appSource = readFileSync(new URL("./_core/app.ts", import.meta.url), "utf8");
+    expect(appSource).toContain("بلغت حد المحاولات. انتظر قليلًا ثم أعد المحاولة.");
+    expect(appSource).toContain('RATE_LIMIT_CHECKOUT_MAX", 8)');
+    expect(appSource).toContain('RATE_LIMIT_AUTH_MAX", 30)');
+  });
+});

@@ -21,6 +21,7 @@ import {
 
 const TEST_OPEN_ID = "e2e-local-user-ajzakhana";
 const TEST_DATE = "2026-08-20";
+const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
 
 async function createAuthenticatedCaller() {
   await upsertUser({
@@ -60,7 +61,7 @@ afterEach(async () => {
   await cleanupTestData();
 });
 
-describe("authenticated user journey: auth + tRPC + database", () => {
+describe.skipIf(!hasDatabase)("authenticated user journey: auth + tRPC + database", () => {
   it("authenticates through a real session token and persists the core study journey", async () => {
     const caller = await createAuthenticatedCaller();
 

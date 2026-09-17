@@ -10,6 +10,7 @@ import { users } from "../drizzle/schema";
 
 const DATE_KEY = "2026-08-21";
 const OPEN_IDS = ["e2e-isolation-user-a", "e2e-isolation-user-b", "e2e-isolation-user-c"] as const;
+const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
 
 async function callerFor(openId: string) {
   await upsertUser({ openId, name: openId, email: `${openId}@example.test`, loginMethod: "e2e", role: "user" });
@@ -36,7 +37,7 @@ afterEach(async () => {
   for (const openId of OPEN_IDS) await cleanup(openId);
 });
 
-describe("E2E data isolation between authenticated users", () => {
+describe.skipIf(!hasDatabase)("E2E data isolation between authenticated users", () => {
   it("does not expose or mutate user A data through user B procedures", async () => {
     const userA = await callerFor(OPEN_IDS[0]);
     const userB = await callerFor(OPEN_IDS[1]);

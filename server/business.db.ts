@@ -507,7 +507,9 @@ export async function inviteOrganizationMember(ownerUserId: number, email: strin
     if (!org) throw new Error("أنشئ اشتراك مؤسسة أولًا حتى تدعو رفاقك.");
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${org.id} FOR UPDATE`);
     const memberCount = (await tx.select({ value: count() }).from(organizationMembers).where(eq(organizationMembers.organizationId, org.id)))[0];
-    if (!canAddOrganizationSeat(Number(memberCount?.value ?? 0))) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
+    const seats = Number(memberCount?.value);
+    if (!Number.isFinite(seats)) throw new Error("تعذر قراءة عدد المقاعد. أعد المحاولة.");
+    if (!canAddOrganizationSeat(seats)) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
     const target = (await tx.select().from(users).where(eq(users.email, normalized)).limit(1))[0];
     if (!target) throw new Error("لا يوجد حساب بهذا البريد بعد. اطلب من رفيقك إنشاء حساب أولًا.");
     const already = (await tx.select({ id: organizationMembers.id }).from(organizationMembers).where(and(eq(organizationMembers.organizationId, org.id), eq(organizationMembers.userId, target.id))).limit(1))[0];

@@ -10,6 +10,7 @@ import { reminderEvents, users } from "../drizzle/schema";
 import { getDb } from "./db";
 
 const OPEN_IDS = ["e2e-notifications-user-a", "e2e-notifications-user-b"] as const;
+const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
 
 async function callerFor(openId: string) {
   await upsertUser({ openId, name: openId, email: `${openId}@example.test`, loginMethod: "e2e", role: "user" });
@@ -35,7 +36,7 @@ afterEach(async () => {
   for (const openId of OPEN_IDS) await cleanup(openId);
 });
 
-describe("E2E advanced notifications", () => {
+describe.skipIf(!hasDatabase)("E2E advanced notifications", () => {
   it("isolates pending reminders and marks only the owner event as seen", async () => {
     const userA = await callerFor(OPEN_IDS[0]);
     const userB = await callerFor(OPEN_IDS[1]);
