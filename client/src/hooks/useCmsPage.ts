@@ -4,9 +4,13 @@ import { cmsFieldMap } from "@shared/cmsMerge";
 import { cmsApi, fallbackCmsPage } from "@/lib/cmsApi";
 
 export function useCmsPage(pageKey: string) {
-  const [page, setPage] = useState<CmsPageState | null>(() => fallbackCmsPage(pageKey));
+  const [page, setPage] = useState<CmsPageState | null>(() => (pageKey ? fallbackCmsPage(pageKey) : null));
 
   useEffect(() => {
+    if (!pageKey) {
+      setPage(null);
+      return;
+    }
     let active = true;
     void cmsApi
       .publicPage(pageKey)

@@ -49,19 +49,21 @@ export function KpiCard({
 }: {
   label: string;
   value: string;
-  change: number;
+  change?: number;
   compare: string;
   icon: ReactNode;
 }) {
-  const up = change >= 0;
+  const up = (change ?? 0) >= 0;
   return (
     <AdminCard className="min-h-[158px] justify-between">
       <div className="flex items-start justify-between">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#F3EEF1] text-[#371931]">{icon}</span>
-        <span className={`inline-flex items-center gap-1 text-xs font-bold ${up ? "text-[#2F6B4F]" : "text-[#A33B45]"}`}>
-          {up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-          {up ? "+" : ""}{change}%
-        </span>
+        {typeof change === "number" ? (
+          <span className={`inline-flex items-center gap-1 text-xs font-bold ${up ? "text-[#2F6B4F]" : "text-[#A33B45]"}`}>
+            {up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+            {up ? "+" : ""}{change}%
+          </span>
+        ) : null}
       </div>
       <div>
         <p className="text-xs font-bold text-[#705466]">{label}</p>
@@ -69,6 +71,15 @@ export function KpiCard({
         <p className="mt-2 text-[11px] leading-5 text-[#705466]">{compare}</p>
       </div>
     </AdminCard>
+  );
+}
+
+export function InitialsAvatar({ name }: { name?: string | null }) {
+  const letter = (name?.trim()[0] || "أ").toUpperCase();
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#ead9dd] text-xs font-bold text-[#371931]">
+      {letter}
+    </span>
   );
 }
 

@@ -1,20 +1,49 @@
 import { compare } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "../_core/env";
-import { CMS_ADMIN_EMAIL, CMS_ADMIN_PASSWORD, CMS_PASSWORD_HASH } from "./cms.constants";
+import { canAccessAdmin } from "../../shared/rootAdmin";
+import {
+  CMS_ADMIN_EMAIL,
+  LOCAL_CMS_PASSWORD,
+  cmsPasswordFromEnv,
+  cmsPasswordHashFromEnv,
+} from "./cms.constants";
+
+export type CmsOperator = { email: string; role: "super-admin" };
+
+export function operatorFromAppUser(user?: { email?: string | null; role?: string | null } | null): CmsOperator | null {
+  if (!user || !canAccessAdmin(user)) return null;
+  return { email: user.email?.trim() || CMS_ADMIN_EMAIL, role: "super-admin" };
+}
+
+export async function resolveCmsOperator(
+  cmsToken: string | undefined,
+  appUser?: { email?: string | null; role?: string | null } | null
+): Promise<CmsOperator | null> {
+  return (await readCmsSession(cmsToken)) ?? operatorFromAppUser(appUser);
+}
 
 function secret() {
-  return new TextEncoder().encode(ENV.cookieSecret || "ajzakhana-cms-local");
+  const value = ENV.cookieSecret.trim();
+  if (value) return new TextEncoder().encode(value);
+  if (ENV.isProduction) throw new Error("JWT_SECRET is required in production");
+  return new TextEncoder().encode("ajzakhana-cms-local");
 }
 
 export async function verifyCmsPassword(email: string, password: string) {
   if (email.trim().toLowerCase() !== CMS_ADMIN_EMAIL) return false;
-  if (password === CMS_ADMIN_PASSWORD) return true;
-  try {
-    return await compare(password, CMS_PASSWORD_HASH);
-  } catch {
-    return false;
+  const fromEnv = cmsPasswordFromEnv();
+  if (fromEnv && password === fromEnv) return true;
+  const hash = cmsPasswordHashFromEnv();
+  if (hash) {
+    try {
+      return await compare(password, hash);
+    } catch {
+      return false;
+    }
   }
+  if (process.env.NODE_ENV !== "production" && password === LOCAL_CMS_PASSWORD) return true;
+  return false;
 }
 
 export async function signCmsSession() {

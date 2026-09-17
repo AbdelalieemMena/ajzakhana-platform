@@ -6,16 +6,18 @@ import {
   ChevronDown,
   CirclePlus,
   Command,
+  ExternalLink,
+  FilePenLine,
+  LayoutDashboard,
   LogOut,
   Search,
   ShieldCheck,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { BrandWordmark } from "@/components/BrandWordmark";
-import { PEXELS } from "./model";
+import { InitialsAvatar, ghostBtn } from "./widgets";
 import type { SuperAdminSection } from "@shared/superAdmin";
 import { SUPER_ADMIN_GROUPS } from "@shared/superAdmin";
-import { ghostBtn } from "./widgets";
 
 const DATE_RANGES = ["اليوم", "آخر 7 أيام", "آخر 30 يومًا", "هذا الشهر", "نطاق مخصص"];
 
@@ -31,6 +33,8 @@ export default function SuperAdminShell({
   systemLabel,
   children,
   onQuickAction,
+  onLogout,
+  surface = "admin",
 }: {
   section: SuperAdminSection;
   onSection: (id: SuperAdminSection) => void;
@@ -43,8 +47,11 @@ export default function SuperAdminShell({
   systemLabel: string;
   children: ReactNode;
   onQuickAction: () => void;
+  onLogout: () => void;
+  surface?: "admin" | "studio";
 }) {
   const [, setLocation] = useLocation();
+  const studioActive = surface === "studio";
 
   return (
     <div className="min-h-screen bg-[#F6F3F5] text-[#371931]" dir="rtl">
@@ -54,6 +61,25 @@ export default function SuperAdminShell({
           <p className="mt-3 text-[11px] font-bold tracking-wide text-[#9b7b3d]">مركز تحكم سوبر أدمن</p>
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          <div>
+            <p className="mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-[#9b7b3d]">التشغيل</p>
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => setLocation("/admin")}
+                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm ${!studioActive ? "bg-white/12 font-bold text-white" : "text-[#ead9dd] hover:bg-white/8"}`}
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" /> لوحة التشغيل
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocation("/studio")}
+                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm ${studioActive ? "bg-white/12 font-bold text-white" : "text-[#ead9dd] hover:bg-white/8"}`}
+              >
+                <FilePenLine className="h-3.5 w-3.5" /> استوديو المحتوى
+              </button>
+            </div>
+          </div>
           {SUPER_ADMIN_GROUPS.map((group) => (
             <div key={group.id}>
               <p className="mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-[#9b7b3d]">{group.label}</p>
@@ -63,7 +89,7 @@ export default function SuperAdminShell({
                     key={item.id}
                     type="button"
                     onClick={() => onSection(item.id)}
-                    className={`flex w-full items-center rounded-xl px-3 py-2 text-sm ${section === item.id ? "bg-white/12 font-bold text-white" : "text-[#ead9dd] hover:bg-white/8"}`}
+                    className={`flex w-full items-center rounded-xl px-3 py-2 text-sm ${!studioActive && section === item.id ? "bg-white/12 font-bold text-white" : "text-[#ead9dd] hover:bg-white/8"}`}
                   >
                     {item.label}
                   </button>
@@ -72,9 +98,17 @@ export default function SuperAdminShell({
             </div>
           ))}
         </nav>
-        <div className="border-t border-white/10 p-4">
-          <button type="button" onClick={() => setLocation("/today")} className="flex w-full items-center gap-2 text-xs text-[#ead9dd]">
-            <LogOut className="h-3.5 w-3.5" /> العودة لتطبيق الطالب
+        <div className="space-y-2 border-t border-white/10 p-4">
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-full items-center gap-2 text-xs text-[#ead9dd]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> فتح الموقع العام
+          </a>
+          <button type="button" onClick={onLogout} className="flex w-full items-center gap-2 text-xs text-[#ead9dd]">
+            <LogOut className="h-3.5 w-3.5" /> خروج
           </button>
         </div>
       </aside>
@@ -101,15 +135,14 @@ export default function SuperAdminShell({
             <span className="inline-flex items-center gap-2 rounded-xl border border-[#2F6B4F]/20 bg-[#E7F3EC] px-3 py-2 text-xs font-bold text-[#2F6B4F]">
               <span className="h-2 w-2 rounded-full bg-[#2F6B4F]" /> {systemLabel}
             </span>
-            <button type="button" className={`${ghostBtn} relative`} aria-label="الإشعارات">
+            <button type="button" className={ghostBtn} aria-label="الإشعارات">
               <Bell className="h-4 w-4" />
-              <span className="absolute -top-1 left-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#A33B45] px-1 text-[10px] text-white">3</span>
             </button>
             <button type="button" onClick={onQuickAction} className="inline-flex items-center gap-2 rounded-xl bg-[#371931] px-3 py-2.5 text-sm font-bold text-white">
               <CirclePlus className="h-4 w-4" /> إجراء سريع
             </button>
             <div className="flex items-center gap-2 rounded-xl border border-[#371931]/8 bg-[#FAF7F8] px-2 py-1.5">
-              <img src={PEXELS.admin} alt="" className="h-8 w-8 rounded-full object-cover" />
+              <InitialsAvatar name={adminName} />
               <div className="hidden sm:block">
                 <p className="text-xs font-bold">{adminName}</p>
                 <p className="text-[10px] text-[#705466]" dir="ltr">{adminEmail}</p>
@@ -118,9 +151,23 @@ export default function SuperAdminShell({
             </div>
           </div>
           <div className="flex gap-2 overflow-x-auto border-t border-[#371931]/6 px-4 py-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setLocation("/admin")}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${!studioActive ? "bg-[#371931] text-white" : "bg-white text-[#705466]"}`}
+            >
+              التشغيل
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocation("/studio")}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${studioActive ? "bg-[#371931] text-white" : "bg-white text-[#705466]"}`}
+            >
+              الاستوديو
+            </button>
             {SUPER_ADMIN_GROUPS.map((group) =>
               group.items.map((item) => (
-                <button key={item.id} type="button" onClick={() => onSection(item.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${section === item.id ? "bg-[#371931] text-white" : "bg-white text-[#705466]"}`}>
+                <button key={item.id} type="button" onClick={() => onSection(item.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${!studioActive && section === item.id ? "bg-[#371931] text-white" : "bg-white text-[#705466]"}`}>
                   {item.label}
                 </button>
               ))

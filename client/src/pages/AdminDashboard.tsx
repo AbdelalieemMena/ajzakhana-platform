@@ -3,13 +3,14 @@ import { useLocation, useRoute } from "wouter";
 import { LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { cmsApi } from "@/lib/cmsApi";
 import { canAccessAdmin } from "@shared/rootAdmin";
 import { parseSuperAdminSection, type SuperAdminSection } from "@shared/superAdmin";
 import SuperAdminOverview from "./super-admin/Overview";
 import SuperAdminSections from "./super-admin/Sections";
 import SuperAdminShell from "./super-admin/SuperAdminShell";
+import OperatorLogin from "./super-admin/OperatorLogin";
 import { brandLogos } from "@/lib/brandAssets";
 import { EmptyState, Field, LoadingGrid, fieldClass, ghostBtn, primaryBtn } from "./super-admin/widgets";
 import {
@@ -30,7 +31,7 @@ const localInput = (date: Date) => {
 };
 
 export default function AdminDashboard() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [, params] = useRoute("/admin/:section");
   const [, setLocation] = useLocation();
   const section = parseSuperAdminSection(params?.section);
@@ -121,15 +122,7 @@ export default function AdminDashboard() {
   }
 
   if (!user) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-[#F6F3F5] px-4" dir="rtl">
-        <section className="w-full max-w-md rounded-2xl border border-[#371931]/10 bg-white p-8 text-center">
-          <h1 className="font-display text-3xl text-[#371931]">سجّل دخول المشرف</h1>
-          <p className="mt-2 text-sm leading-7 text-[#705466]">لوحة التحكم لا تُفتح إلا بحساب تشغيل مصرّح.</p>
-          <button type="button" onClick={() => startLogin()} className={`${primaryBtn} mt-5 w-full`}>ابدأ الدخول</button>
-        </section>
-      </div>
-    );
+    return <OperatorLogin />;
   }
 
   return (
@@ -145,6 +138,11 @@ export default function AdminDashboard() {
         adminEmail={user.email || ""}
         systemLabel={pending ? `${pending} تحويل بانتظار المراجعة` : "النظام يعمل"}
         onQuickAction={() => setQuickOpen(true)}
+        onLogout={() => {
+          void cmsApi.logout().catch(() => undefined);
+          void logout().then(() => setLocation("/admin"));
+        }}
+        surface="admin"
       >
         {overview.isLoading ? (
           <LoadingGrid count={8} />
@@ -157,8 +155,10 @@ export default function AdminDashboard() {
             liveUniversity={overview.data?.metrics.universityWeeklyActive ?? 0}
             livePending={pending}
             liveRevenueHint={(overview.data?.orders ?? []).reduce((sum, order) => sum + (order.status === "confirmed" ? order.amountCents / 100 : 0), 0)}
+            liveOrders={liveOrders}
             onAction={quickAction}
             onOpenPayments={() => go("payments")}
+            onReviewOrder={(id, decision) => setConfirm({ id, decision })}
           />
         ) : (
           <SuperAdminSections

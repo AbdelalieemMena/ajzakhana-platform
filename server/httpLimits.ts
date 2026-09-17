@@ -17,7 +17,11 @@ export function consumeRateLimit(
 
 export function rateLimitScope(url: string): "auth" | "checkout" | null {
   const path = url.split("?")[0] ?? url;
-  if (path.includes("/api/oauth")) return "auth";
+  if (
+    path.includes("/api/oauth") ||
+    path.includes("/api/dev/owner-login") ||
+    path.includes("/api/cms/auth/login")
+  ) return "auth";
   if (path.includes("checkout.submit") || path.includes("checkout.create")) return "checkout";
   return null;
 }

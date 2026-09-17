@@ -60,6 +60,14 @@ export function mergeCmsPage(
   };
 }
 
+export function toPublicCmsPage(page: CmsPageState | null): CmsPageState | null {
+  if (!page) return null;
+  return {
+    ...page,
+    fields: page.fields.map(field => (field.visible ? field : { ...field, value: "" })),
+  };
+}
+
 export function cmsFieldMap(page: CmsPageState) {
   return Object.fromEntries(page.fields.map(field => [field.key, field]));
 }

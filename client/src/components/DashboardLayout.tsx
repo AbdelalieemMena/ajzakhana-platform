@@ -41,7 +41,6 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { canAccessAdmin } from "@shared/rootAdmin";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
@@ -68,7 +67,6 @@ const menuItems = [
   { icon: UserRound, label: "ملفي الشخصي", path: "/profile" },
   { icon: BarChart3, label: "تحليلاتي", path: "/analytics" },
   { icon: Settings2, label: "الإعدادات", path: "/settings" },
-  { icon: LayoutDashboard, label: "إدارة أجزخانة", path: "/admin" },
 ];
 
 const worshipItems = [
@@ -287,9 +285,6 @@ function DashboardLayoutContent({
           <SidebarContent className="gap-0">
             <SidebarMenu className="px-2 py-1">
               {menuItems
-                .filter(
-                  item => item.path !== "/admin" || canAccessAdmin(user)
-                )
                 .map(item => {
                   const isActive = item.hash
                     ? location === item.path &&

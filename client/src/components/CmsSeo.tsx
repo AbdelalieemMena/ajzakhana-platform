@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { CMS_PAGES } from "@shared/cmsCatalog";
 import { useCmsPage } from "@/hooks/useCmsPage";
+import { isOperatorPath } from "@shared/operator";
 
 function pageKeyFromPath(path: string) {
   const clean = path.split("?")[0] || "/";
@@ -24,11 +25,11 @@ function upsertMeta(name: string, content: string, attr: "name" | "property" = "
 
 export default function CmsSeo() {
   const [location] = useLocation();
-  const pageKey = location.startsWith("/studio") ? "" : pageKeyFromPath(location);
+  const pageKey = isOperatorPath(location) ? "" : pageKeyFromPath(location);
   const { seo } = useCmsPage(pageKey || "home");
 
   useEffect(() => {
-    if (location.startsWith("/studio") || !seo) return;
+    if (isOperatorPath(location) || !seo) return;
     document.title = seo.title;
     upsertMeta("description", seo.description);
     upsertMeta("keywords", seo.keywords);

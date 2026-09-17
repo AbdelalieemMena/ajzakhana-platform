@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, like, lte, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import {
   academicProfiles,
   businessAuditLogs,
@@ -282,41 +282,22 @@ export async function ensureDefaultSaasPlans() {
   if (!db) throw new Error("Database unavailable");
   for (const plan of DEFAULT_SAAS_PLANS) {
     const existing = (await db.select({ id: businessPlans.id }).from(businessPlans).where(eq(businessPlans.slug, plan.slug)).limit(1))[0];
-    if (existing) {
-      await db.update(businessPlans).set({
-        name: plan.name,
-        description: plan.description,
-        priceCents: plan.priceCents,
-        durationDays: plan.durationDays,
-        kind: plan.kind,
-        seatLimit: plan.seatLimit,
-        isActive: true,
-      }).where(eq(businessPlans.id, existing.id));
-    } else {
-      await db.insert(businessPlans).values({
-        slug: plan.slug,
-        name: plan.name,
-        description: plan.description,
-        priceCents: plan.priceCents,
-        durationDays: plan.durationDays,
-        kind: plan.kind,
-        seatLimit: plan.seatLimit,
-        isActive: true,
-      });
-    }
+    if (existing) continue;
+    await db.insert(businessPlans).values({
+      slug: plan.slug,
+      name: plan.name,
+      description: plan.description,
+      priceCents: plan.priceCents,
+      durationDays: plan.durationDays,
+      kind: plan.kind,
+      seatLimit: plan.seatLimit,
+      isActive: true,
+    });
   }
   for (const method of PAYMENT_METHOD_DEFAULTS) {
     const existing = (await db.select({ id: businessPaymentMethods.id }).from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, method.provider)).limit(1))[0];
-    if (existing) {
-      await db.update(businessPaymentMethods).set({
-        displayName: method.displayName,
-        accountNumber: method.accountNumber,
-        isEnabled: true,
-        notes: method.notes,
-      }).where(eq(businessPaymentMethods.id, existing.id));
-    } else {
-      await db.insert(businessPaymentMethods).values(method);
-    }
+    if (existing) continue;
+    await db.insert(businessPaymentMethods).values(method);
   }
 }
 
@@ -376,6 +357,8 @@ export async function submitSubscriptionOrder(input: {
   if (!method) throw new Error("Payment method is not enabled");
   const pending = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(and(eq(subscriptionOrders.userId, input.userId), eq(subscriptionOrders.status, "pending"))).limit(1))[0];
   if (pending) throw new Error("لديك طلب قيد المراجعة. انتظر التأكيد أو راسل الدعم.");
+  const reusedReference = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(eq(subscriptionOrders.transferReference, input.transferReference.trim())).limit(1))[0];
+  if (reusedReference) throw new Error("رقم التحويل مستخدم من قبل.");
   const preview = await previewCheckoutAmount(input.planId, input.discountCode, input.userEmail);
   const result = await db.insert(subscriptionOrders).values({
     userId: input.userId,
@@ -423,12 +406,13 @@ export async function reviewSubscriptionOrder(input: {
     const order = (await tx.select().from(subscriptionOrders).where(eq(subscriptionOrders.id, input.id)).limit(1))[0];
     if (!order) throw new Error("Order not found");
     assertOrderReviewable(order.status);
-    await tx.update(subscriptionOrders).set({
+    const claimed = await tx.update(subscriptionOrders).set({
       status: input.decision,
       note: input.note ?? order.note,
       reviewedBy: input.actorUserId,
       reviewedAt: new Date(),
-    }).where(eq(subscriptionOrders.id, input.id));
+    }).where(and(eq(subscriptionOrders.id, input.id), eq(subscriptionOrders.status, "pending")));
+    if (Number(claimed[0].affectedRows) !== 1) throw new Error("Order already reviewed");
     if (input.decision === "confirmed") {
       const plan = (await tx.select().from(businessPlans).where(eq(businessPlans.id, order.planId)).limit(1))[0];
       if (!plan) throw new Error("Plan not found");
@@ -521,6 +505,7 @@ export async function inviteOrganizationMember(ownerUserId: number, email: strin
   await db.transaction(async (tx) => {
     const org = (await tx.select().from(organizations).where(eq(organizations.ownerUserId, ownerUserId)).limit(1))[0];
     if (!org) throw new Error("أنشئ اشتراك مؤسسة أولًا حتى تدعو رفاقك.");
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${org.id} FOR UPDATE`);
     const memberCount = (await tx.select({ value: count() }).from(organizationMembers).where(eq(organizationMembers.organizationId, org.id)))[0];
     if (!canAddOrganizationSeat(Number(memberCount?.value ?? 0))) throw new Error("اكتملت المقاعد الخمسة في دائرتك.");
     const target = (await tx.select().from(users).where(eq(users.email, normalized)).limit(1))[0];

@@ -1,6 +1,7 @@
-import { count, desc, eq, gte, sql } from "drizzle-orm";
+import { count, desc, eq, gte, like, not, and, sql } from "drizzle-orm";
 import { cmsFieldOverrides, cmsPageSeo, cmsPageViews } from "../../drizzle/schema";
 import { listCmsPages, mergeCmsPage } from "../../shared/cmsMerge";
+import { isOperatorPath } from "../../shared/operator";
 import { getDb } from "../db";
 
 export async function readCmsPage(pageKey: string) {
@@ -62,11 +63,28 @@ export async function saveCmsSeo(
   return readCmsPage(pageKey);
 }
 
+export function normalizeCmsViewPath(raw: string) {
+  let value = (raw || "/").trim();
+  try {
+    if (/^https?:\/\//i.test(value)) value = new URL(value).pathname;
+  } catch {
+    /* keep the original string */
+  }
+  value = (value.split("?")[0] || "/").split("#")[0] || "/";
+  if (!value.startsWith("/")) value = `/${value}`;
+  return value.slice(0, 240);
+}
+
+export function shouldRecordCmsView(path: string) {
+  if (isOperatorPath(path) || path.startsWith("/api")) return false;
+  return listCmsPages().some(page => path === page.path || (page.path !== "/" && path.startsWith(`${page.path}/`)));
+}
+
 export async function recordCmsView(input: { path: string; visitorId: string; referrer?: string | null }) {
   const db = await getDb();
   if (!db) return { recorded: false };
-  const path = input.path.startsWith("/") ? input.path.slice(0, 240) : `/${input.path}`.slice(0, 240);
-  if (path.startsWith("/studio") || path.startsWith("/api")) return { recorded: false };
+  const path = normalizeCmsViewPath(input.path);
+  if (!shouldRecordCmsView(path)) return { recorded: false };
   try {
     await db.insert(cmsPageViews).values({
       path,
@@ -91,18 +109,25 @@ export async function readCmsAnalytics() {
       topPages: [] as Array<{ path: string; views: number }>,
     };
   }
+  const publicOnly = and(
+    not(like(cmsPageViews.path, "/admin%")),
+    not(like(cmsPageViews.path, "/studio%")),
+    not(like(cmsPageViews.path, "/api%")),
+    not(like(cmsPageViews.path, "/today%"))
+  );
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const [totals, unique, weekViews, weekVisitors, top] = await Promise.all([
-    db.select({ value: count() }).from(cmsPageViews),
-    db.select({ value: sql<number>`count(distinct ${cmsPageViews.visitorId})` }).from(cmsPageViews),
-    db.select({ value: count() }).from(cmsPageViews).where(gte(cmsPageViews.createdAt, weekAgo)),
+    db.select({ value: count() }).from(cmsPageViews).where(publicOnly),
+    db.select({ value: sql<number>`count(distinct ${cmsPageViews.visitorId})` }).from(cmsPageViews).where(publicOnly),
+    db.select({ value: count() }).from(cmsPageViews).where(and(publicOnly, gte(cmsPageViews.createdAt, weekAgo))),
     db
       .select({ value: sql<number>`count(distinct ${cmsPageViews.visitorId})` })
       .from(cmsPageViews)
-      .where(gte(cmsPageViews.createdAt, weekAgo)),
+      .where(and(publicOnly, gte(cmsPageViews.createdAt, weekAgo))),
     db
       .select({ path: cmsPageViews.path, views: count() })
       .from(cmsPageViews)
+      .where(publicOnly)
       .groupBy(cmsPageViews.path)
       .orderBy(desc(count()))
       .limit(8),

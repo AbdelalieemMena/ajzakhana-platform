@@ -1,114 +1,74 @@
 import { FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLocation, useRoute } from "wouter";
-import {
-  BarChart3,
-  Eye,
-  EyeOff,
-  FileText,
-  LayoutDashboard,
-  LogOut,
-  Save,
-  Search,
-  ShieldCheck,
-} from "lucide-react";
+import { BarChart3, Eye, EyeOff, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { CmsPageState } from "@shared/cmsMerge";
-import { BrandWordmark } from "@/components/BrandWordmark";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { cmsApi } from "@/lib/cmsApi";
+import { canAccessAdmin } from "@shared/rootAdmin";
+import { brandLogos } from "@/lib/brandAssets";
+import { OperatorLoginCard } from "./super-admin/OperatorLogin";
+import SuperAdminShell from "./super-admin/SuperAdminShell";
 
 type StudioUser = { email: string; role: string };
 
 export default function Studio() {
   const [, params] = useRoute("/studio/:pageKey");
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const pageKey = params?.pageKey;
-  const [user, setUser] = useState<StudioUser | null>(null);
+  const { user, loading, logout } = useAuth();
+  const [cmsUser, setCmsUser] = useState<StudioUser | null>(null);
   const [checking, setChecking] = useState(true);
+  const [search, setSearch] = useState("");
+  const [range, setRange] = useState("آخر 30 يومًا");
 
   useEffect(() => {
     void cmsApi
       .me()
-      .then(setUser)
-      .catch(() => setUser(null))
+      .then(setCmsUser)
+      .catch(() => setCmsUser(null))
       .finally(() => setChecking(false));
-  }, []);
+  }, [user?.id]);
 
-  if (checking) {
+  const isOperator = canAccessAdmin(user) || Boolean(cmsUser);
+
+  const leaveOperator = () => {
+    void cmsApi.logout().catch(() => undefined);
+    void logout().then(() => setLocation("/studio"));
+  };
+
+  if (loading || checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fff3e5] font-[Ajzakhana_Lyon] text-[#705466]" dir="rtl">
-        جارٍ فتح الاستوديو…
+      <div className="grid min-h-[100dvh] place-items-center bg-[#F6F3F5] px-6" dir="rtl">
+        <div className="flex flex-col items-center justify-center gap-4 text-center">
+          <img src={brandLogos.wordmarkLight} alt="" className="h-16 w-auto object-contain" />
+          <p className="text-sm text-[#705466]">جارٍ فتح الاستوديو…</p>
+        </div>
       </div>
     );
   }
 
-  if (!user) {
-    return <StudioLogin onReady={setUser} />;
+  if (!isOperator) {
+    return <StudioLogin onReady={setCmsUser} />;
   }
 
   return (
-    <div className="min-h-screen bg-[#fff3e5] text-[#371931]" dir="rtl">
-      <aside className="fixed inset-y-0 right-0 z-20 hidden w-64 flex-col bg-[#371931] text-[#fff3e5] md:flex">
-        <div className="border-b border-white/10 px-5 py-6">
-          <BrandWordmark imageClassName="h-10 w-[9.5rem] brightness-0 invert" />
-          <p className="mt-3 text-xs font-bold text-[#9b7b3d]">استوديو المحتوى</p>
-        </div>
-        <nav className="flex flex-1 flex-col gap-1 p-3 text-sm">
-          <StudioLink href="/studio" active={location === "/studio"} icon={<LayoutDashboard className="h-4 w-4" />}>
-            الأرقام
-          </StudioLink>
-          <StudioLink href="/studio/home" active={Boolean(pageKey)} icon={<FileText className="h-4 w-4" />}>
-            الصفحات
-          </StudioLink>
-        </nav>
-        <div className="border-t border-white/10 p-4 text-xs text-[#ead9dd]">
-          <p className="flex items-center gap-2 font-bold text-[#9b7b3d]">
-            <ShieldCheck className="h-4 w-4" /> سوبر أدمن
-          </p>
-          <p className="mt-1" dir="ltr">
-            {user.email}
-          </p>
-          <button
-            type="button"
-            className="mt-4 inline-flex items-center gap-2 text-[#ead9dd]"
-            onClick={() => {
-              void cmsApi.logout().then(() => {
-                setUser(null);
-                setLocation("/studio");
-              });
-            }}
-          >
-            <LogOut className="h-4 w-4" /> خروج
-          </button>
-        </div>
-      </aside>
-      <main className="md:pr-64">
-        {pageKey ? <StudioEditor pageKey={pageKey} /> : <StudioOverview />}
-      </main>
-    </div>
-  );
-}
-
-function StudioLink({
-  href,
-  active,
-  icon,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
-  const [, setLocation] = useLocation();
-  return (
-    <button
-      type="button"
-      onClick={() => setLocation(href)}
-      className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 text-right ${active ? "bg-[#5b334f] text-[#fff3e5]" : "text-[#ead9dd] hover:bg-white/5"}`}
+    <SuperAdminShell
+      surface="studio"
+      section="content"
+      onSection={(id) => setLocation(id === "overview" ? "/admin" : `/admin/${id}`)}
+      search={search}
+      onSearch={setSearch}
+      range={range}
+      onRange={setRange}
+      adminName={user?.name || "سوبر أدمن"}
+      adminEmail={user?.email || cmsUser?.email || ""}
+      systemLabel="استوديو المحتوى"
+      onQuickAction={() => setLocation("/admin")}
+      onLogout={leaveOperator}
     >
-      {icon}
-      {children}
-    </button>
+      {pageKey ? <StudioEditor pageKey={pageKey} /> : <StudioOverview />}
+    </SuperAdminShell>
   );
 }
 
@@ -128,41 +88,43 @@ function StudioLogin({ onReady }: { onReady: (user: StudioUser) => void }) {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fff3e5] px-5" dir="rtl">
-      <form onSubmit={submit} className="w-full max-w-md rounded-[2rem] bg-[#371931] p-8 text-[#fff3e5]">
-        <p className="text-sm font-bold text-[#9b7b3d]">استوديو أجزخانة</p>
-        <h1 className="mt-2 font-display text-4xl">لوحة المحتوى</h1>
-        <p className="mt-3 text-sm leading-7 text-[#ead9dd]">
-          للسوبر أدمن فقط. غيّر أي سطر في الصفحات، أخفِ ما لا تريد، وراقب الزيارات.
-        </p>
-        <label className="mt-6 block text-sm font-bold">
-          البريد
-          <input
-            value={email}
-            onChange={event => setEmail(event.target.value)}
-            className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
-            autoComplete="username"
-          />
-        </label>
-        <label className="mt-4 block text-sm font-bold">
-          كلمة المرور
-          <input
-            type="password"
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
-            autoComplete="current-password"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className="mt-6 w-full rounded-full bg-[#9b7b3d] py-3 font-bold text-[#371931]"
-        >
-          {pending ? "جارٍ الدخول…" : "ادخل الاستوديو"}
-        </button>
-      </form>
-    </main>
+    <div className="grid min-h-screen place-items-center bg-[#F6F3F5] px-4 py-10" dir="rtl">
+      <div className="w-full max-w-md space-y-4">
+        <OperatorLoginCard
+          title="سجّل دخول المشرف"
+          text="الاستوديو ولوحة التشغيل لنفس السوبر أدمن. ابدأ الدخول بحساب التشغيل، أو استخدم كلمة مرور الاستوديو إن كانت مضبوطة."
+        />
+        <form onSubmit={submit} className="rounded-2xl border border-[#371931]/10 bg-white p-6">
+          <p className="text-sm font-bold text-[#9b7b3d]">أو كلمة مرور الاستوديو</p>
+          <label className="mt-4 block text-sm font-bold text-[#371931]">
+            البريد
+            <input
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
+              autoComplete="username"
+            />
+          </label>
+          <label className="mt-4 block text-sm font-bold text-[#371931]">
+            كلمة المرور
+            <input
+              type="password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
+              autoComplete="current-password"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="mt-5 w-full rounded-xl bg-[#371931] py-3 text-sm font-bold text-white"
+          >
+            {pending ? "جارٍ الدخول…" : "ادخل الاستوديو"}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -177,7 +139,7 @@ function StudioOverview() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-5 py-8">
+    <div className="space-y-8">
       <header>
         <p className="text-sm font-bold text-[#9b7b3d]">لوحة رقمية</p>
         <h1 className="mt-2 font-display text-5xl">كم زاروا أجزخانة؟</h1>
@@ -284,7 +246,7 @@ function StudioEditor({ pageKey }: { pageKey: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-5 py-8">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <button type="button" onClick={() => setLocation("/studio")} className="text-sm font-bold text-[#9b7b3d]">

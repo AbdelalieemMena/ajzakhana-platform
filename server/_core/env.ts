@@ -8,3 +8,10 @@ export const ENV = {
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
 };
+
+export function requireCookieSecret() {
+  const secret = ENV.cookieSecret.trim();
+  if (secret) return secret;
+  if (ENV.isProduction) throw new Error("JWT_SECRET is required in production");
+  return "";
+}

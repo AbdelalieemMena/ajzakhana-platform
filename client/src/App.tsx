@@ -8,6 +8,7 @@ import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import BrandLoadingScreen from "@/components/BrandLoadingScreen";
 import { brandLogos } from "@/lib/brandAssets";
 import { BOOT_HOLD_MS, BOOT_READY_MS } from "@shared/brandMotion";
+import { isOperatorPath } from "@shared/operator";
 
 const Home = lazy(() => import("./pages/Home"));
 const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
@@ -104,18 +105,25 @@ function HashScrollManager() {
 }
 
 function AppShell() {
+  const [location] = useLocation();
+  const operator = isOperatorPath(location);
   const [bootPhase, setBootPhase] = useState<"loading" | "exiting" | "ready">(
-    "loading"
+    () => (typeof window !== "undefined" && isOperatorPath(window.location.pathname) ? "ready" : "loading")
   );
 
   useEffect(() => {
+    if (operator) {
+      setBootPhase("ready");
+      return;
+    }
+    if (bootPhase !== "loading") return;
     const exitTimer = window.setTimeout(() => setBootPhase("exiting"), BOOT_HOLD_MS);
     const readyTimer = window.setTimeout(() => setBootPhase("ready"), BOOT_READY_MS);
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(readyTimer);
     };
-  }, []);
+  }, [operator, bootPhase]);
 
   const appContent = (
     <TooltipProvider>
@@ -128,12 +136,22 @@ function AppShell() {
         <CmsTracker />
       </Suspense>
       <Router />
-      <Suspense fallback={null}>
-        <InstallPrompt />
-        <SupportHub />
-      </Suspense>
+      {!operator ? (
+        <Suspense fallback={null}>
+          <InstallPrompt />
+          <SupportHub />
+        </Suspense>
+      ) : null}
     </TooltipProvider>
   );
+
+  if (operator) {
+    return (
+      <div className="app-shell">
+        <div className="app-content-enter">{appContent}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -147,10 +165,19 @@ function AppShell() {
   );
 }
 
-function Router() {
-  // make sure to consider if you need authentication for certain routes
+function OperatorRouteFallback() {
   return (
-    <Suspense fallback={<BrandLoadingScreen />}>
+    <div className="grid min-h-[100dvh] place-items-center bg-[#F6F3F5] px-6" dir="rtl">
+      <p className="text-sm text-[#705466]">جارٍ فتح مركز التحكم…</p>
+    </div>
+  );
+}
+
+function Router() {
+  const [location] = useLocation();
+  const operator = isOperatorPath(location);
+  return (
+    <Suspense fallback={operator ? <OperatorRouteFallback /> : <BrandLoadingScreen />}>
       <Switch>
         <Route path={"/studio"} component={Studio} />
         <Route path={"/studio/:pageKey"} component={Studio} />

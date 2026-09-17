@@ -8,6 +8,7 @@ import express, {
 } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { registerLocalOwnerLogin } from "./localOwnerLogin";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -93,6 +94,7 @@ export function createApp() {
   registerStorageProxy(app);
   registerCms(app);
   registerOAuthRoutes(app);
+  registerLocalOwnerLogin(app);
   app.post("/api/scheduled/reminders", processScheduledReminder);
   app.use(
     "/api/trpc",

@@ -4,6 +4,7 @@ import { parse as parseCookieHeader } from "cookie";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
+import { ENV } from "./env";
 import { sdk } from "./sdk";
 
 function getQueryParam(req: Request, key: string): string | undefined {
@@ -62,6 +63,11 @@ export function registerOAuthRoutes(app: Express) {
         lastSignedIn: new Date(),
         referredByShareToken: referredByShareToken ?? undefined,
       });
+
+      if (!ENV.cookieSecret.trim() && ENV.isProduction) {
+        res.status(500).json({ error: "JWT_SECRET is required" });
+        return;
+      }
 
       const sessionToken = await sdk.createSessionToken(userInfo.openId, {
         name: userInfo.name || "",

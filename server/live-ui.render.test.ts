@@ -925,6 +925,7 @@ describe("live product UI for an authenticated learner", () => {
     );
     expect(app).toContain("brandLogos.faviconLight");
     expect(app).toContain("brandLogos.faviconDark");
+    expect(app).toContain("isOperatorPath");
     expect(app).toMatch(
       /favicon\.href\s*=\s*isDark\s*\?\s*darkThemeFavicon\s*:\s*lightThemeFavicon/
     );
@@ -985,6 +986,7 @@ describe("live product UI for an authenticated learner", () => {
     );
     expect(layoutSource).toContain('label: "مصادري المفضلة"');
     expect(layoutSource).toContain('hash: "favorite-sources"');
+    expect(layoutSource).not.toContain("إدارة أجزخانة");
     expect(css).toContain("select option");
     expect(css).toContain("html.dark select option");
     expect(css).toContain("background-color: #371931 !important");

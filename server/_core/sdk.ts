@@ -154,7 +154,10 @@ class SDKServer {
   }
 
   private getSessionSecret() {
-    const secret = ENV.cookieSecret;
+    const secret = ENV.cookieSecret.trim();
+    if (!secret && ENV.isProduction) {
+      throw new Error("JWT_SECRET is required in production");
+    }
     return new TextEncoder().encode(secret);
   }
 
@@ -170,8 +173,8 @@ class SDKServer {
     return this.signSession(
       {
         openId,
-        appId: ENV.appId,
-        name: options.name || "",
+        appId: ENV.appId || "ajzakhana-local",
+        name: options.name || "Ajzakhana",
       },
       options
     );

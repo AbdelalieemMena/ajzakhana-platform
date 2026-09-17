@@ -54,7 +54,8 @@ export default function Rooms() {
   const rooms = trpc.product.rooms.list.useQuery();
   const subjects = trpc.product.study.list.useQuery();
   const access = trpc.business.access.rooms.useQuery();
-  const canUseRooms = access.data?.allowed !== false;
+  const roomsReady = !access.isLoading;
+  const canUseRooms = access.data?.allowed === true;
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
   const [subjectId, setSubjectId] = useState("");
@@ -90,7 +91,7 @@ export default function Rooms() {
               <p className="text-sm font-medium text-[#705466] dark:text-[#9b7b3d]">{cms.t("kicker", "حيث لا تكتمل المسألة وحدك")}</p>
               <h1 className="mt-2 font-display text-4xl font-bold text-[#371931] dark:text-[#fff3e5]">{cms.t("title", "غرف المذاكرة للمقررات والمشاريع.")}</h1>
               <p className="mt-3 max-w-2xl leading-8 text-[#705466] dark:text-[#fff3e5]">{cms.t("text", "هدف واحد، مؤقت يمشي للجميع، وبورد يبقى بعد الجلسة. إلى 1 نوفمبر الغرف مفتوحة. بعدها الرفقة باشتراك أو منحة أجزخانة.")}</p>
-              {!canUseRooms && <a href="/pricing" className="mt-4 inline-flex rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">افتح باب الرفقة</a>}
+              {!roomsReady ? null : !canUseRooms ? <a href="/pricing" className="mt-4 inline-flex rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">افتح باب الرفقة</a> : null}
             </div>
           </header>
           <section className="grid gap-6 lg:grid-cols-2">
@@ -112,7 +113,7 @@ export default function Rooms() {
                   </select>
                 </div>
                 <Button disabled={!canUseRooms || createRoom.isPending || !title || !goal || !subjectId} onClick={() => createRoom.mutate({ title, goal, roomType, subjectId: Number(subjectId) })} className="w-full bg-[#371931] hover:bg-[#5b334f]">
-                  {!canUseRooms ? "يحتاج اشتراك غرف" : createRoom.isPending ? "جارٍ الإنشاء…" : "إنشاء المساحة"}
+                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? "يحتاج اشتراك غرف" : createRoom.isPending ? "جارٍ الإنشاء…" : "إنشاء المساحة"}
                 </Button>
               </CardContent>
             </Card>
@@ -124,7 +125,7 @@ export default function Rooms() {
                 <p className="text-sm leading-7 text-[#ead9dd]">أدخل كود زميلك للانضمام إلى مساحة المادة أو مشروع التخرج والمؤقت المشترك.</p>
                 <Input aria-label="كود الدعوة" value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} placeholder="AJZ-XXXXXXX" className="border-white/20 bg-white/10 text-white placeholder:text-white/50" disabled={!canUseRooms} />
                 <Button disabled={!canUseRooms || joinRoom.isPending || !inviteCode} onClick={() => joinRoom.mutate({ inviteCode })} className="w-full bg-[#9b7b3d] text-[#371931] hover:bg-[#ead9dd]">
-                  {!canUseRooms ? "يحتاج اشتراك غرف" : joinRoom.isPending ? "جارٍ الانضمام…" : "انضمام"}
+                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? "يحتاج اشتراك غرف" : joinRoom.isPending ? "جارٍ الانضمام…" : "انضمام"}
                 </Button>
               </CardContent>
             </Card>

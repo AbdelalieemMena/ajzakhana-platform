@@ -2,7 +2,8 @@ import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { CMS_PAGES } from "../../shared/cmsCatalog";
 import { CMS_ADMIN_EMAIL, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants";
-import { readCmsSession, signCmsSession, verifyCmsPassword } from "./cms.auth";
+import { signCmsSession, verifyCmsPassword, resolveCmsOperator } from "./cms.auth";
+import { sdk } from "../_core/sdk";
 import {
   readCmsAnalytics,
   readCmsCatalog,
@@ -11,6 +12,7 @@ import {
   saveCmsFields,
   saveCmsSeo,
 } from "./cms.store";
+import { toPublicCmsPage } from "../../shared/cmsMerge";
 
 function readCookies(header?: string) {
   const out: Record<string, string> = {};
@@ -33,12 +35,17 @@ function cookieOptions(req: Request) {
 }
 
 async function requireCmsAdmin(req: Request, res: Response) {
-  const session = await readCmsSession(readCookies(req.headers.cookie)[CMS_COOKIE]);
-  if (!session) {
-    res.status(401).json({ message: "هذه اللوحة للسوبر أدمن فقط" });
-    return null;
+  const cookies = readCookies(req.headers.cookie);
+  let appUser = null;
+  try {
+    appUser = await sdk.authenticateRequest(req);
+  } catch {
+    /* CMS password cookie can still open the studio */
   }
-  return session;
+  const operator = await resolveCmsOperator(cookies[CMS_COOKIE], appUser);
+  if (operator) return operator;
+  res.status(401).json({ message: "هذه اللوحة للسوبر أدمن فقط" });
+  return null;
 }
 
 export function createCmsRouter() {
@@ -60,8 +67,9 @@ export function createCmsRouter() {
   });
 
   router.get("/auth/me", async (req, res) => {
-    if (!(await requireCmsAdmin(req, res))) return;
-    res.json({ email: CMS_ADMIN_EMAIL, role: "super-admin" });
+    const operator = await requireCmsAdmin(req, res);
+    if (!operator) return;
+    res.json({ email: operator.email, role: "super-admin" });
   });
 
   router.get("/pages", async (req, res) => {
@@ -96,7 +104,7 @@ export function createCmsRouter() {
   });
 
   router.get("/public/pages/:key", async (req, res) => {
-    res.json(await readCmsPage(req.params.key));
+    res.json(toPublicCmsPage(await readCmsPage(req.params.key)));
   });
 
   router.get("/public/sitemap", (_req, res) => {
