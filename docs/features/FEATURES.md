@@ -313,7 +313,7 @@
 
 ### 17 سبتمبر 2026 — CI أساسي (NFR-TST-01 / NFR-MNT-01)
 
-- GitHub Actions على `main`: وظيفتان `Type-check` (`pnpm check`) و`Test suite` (`pnpm test`). بلا تغطية أو نشر أو خدمة مدفوعة.
+- GitHub Actions على `main`: وظيفتان `Type-check` (`pnpm check`) و`Test suite` (`pnpm test`). pnpm من `packageManager` في `package.json` (10.4.1)، Node 22. بلا تغطية أو نشر أو خدمة مدفوعة.
 - لا توجد سكربت `format:check` في `package.json` فلم تُضف خطوة تنسيق.
 - اختبارات e2e تتخطى في CI إن لم يوجد `DATABASE_URL`.
 
