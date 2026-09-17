@@ -14,6 +14,9 @@ export const organizationPitch = {
   promise: "حتى خمسة، مؤقت واحد، ومحضر يعرف الجميع الخطوة التالية.",
 };
 
+export const refundAfterAdminConfirmCopy =
+  "بعد تأكيد المشرف للطلب لا يوجد استرداد للمبلغ. راجع المبلغ ووسيلة التحويل قبل إرسال رقم العملية.";
+
 export const grantUserCopy =
   "تم فتح غرف المذاكرة لك بمنحة أجزخانة. الرفقة حق، لا منّة.";
 

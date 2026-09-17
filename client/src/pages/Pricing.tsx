@@ -12,6 +12,7 @@ import {
   organizationPitch,
   pricingHeadline,
   pricingSubhead,
+  refundAfterAdminConfirmCopy,
 } from "@/lib/saasCopy";
 import { organizationSeatCopy } from "@shared/saasPlans";
 import { useCmsPage } from "@/hooks/useCmsPage";
@@ -153,6 +154,9 @@ export default function Pricing() {
             </div>
             <p className="mt-3 text-sm leading-7 text-[#705466]">
               لا بوابة وسيطة. حوّل على إنستا باي أو فودافون كاش، انسخ رقم العملية، ونفتح الغرفة بعد المراجعة.
+            </p>
+            <p className="mt-3 rounded-2xl border border-[#9b7b3d]/40 bg-[#fff3e5] px-4 py-3 text-sm leading-7 text-[#5b334f]" role="note">
+              {refundAfterAdminConfirmCopy}
             </p>
             {selected ? (
               <p className="mt-4 rounded-2xl bg-[#ead9dd] px-4 py-3 text-sm font-bold">
