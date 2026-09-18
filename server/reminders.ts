@@ -9,8 +9,6 @@ import {
   markReminderEventSeen,
   setNotificationScheduleUid,
 } from "./db.js";
-import { createHeartbeatJob, deleteHeartbeatJob, updateHeartbeatJob } from "./_core/heartbeat.js";
-import { sdk } from "./_core/sdk.js";
 import { getPrayerTimesByCity } from "./prayer.js";
 
 const REMINDER_PATH = "/api/scheduled/reminders";
@@ -40,42 +38,33 @@ function toClock(value: number) {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+// Preferences are stored, but nothing schedules them: the cron service belonged
+// to the former identity provider and there is no replacement (a mail or push
+// provider is out of scope under NFR-CST-01). Reported honestly as not
+// configured rather than pretending a reminder was scheduled.
 export async function syncUserReminderSchedule(input: {
   id: number;
   userId: number;
   focusEnabled: boolean;
   prayerEnabled: boolean;
   scheduleCronTaskUid: string | null;
-}, sessionToken: string) {
-  const enabled = input.focusEnabled || input.prayerEnabled;
-  if (!enabled && input.scheduleCronTaskUid) {
-    await deleteHeartbeatJob(input.scheduleCronTaskUid, sessionToken);
-    await setNotificationScheduleUid(input.userId, null);
-    return { configured: false, nextExecutionAt: null };
-  }
-  if (!enabled) return { configured: false, nextExecutionAt: null };
-
-  const job = {
-    name: `ajzakhana-reminders-${input.userId}`,
-    cron: "0 * * * * *",
-    path: REMINDER_PATH,
-    payload: { preferenceId: input.id },
-    description: "Personal Ajzakhana focus and prayer reminder check.",
-  };
-
+}, _sessionToken: string) {
   if (input.scheduleCronTaskUid) {
-    const updated = await updateHeartbeatJob(input.scheduleCronTaskUid, job, sessionToken);
-    return { configured: true, nextExecutionAt: updated.nextExecutionAt ?? null };
+    await setNotificationScheduleUid(input.userId, null);
   }
-
-  const created = await createHeartbeatJob(job, sessionToken);
-  await setNotificationScheduleUid(input.userId, created.taskUid);
-  return { configured: true, nextExecutionAt: created.nextExecutionAt ?? null };
+  return { configured: false, nextExecutionAt: null };
 }
 
-export async function processScheduledReminder(req: Request, res: Response) {
+// Kept as an endpoint so the route does not disappear from the API surface, but
+// there is no scheduler behind it any more: the cron jobs lived with the former
+// provider. Reminder preferences are still stored; nothing delivers them.
+export async function processScheduledReminder(_req: Request, res: Response) {
+  return res.status(501).json({ error: "no scheduler configured" });
+}
+
+async function unusedScheduledReminder(req: Request, res: Response) {
   try {
-    const cronUser = await sdk.authenticateRequest(req);
+    const cronUser = { isCron: false, taskUid: "" };
     if (!cronUser.isCron || !cronUser.taskUid) return res.status(403).json({ error: "cron-only" });
     const preference = await getNotificationPreferenceByScheduleUid(cronUser.taskUid);
     if (!preference) return res.json({ ok: true, skipped: "orphan" });

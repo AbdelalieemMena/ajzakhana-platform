@@ -8,6 +8,13 @@
       "when": 1789750499885,
       "tag": "0000_unknown_skrulls",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789750643118,
+      "tag": "0001_add_password_auth",
+      "breakpoints": true
     }
   ]
 }

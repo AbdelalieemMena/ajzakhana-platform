@@ -7,9 +7,8 @@ import express, {
   type Response,
 } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth.js";
+import { registerAuthRoutes } from "../auth.js";
 import { registerLocalOwnerLogin } from "./localOwnerLogin.js";
-import { registerStorageProxy } from "./storageProxy.js";
 import { appRouter } from "../routers.js";
 import { createContext } from "./context.js";
 import { serveStatic } from "./static.js";
@@ -118,9 +117,8 @@ export function createApp() {
       parameterLimit: 100,
     })
   );
-  registerStorageProxy(app);
   registerCms(app);
-  registerOAuthRoutes(app);
+  registerAuthRoutes(app);
   registerLocalOwnerLogin(app);
   app.post("/api/scheduled/reminders", processScheduledReminder);
   app.use(

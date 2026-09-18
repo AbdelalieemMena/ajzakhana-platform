@@ -1,5 +1,4 @@
 import { startLogin } from "@/const";
-import { clearOAuthAttempt } from "@/lib/oauthGuard";
 import { cmsApi } from "@/lib/cmsApi";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
@@ -44,22 +43,12 @@ export function useAuth(options?: UseAuthOptions) {
       try {
         await cmsApi.logout();
       } catch {}
-      // Clear the Preview auto-login token mirrored into sessionStorage, so
-      // header-based sessions (Safari ITP / WebView) are logged out too. The
-      // backend cookie is cleared by the logout mutation.
-      try {
-        sessionStorage.removeItem("manus-cookie");
-      } catch {}
       utils.auth.me.setData(undefined, null);
       await utils.auth.me.invalidate();
     }
   }, [logoutMutation, utils]);
 
   const state = useMemo(() => {
-    localStorage.setItem(
-      "manus-runtime-user-info",
-      JSON.stringify(meQuery.data)
-    );
     return {
       user: meQuery.data ?? null,
       loading: meQuery.isLoading || logoutMutation.isPending,
@@ -79,7 +68,6 @@ export function useAuth(options?: UseAuthOptions) {
     if (meQuery.isLoading || logoutMutation.isPending) return;
     if (state.user) {
       try {
-        clearOAuthAttempt(sessionStorage);
       } catch {}
       return;
     }

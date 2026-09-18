@@ -741,10 +741,6 @@ import BrandLoadingScreen from "../client/src/components/BrandLoadingScreen";
 import { DashboardLayoutSkeleton } from "../client/src/components/DashboardLayoutSkeleton";
 import { buildSupportLinks } from "../client/src/lib/supportLinks";
 import Home from "../client/src/pages/Home";
-import {
-  LOGIN_DIALOG_DESCRIPTION,
-  ManusDialog,
-} from "../client/src/components/ManusDialog";
 import Today from "../client/src/pages/Today";
 import Subjects from "../client/src/pages/Subjects";
 import Calendar from "../client/src/pages/Calendar";
@@ -756,31 +752,6 @@ import Settings from "../client/src/pages/Settings";
 import Analytics from "../client/src/pages/Analytics";
 import QuranWird from "../client/src/components/QuranWird";
 import { saveQuranSnapshot } from "../client/src/lib/offline";
-import {
-  claimOAuthAttempt,
-  clearOAuthAttempt,
-  OAUTH_ATTEMPT_TTL_MS,
-} from "../client/src/lib/oauthGuard";
-
-describe("OAuth state guard", () => {
-  it("allows one attempt, blocks duplicate starts, and permits a later attempt", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-      removeItem: (key: string) => values.delete(key),
-    };
-
-    expect(claimOAuthAttempt(storage, 1_000)).toBe(true);
-    expect(claimOAuthAttempt(storage, 1_001)).toBe(false);
-    expect(claimOAuthAttempt(storage, 1_000 + OAUTH_ATTEMPT_TTL_MS + 1)).toBe(
-      true
-    );
-    clearOAuthAttempt(storage);
-    expect(values.size).toBe(0);
-  });
-});
-
 describe("live product UI for an authenticated learner", () => {
   it("renders the branded initial loading screen", async () => {
     const html = renderToStaticMarkup(createElement(BrandLoadingScreen));
@@ -1013,20 +984,6 @@ describe("live product UI for an authenticated learner", () => {
     expect(css).toContain("color: #705466");
   });
 
-  it("renders contextual Arabic DialogDescription copy", () => {
-    const html = renderToStaticMarkup(
-      createElement(ManusDialog, {
-        open: true,
-        onOpenChange: vi.fn(),
-        onLogin: vi.fn(),
-        title: "تسجيل الدخول",
-      })
-    );
-    expect(LOGIN_DIALOG_DESCRIPTION).toBe(
-      "سجّل الدخول بحسابك في Manus لمتابعة استخدام أجزخانة وحفظ تقدمك بأمان."
-    );
-    expect(html).toBeDefined();
-  });
 
   it("renders the interactive app preview with timer, prayer, task and wird cards", () => {
     const html = renderToStaticMarkup(

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { appRouter } from "./routers";
 import { createContext } from "./_core/context";
-import { sdk } from "./_core/sdk";
+import { createSessionToken } from "./_core/session";
 import { COOKIE_NAME } from "@shared/const";
 import { getDb, getUserByOpenId, upsertUser } from "./db";
 import {
@@ -33,7 +33,7 @@ async function createAuthenticatedCaller() {
     role: "user",
   });
 
-  const token = await sdk.createSessionToken(TEST_OPEN_ID, { name: "Ajzakhana E2E User" });
+  const token = await createSessionToken(TEST_OPEN_ID, { name: "Ajzakhana E2E User" });
   const req = { headers: { cookie: `${COOKIE_NAME}=${token}` } } as any;
   const res = { clearCookie: () => undefined } as any;
   const ctx = await createContext({ req, res, info: {} } as any);

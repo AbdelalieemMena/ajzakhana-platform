@@ -4,7 +4,7 @@ import { ownerAdminEmail } from "../../shared/rootAdmin.js";
 import * as db from "../db.js";
 import { getSessionCookieOptions } from "./cookies.js";
 import { ENV } from "./env.js";
-import { sdk } from "./sdk.js";
+import { signSession } from "./session.js";
 
 export const LOCAL_OWNER_OPEN_ID = "ajzakhana-local-owner";
 export const LOCAL_APP_ID = "ajzakhana-local";
@@ -53,7 +53,7 @@ export async function completeLocalOwnerLogin(req: Request, res: Response) {
     lastSignedIn: new Date(),
   });
 
-  const sessionToken = await sdk.signSession(
+  const sessionToken = await signSession(
     {
       openId: LOCAL_OWNER_OPEN_ID,
       appId: ENV.appId || LOCAL_APP_ID,

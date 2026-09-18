@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { notifyOwner } from "./notification.js";
 import { adminProcedure, publicProcedure, router } from "./trpc.js";
 
 export const systemRouter = router({
@@ -13,17 +12,7 @@ export const systemRouter = router({
       ok: true,
     })),
 
-  notifyOwner: adminProcedure
-    .input(
-      z.object({
-        title: z.string().min(1, "title is required"),
-        content: z.string().min(1, "content is required"),
-      })
-    )
-    .mutation(async ({ input }) => {
-      const delivered = await notifyOwner(input);
-      return {
-        success: delivered,
-      } as const;
-    }),
+  // notifyOwner is gone with the provider that delivered it. There is no mail or
+  // push channel in scope (NFR-CST-01), so the operator reads the dashboard
+  // rather than being pushed to.
 });

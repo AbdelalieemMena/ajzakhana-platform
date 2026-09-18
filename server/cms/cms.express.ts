@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { CMS_PAGES } from "../../shared/cmsCatalog.js";
 import { cmsAdminEmail, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants.js";
 import { signCmsSession, verifyCmsPassword, resolveCmsOperator } from "./cms.auth.js";
-import { sdk } from "../_core/sdk.js";
+import { authenticateRequest } from "../_core/session.js";
 import {
   readCmsAnalytics,
   readCmsCatalog,
@@ -38,7 +38,7 @@ async function requireCmsAdmin(req: Request, res: Response) {
   const cookies = readCookies(req.headers.cookie);
   let appUser = null;
   try {
-    appUser = await sdk.authenticateRequest(req);
+    appUser = await authenticateRequest(req);
   } catch {
     /* CMS password cookie can still open the studio */
   }

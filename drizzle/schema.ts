@@ -13,10 +13,17 @@ export const users = pgTable("users", {
    * Use this for relations between tables.
    */
   id: serial("id").primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
+  /**
+   * Stable public identifier for the account, and the subject of the session
+   * token. Generated locally at sign-up; it long predates password login and is
+   * kept because every session and lookup is keyed on it.
+   */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
+  /** Sign-in identity. Unique when present. */
   email: varchar("email", { length: 320 }),
+  /** bcrypt hash. Null for accounts that predate password sign-in. */
+  passwordHash: varchar("passwordHash", { length: 255 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: varchar("role", { length: 9 }).$type<"user" | "admin">().default("user").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -27,6 +34,7 @@ export const users = pgTable("users", {
   index("users_createdAt_idx").on(table.createdAt),
   index("users_lastSignedIn_idx").on(table.lastSignedIn),
   index("users_referredByShareToken_idx").on(table.referredByShareToken),
+  uniqueIndex("users_email_unique").on(table.email),
 ]);
 
 export type User = typeof users.$inferSelect;

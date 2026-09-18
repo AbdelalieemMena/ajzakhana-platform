@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { appRouter } from "./routers";
 import { createContext } from "./_core/context";
-import { sdk } from "./_core/sdk";
+import { createSessionToken } from "./_core/session";
 import { COOKIE_NAME } from "@shared/const";
 import { getDb, getUserByOpenId, upsertUser } from "./db";
 import { users } from "../drizzle/schema";
@@ -15,7 +15,7 @@ const hasDatabase = hasPostgresDatabase();
 
 async function callerFor(openId: string) {
   await upsertUser({ openId, name: openId, email: `${openId}@example.test`, loginMethod: "e2e", role: "user" });
-  const token = await sdk.createSessionToken(openId, { name: openId });
+  const token = await createSessionToken(openId, { name: openId });
   const ctx = await createContext({
     req: { headers: { cookie: `${COOKIE_NAME}=${token}` } } as any,
     res: {} as any,

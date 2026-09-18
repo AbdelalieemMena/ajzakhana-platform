@@ -28,6 +28,7 @@ const Analytics = lazy(() => import("./pages/Analytics"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AnNawawi = lazy(() => import("./pages/AnNawawi"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Login = lazy(() => import("@/pages/Login"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Studio = lazy(() => import("./pages/Studio"));
 const CmsSeo = lazy(() => import("@/components/CmsSeo"));
@@ -201,6 +202,7 @@ function Router() {
         <Route path={"/nawawi"} component={AnNawawi} />
         <Route path={"/admin/:section"} component={AdminDashboard} />
         <Route path={"/admin"} component={AdminDashboard} />
+        <Route path={"/login"} component={Login} />
         <Route path={"/pricing"} component={Pricing} />
         <Route path={"/privacy"} component={Privacy} />
         <Route

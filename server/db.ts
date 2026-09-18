@@ -112,6 +112,47 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 }
 
+export async function getUserByEmail(email: string) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get user by email: database not available");
+    return undefined;
+  }
+  const result = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+// Sign-up. Unlike upsertUser this throws when the database is unavailable: a
+// registration that quietly did nothing would hand out a session for an account
+// that does not exist.
+export async function createPasswordUser(input: {
+  openId: string;
+  email: string;
+  name: string;
+  passwordHash: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const now = new Date();
+  await db.insert(users).values({
+    openId: input.openId,
+    email: input.email,
+    name: input.name,
+    passwordHash: input.passwordHash,
+    loginMethod: "password",
+    // An owner email is an operator from the first sign-in, exactly as it was
+    // under the previous provider.
+    role: resolvePersistedRole({ requestedRole: "user", email: input.email }),
+    lastSignedIn: now,
+  });
+}
+
+export async function touchLastSignedIn(openId: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.openId, openId));
+}
+
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) {
