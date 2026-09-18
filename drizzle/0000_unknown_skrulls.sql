@@ -29,7 +29,8 @@ CREATE TABLE "academic_terms" (
 	"endsAt" timestamp NOT NULL,
 	"isCurrent" boolean DEFAULT false NOT NULL,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
-	"updatedAt" timestamp DEFAULT now() NOT NULL
+	"updatedAt" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "academic_terms_id_user_unique" UNIQUE("id","userId")
 );
 --> statement-breakpoint
 CREATE TABLE "achievement_shares" (
@@ -347,7 +348,8 @@ CREATE TABLE "subjects" (
 	"termId" integer,
 	"title" varchar(160) NOT NULL,
 	"color" varchar(20) DEFAULT '#8e607c' NOT NULL,
-	"createdAt" timestamp DEFAULT now() NOT NULL
+	"createdAt" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "subjects_id_user_unique" UNIQUE("id","userId")
 );
 --> statement-breakpoint
 CREATE TABLE "subscription_orders" (
@@ -467,7 +469,6 @@ ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_userId_users_id_fk" FO
 CREATE INDEX "academic_exams_subject_date_idx" ON "academic_exams" USING btree ("subjectId","scheduledFor");--> statement-breakpoint
 CREATE UNIQUE INDEX "academic_profiles_user_unique" ON "academic_profiles" USING btree ("userId");--> statement-breakpoint
 CREATE INDEX "academic_terms_user_idx" ON "academic_terms" USING btree ("userId");--> statement-breakpoint
-CREATE UNIQUE INDEX "academic_terms_id_user_unique" ON "academic_terms" USING btree ("id","userId");--> statement-breakpoint
 CREATE UNIQUE INDEX "achievement_share_user_achievement_unique" ON "achievement_shares" USING btree ("userId","achievementId");--> statement-breakpoint
 CREATE INDEX "achievement_share_visibility_idx" ON "achievement_shares" USING btree ("visibility");--> statement-breakpoint
 CREATE INDEX "business_audit_actor_created_idx" ON "business_audit_logs" USING btree ("actorUserId","createdAt");--> statement-breakpoint
@@ -509,7 +510,6 @@ CREATE INDEX "study_rooms_subject_idx" ON "study_rooms" USING btree ("subjectId"
 CREATE INDEX "subject_items_subject_idx" ON "subject_items" USING btree ("subjectId");--> statement-breakpoint
 CREATE INDEX "subjects_user_idx" ON "subjects" USING btree ("userId");--> statement-breakpoint
 CREATE INDEX "subjects_term_idx" ON "subjects" USING btree ("termId");--> statement-breakpoint
-CREATE UNIQUE INDEX "subjects_id_user_unique" ON "subjects" USING btree ("id","userId");--> statement-breakpoint
 CREATE INDEX "subscription_orders_user_status_idx" ON "subscription_orders" USING btree ("userId","status");--> statement-breakpoint
 CREATE INDEX "subscription_orders_status_created_idx" ON "subscription_orders" USING btree ("status","createdAt");--> statement-breakpoint
 CREATE INDEX "user_access_grants_user_expiry_idx" ON "user_access_grants" USING btree ("userId","expiresAt");--> statement-breakpoint

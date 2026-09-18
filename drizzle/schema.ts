@@ -1,6 +1,6 @@
 // Postgres (Neon). Converted from MySQL: see docs/features/FEATURES.md for the
 // notes on enums, identity columns and updatedAt.
-import { boolean, foreignKey, index, integer, pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, foreignKey, index, integer, pgTable, serial, text, timestamp, unique, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 /**
  * Core user table backing auth flow.
@@ -85,7 +85,7 @@ export const academicTerms = pgTable("academic_terms", {
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => [
   index("academic_terms_user_idx").on(table.userId),
-  uniqueIndex("academic_terms_id_user_unique").on(table.id, table.userId),
+  unique("academic_terms_id_user_unique").on(table.id, table.userId),
 ]);
 
 export const subjects = pgTable("subjects", {
@@ -98,7 +98,7 @@ export const subjects = pgTable("subjects", {
 }, (table) => [
   index("subjects_user_idx").on(table.userId),
   index("subjects_term_idx").on(table.termId),
-  uniqueIndex("subjects_id_user_unique").on(table.id, table.userId),
+  unique("subjects_id_user_unique").on(table.id, table.userId),
   foreignKey({ columns: [table.termId, table.userId], foreignColumns: [academicTerms.id, academicTerms.userId], name: "subjects_term_owner_fk" }),
 ]);
 
