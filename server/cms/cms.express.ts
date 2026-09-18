@@ -1,9 +1,9 @@
 import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
-import { CMS_PAGES } from "../../shared/cmsCatalog";
-import { CMS_ADMIN_EMAIL, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants";
-import { signCmsSession, verifyCmsPassword, resolveCmsOperator } from "./cms.auth";
-import { sdk } from "../_core/sdk";
+import { CMS_PAGES } from "../../shared/cmsCatalog.js";
+import { CMS_ADMIN_EMAIL, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants.js";
+import { signCmsSession, verifyCmsPassword, resolveCmsOperator } from "./cms.auth.js";
+import { sdk } from "../_core/sdk.js";
 import {
   readCmsAnalytics,
   readCmsCatalog,
@@ -11,8 +11,8 @@ import {
   recordCmsView,
   saveCmsFields,
   saveCmsSeo,
-} from "./cms.store";
-import { toPublicCmsPage } from "../../shared/cmsMerge";
+} from "./cms.store.js";
+import { toPublicCmsPage } from "../../shared/cmsMerge.js";
 
 function readCookies(header?: string) {
   const out: Record<string, string> = {};

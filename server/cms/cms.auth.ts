@@ -1,13 +1,13 @@
 import { compare } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { ENV } from "../_core/env";
-import { canAccessAdmin } from "../../shared/rootAdmin";
+import { ENV } from "../_core/env.js";
+import { canAccessAdmin } from "../../shared/rootAdmin.js";
 import {
   CMS_ADMIN_EMAIL,
   LOCAL_CMS_PASSWORD,
   cmsPasswordFromEnv,
   cmsPasswordHashFromEnv,
-} from "./cms.constants";
+} from "./cms.constants.js";
 
 export type CmsOperator = { email: string; role: "super-admin" };
 

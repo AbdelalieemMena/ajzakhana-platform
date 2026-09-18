@@ -21,7 +21,7 @@ import {
   studyRoomBoardPages,
   studyRoomBoardPresence,
   users,
-} from "../drizzle/schema";
+} from "../drizzle/schema.js";
 import {
   appendMeetingNotesBlock,
   canManageRoomBoardTree,
@@ -34,10 +34,10 @@ import {
   ROOM_BOARD_PRESENCE_MS,
   sanitizeRoomBoardBlocks,
   type RoomBoardBlock,
-} from "../shared/roomBoard";
-import { getDb, getNotificationPreference } from "./db";
-import { ACHIEVEMENT_DEFINITIONS } from "../shared/achievements";
-import { attachLectureFocus } from "../shared/lectureProgress";
+} from "../shared/roomBoard.js";
+import { getDb, getNotificationPreference } from "./db.js";
+import { ACHIEVEMENT_DEFINITIONS } from "../shared/achievements.js";
+import { attachLectureFocus } from "../shared/lectureProgress.js";
 
 const emptyWorship = (userId: number, dateKey: string) => ({
   id: 0,

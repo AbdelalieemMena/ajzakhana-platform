@@ -1,4 +1,4 @@
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME } from "../shared/const.js";
 import {
   getAcademicProfile,
   getNotificationPreference,
@@ -6,16 +6,16 @@ import {
   markReminderEventSeen,
   saveAcademicProfile,
   saveNotificationPreference,
-} from "./db";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
-import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { academicProfileInput, notificationPreferenceInput, reminderEventIdInput } from "./profile.validation";
+} from "./db.js";
+import { getSessionCookieOptions } from "./_core/cookies.js";
+import { systemRouter } from "./_core/systemRouter.js";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
+import { academicProfileInput, notificationPreferenceInput, reminderEventIdInput } from "./profile.validation.js";
 import { parse as parseCookie } from "cookie";
-import { syncUserReminderSchedule } from "./reminders";
-import { productRouter } from "./product.router";
-import { businessRouter } from "./business.router";
-import { getPrayerTimesByCity, getPrayerTimesByCoordinates } from "./prayer";
+import { syncUserReminderSchedule } from "./reminders.js";
+import { productRouter } from "./product.router.js";
+import { businessRouter } from "./business.router.js";
+import { getPrayerTimesByCity, getPrayerTimesByCoordinates } from "./prayer.js";
 import { z } from "zod";
 
 export const appRouter = router({

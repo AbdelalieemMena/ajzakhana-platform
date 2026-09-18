@@ -1,10 +1,10 @@
 import type { Express, Request, Response } from "express";
-import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
-import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin";
-import * as db from "../db";
-import { getSessionCookieOptions } from "./cookies";
-import { ENV } from "./env";
-import { sdk } from "./sdk";
+import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const.js";
+import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin.js";
+import * as db from "../db.js";
+import { getSessionCookieOptions } from "./cookies.js";
+import { ENV } from "./env.js";
+import { sdk } from "./sdk.js";
 
 export const LOCAL_OWNER_OPEN_ID = "ajzakhana-local-owner";
 export const LOCAL_APP_ID = "ajzakhana-local";

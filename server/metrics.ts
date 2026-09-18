@@ -8,9 +8,9 @@ import {
   subscriptionOrders,
   userAccessGrants,
   users,
-} from "../drizzle/schema";
-import { FUNNEL_TARGETS, REVIEW_LATENCY_TARGET_HOURS } from "../shared/successCriteria";
-import { getDb } from "./db";
+} from "../drizzle/schema.js";
+import { FUNNEL_TARGETS, REVIEW_LATENCY_TARGET_HOURS } from "../shared/successCriteria.js";
+import { getDb } from "./db.js";
 
 export type MetricWindow = { from: Date; to: Date; label: string };
 

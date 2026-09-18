@@ -1,4 +1,4 @@
-import { CMS_PAGES, getCmsPage, type CmsPageDefinition } from "./cmsCatalog";
+import { CMS_PAGES, getCmsPage, type CmsPageDefinition } from "./cmsCatalog.js";
 
 export type CmsFieldState = {
   key: string;

@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { canAccessAdmin } from "../shared/rootAdmin";
-import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { canAccessAdmin } from "../shared/rootAdmin.js";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import {
   exportLaunchNoticeAudience,
   getMyOrganization,
@@ -21,7 +21,7 @@ import {
   isRootAdmin,
   setAdminRole,
   submitSubscriptionOrder,
-} from "./business.db";
+} from "./business.db.js";
 import {
   accessGrantInput,
   adminUserListInput,
@@ -34,8 +34,8 @@ import {
   revokeAccessInput,
   adminRoleInput,
   reviewOrderInput,
-} from "./product.validation";
-import { loadOperatorMetrics } from "./metrics";
+} from "./product.validation.js";
+import { loadOperatorMetrics } from "./metrics.js";
 import { z } from "zod";
 
 const ownerAdminProcedure = adminProcedure.use(({ ctx, next }) => {

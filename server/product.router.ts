@@ -1,9 +1,9 @@
-import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import { TRPCError } from "@trpc/server";
-import { userHasRoomAccess } from "./business.db";
-import { ROOM_PAYWALL_MESSAGE } from "./saas";
-import { getQuranWird } from "./quran";
-import { getHisnChapter, listHisnChapters } from "./hisnAlMuslim";
+import { userHasRoomAccess } from "./business.db.js";
+import { ROOM_PAYWALL_MESSAGE } from "./saas.js";
+import { getQuranWird } from "./quran.js";
+import { getHisnChapter, listHisnChapters } from "./hisnAlMuslim.js";
 import {
   addDailyTask,
   chooseRestActivity,
@@ -64,7 +64,7 @@ import {
   touchRoomBoardPresence,
   listRoomBoardPresence,
   listRoomRoster,
-} from "./product.db";
+} from "./product.db.js";
 import {
   getUnreadRoomNotificationEvents,
   markRoomNotificationEventSeen,
@@ -72,7 +72,7 @@ import {
   upsertAchievementShare,
   getPublicAchievementShare,
   isAchievementUnlocked,
-} from "./db";
+} from "./db.js";
 import {
   canvasCardIdInput,
   canvasCardInput,
@@ -113,7 +113,7 @@ import {
   studyRoomBoardPresenceInput,
   taskIdInput,
   worshipInput,
-} from "./product.validation";
+} from "./product.validation.js";
 
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
   const allowed = await userHasRoomAccess(ctx.user.id, ctx.user.role);

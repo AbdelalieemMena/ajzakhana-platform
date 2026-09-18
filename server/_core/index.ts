@@ -1,8 +1,8 @@
 import "dotenv/config";
 import { createServer } from "http";
 import net from "net";
-import { createApp } from "./app";
-import { ENV } from "./env";
+import { createApp } from "./app.js";
+import { ENV } from "./env.js";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -33,7 +33,7 @@ async function startServer() {
   const port = await findAvailablePort(preferredPort);
 
   if (process.env.NODE_ENV === "development") {
-    const { setupVite } = await import("./vite");
+    const { setupVite } = await import("./vite.js");
     await setupVite(app, server, port);
   }
 

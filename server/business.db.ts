@@ -10,9 +10,9 @@ import {
   subscriptionOrders,
   userAccessGrants,
   users,
-} from "../drizzle/schema";
-import { getDb } from "./db";
-import { isRootAdmin } from "../shared/rootAdmin";
+} from "../drizzle/schema.js";
+import { getDb } from "./db.js";
+import { isRootAdmin } from "../shared/rootAdmin.js";
 import {
   applyDiscountAmount,
   applyLaunchPricing,
@@ -25,9 +25,9 @@ import {
   isDiscountWindowOpen,
   isRoomsGracePeriod,
   ORG_SEAT_LIMIT,
-} from "./saas";
+} from "./saas.js";
 
-export { ROOT_ADMIN_EMAIL, isRootAdmin } from "../shared/rootAdmin";
+export { ROOT_ADMIN_EMAIL, isRootAdmin } from "../shared/rootAdmin.js";
 
 export const PAYMENT_METHOD_DEFAULTS = [
   {

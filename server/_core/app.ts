@@ -7,25 +7,25 @@ import express, {
   type Response,
 } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
-import { registerLocalOwnerLogin } from "./localOwnerLogin";
-import { registerStorageProxy } from "./storageProxy";
-import { appRouter } from "../routers";
-import { createContext } from "./context";
-import { serveStatic } from "./static";
-import { processScheduledReminder } from "../reminders";
+import { registerOAuthRoutes } from "./oauth.js";
+import { registerLocalOwnerLogin } from "./localOwnerLogin.js";
+import { registerStorageProxy } from "./storageProxy.js";
+import { appRouter } from "../routers.js";
+import { createContext } from "./context.js";
+import { serveStatic } from "./static.js";
+import { processScheduledReminder } from "../reminders.js";
 import {
   createObservabilityMiddleware,
   registerHealthRoute,
-} from "./observability";
-import { registerCms } from "../cms/cms.bootstrap";
+} from "./observability.js";
+import { registerCms } from "../cms/cms.bootstrap.js";
 import {
   consumeRateLimit,
   rateLimitScope,
   readLimitEnv,
   SECURITY_HEADERS,
   type RateBucket,
-} from "../httpLimits";
+} from "../httpLimits.js";
 
 function attachSpaFallback(app: express.Express) {
   const candidates = [

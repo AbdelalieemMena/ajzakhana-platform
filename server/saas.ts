@@ -1,6 +1,6 @@
-import { ORG_SEAT_LIMIT } from "../shared/saasPlans";
+import { ORG_SEAT_LIMIT } from "../shared/saasPlans.js";
 
-export { DEFAULT_SAAS_PLANS, ORG_SEAT_LIMIT, organizationPerSeatCents, organizationSeatSavingsPercent, shouldShowNovemberBanner } from "../shared/saasPlans";
+export { DEFAULT_SAAS_PLANS, ORG_SEAT_LIMIT, organizationPerSeatCents, organizationSeatSavingsPercent, shouldShowNovemberBanner } from "../shared/saasPlans.js";
 
 export const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
 export const ROOMS_PAID_STARTS_AT = new Date(ROOMS_PAID_STARTS_AT_ISO);

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { parse as parseCookie } from "cookie";
-import { COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME } from "../shared/const.js";
 import {
   createReminderEvent,
   createAcademicReminderEvents,
@@ -8,10 +8,10 @@ import {
   getUnreadReminderEvents,
   markReminderEventSeen,
   setNotificationScheduleUid,
-} from "./db";
-import { createHeartbeatJob, deleteHeartbeatJob, updateHeartbeatJob } from "./_core/heartbeat";
-import { sdk } from "./_core/sdk";
-import { getPrayerTimesByCity } from "./prayer";
+} from "./db.js";
+import { createHeartbeatJob, deleteHeartbeatJob, updateHeartbeatJob } from "./_core/heartbeat.js";
+import { sdk } from "./_core/sdk.js";
+import { getPrayerTimesByCity } from "./prayer.js";
 
 const REMINDER_PATH = "/api/scheduled/reminders";
 

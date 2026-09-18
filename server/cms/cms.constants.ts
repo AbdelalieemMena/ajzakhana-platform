@@ -1,4 +1,4 @@
-import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin";
+import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin.js";
 
 export const CMS_COOKIE = "ajzakhana_cms";
 export const CMS_VISITOR_COOKIE = "ajzakhana_vid";

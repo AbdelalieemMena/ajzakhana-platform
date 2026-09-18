@@ -1,9 +1,9 @@
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
-import { getAchievementDefinition, toPublicAchievementShare } from "../shared/achievements";
-import { resolvePersistedRole } from "../shared/rootAdmin";
+import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema.js";
+import { ENV } from './_core/env.js';
+import { getAchievementDefinition, toPublicAchievementShare } from "../shared/achievements.js";
+import { resolvePersistedRole } from "../shared/rootAdmin.js";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 

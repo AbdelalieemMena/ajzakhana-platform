@@ -1,0 +1,19 @@
+{
+  "//": "Production server graph only. NodeNext makes TypeScript reject extensionless relative imports at build time instead of letting Node's ESM loader fail at runtime on Vercel. No baseUrl/paths on purpose: bare aliases like @shared/* are not resolvable by Node either.",
+  "include": ["server.ts", "server/**/*.ts", "shared/**/*.ts", "drizzle/*.ts"],
+  "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "lib": ["esnext"],
+    "strict": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  }
+}

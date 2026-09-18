@@ -1,8 +1,8 @@
 import { count, desc, eq, gte, like, not, and, sql } from "drizzle-orm";
-import { cmsFieldOverrides, cmsPageSeo, cmsPageViews } from "../../drizzle/schema";
-import { listCmsPages, mergeCmsPage } from "../../shared/cmsMerge";
-import { isOperatorPath } from "../../shared/operator";
-import { getDb } from "../db";
+import { cmsFieldOverrides, cmsPageSeo, cmsPageViews } from "../../drizzle/schema.js";
+import { listCmsPages, mergeCmsPage } from "../../shared/cmsMerge.js";
+import { isOperatorPath } from "../../shared/operator.js";
+import { getDb } from "../db.js";
 
 export async function readCmsPage(pageKey: string) {
   const db = await getDb();
