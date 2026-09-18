@@ -168,6 +168,7 @@ node node_modules\pnpm\bin\pnpm.cjs test
 
 | إن أردت | اقرأ |
 | --- | --- |
+| تعريف المشروع كاملًا (مادة العرض والمسابقات) | `docs/ABOUT.md` |
 | جرد الفيتشرز الحالي (مرجع الـ PRD والتدقيق) | `docs/features/FEATURES.md` |
 | منتج الغرف كـ SaaS | `docs/prd/AJZAKHANA_SAAS_PRD.md` |
 | القاعدة والاستضافة | `docs/operations/MYSQL_DATABASE_SETUP.md` |
