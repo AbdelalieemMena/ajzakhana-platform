@@ -27,7 +27,7 @@ import {
   ORG_SEAT_LIMIT,
 } from "./saas.js";
 
-export { ROOT_ADMIN_EMAIL, isRootAdmin } from "../shared/rootAdmin.js";
+export { ownerAdminEmail, isRootAdmin } from "../shared/rootAdmin.js";
 
 export const PAYMENT_METHOD_DEFAULTS = [
   {

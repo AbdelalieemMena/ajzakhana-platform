@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const.js";
-import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin.js";
+import { ownerAdminEmail } from "../../shared/rootAdmin.js";
 import * as db from "../db.js";
 import { getSessionCookieOptions } from "./cookies.js";
 import { ENV } from "./env.js";
@@ -47,7 +47,7 @@ export async function completeLocalOwnerLogin(req: Request, res: Response) {
   await db.upsertUser({
     openId: LOCAL_OWNER_OPEN_ID,
     name: LOCAL_OWNER_NAME,
-    email: ROOT_ADMIN_EMAIL,
+    email: ownerAdminEmail(),
     loginMethod: "local",
     role: "admin",
     lastSignedIn: new Date(),

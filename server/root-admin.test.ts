@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  ROOT_ADMIN_EMAIL,
-  ROOT_ADMIN_EMAILS,
   canAccessAdmin,
   isRootAdmin,
+  ownerAdminEmail,
   resolvePersistedRole,
+  rootAdminEmails,
 } from "../shared/rootAdmin";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
@@ -15,7 +15,7 @@ function contextFor(user: Partial<NonNullable<TrpcContext["user"]>>): TrpcContex
     user: {
       id: 1,
       openId: "root-admin-test",
-      email: ROOT_ADMIN_EMAIL,
+      email: ownerAdminEmail(),
       name: "Root",
       loginMethod: "test",
       role: "user",
@@ -29,33 +29,63 @@ function contextFor(user: Partial<NonNullable<TrpcContext["user"]>>): TrpcContex
   };
 }
 
+function withRoster(value: string, run: () => void) {
+  const previous = process.env.ROOT_ADMIN_EMAILS;
+  process.env.ROOT_ADMIN_EMAILS = value;
+  try {
+    run();
+  } finally {
+    if (previous === undefined) delete process.env.ROOT_ADMIN_EMAILS;
+    else process.env.ROOT_ADMIN_EMAILS = previous;
+  }
+}
+
 describe("root admin", () => {
-  it("treats both owner emails as super admins, and nobody else", () => {
-    expect(isRootAdmin({ email: "ABMENA333@GMAIL.COM" })).toBe(true);
-    expect(isRootAdmin({ email: " abmena333@gmail.com " })).toBe(true);
-    expect(isRootAdmin({ email: "MennaAbdelmohsen3684@Gmail.com" })).toBe(true);
-    expect(isRootAdmin({ email: " mennaabdelmohsen3684@gmail.com " })).toBe(true);
-    expect(isRootAdmin({ email: "someone@example.com" })).toBe(false);
-    // An empty or missing email must never satisfy the gate.
-    expect(isRootAdmin({ email: "" })).toBe(false);
-    expect(isRootAdmin({ email: null })).toBe(false);
-    expect(isRootAdmin(null)).toBe(false);
-    for (const email of ROOT_ADMIN_EMAILS) {
+  it("reads the roster from ROOT_ADMIN_EMAILS, case and space insensitive", () => {
+    withRoster(" Owner@Example.COM , partner@example.com ", () => {
+      expect(rootAdminEmails()).toEqual(["owner@example.com", "partner@example.com"]);
+      expect(isRootAdmin({ email: "OWNER@EXAMPLE.COM" })).toBe(true);
+      expect(isRootAdmin({ email: " partner@example.com " })).toBe(true);
+      expect(isRootAdmin({ email: "someone@example.com" })).toBe(false);
+    });
+  });
+
+  it("grants every address on the roster, and nobody else", () => {
+    for (const email of rootAdminEmails()) {
+      expect(isRootAdmin({ email })).toBe(true);
       expect(canAccessAdmin({ role: "user", email })).toBe(true);
     }
     expect(canAccessAdmin({ role: "admin", email: "staff@example.com" })).toBe(true);
     expect(canAccessAdmin({ role: "user", email: "staff@example.com" })).toBe(false);
   });
 
-  it("keeps the single-identity paths on the owner address", () => {
-    // The CMS password login and the loopback owner login both sign in as one
-    // fixed address, so adding a second super admin must not move it.
-    expect(ROOT_ADMIN_EMAIL).toBe("abmena333@gmail.com");
-    expect(ROOT_ADMIN_EMAILS[0]).toBe(ROOT_ADMIN_EMAIL);
+  it("never lets a blank or missing email satisfy the gate", () => {
+    expect(isRootAdmin({ email: "" })).toBe(false);
+    expect(isRootAdmin({ email: "   " })).toBe(false);
+    expect(isRootAdmin({ email: null })).toBe(false);
+    expect(isRootAdmin(null)).toBe(false);
+    // The dangerous case: an unset roster must not turn "" into a super admin.
+    withRoster("", () => {
+      expect(rootAdminEmails()).toEqual([]);
+      expect(ownerAdminEmail()).toBe("");
+      expect(isRootAdmin({ email: "" })).toBe(false);
+      expect(isRootAdmin({ email: "anyone@example.com" })).toBe(false);
+      // A stored admin role still works, which is what keeps the client and
+      // already-signed-in operators going when the variable is missing.
+      expect(canAccessAdmin({ role: "admin", email: "staff@example.com" })).toBe(true);
+    });
   });
 
-  it("persists admin for either owner email even if a user role is requested", () => {
-    for (const email of ROOT_ADMIN_EMAILS) {
+  it("keeps the single-identity paths on the first roster entry", () => {
+    // The studio password login and the loopback owner login sign in as one
+    // fixed address, so it must track the roster's first entry.
+    withRoster("first@example.com,second@example.com", () => {
+      expect(ownerAdminEmail()).toBe("first@example.com");
+    });
+  });
+
+  it("persists admin for every roster address even if a user role is requested", () => {
+    for (const email of rootAdminEmails()) {
       expect(resolvePersistedRole({ requestedRole: "user", email })).toBe("admin");
     }
     expect(
@@ -76,7 +106,7 @@ describe("root admin", () => {
 
   it("lets the root email through the admin gate before the role is stored", async () => {
     try {
-      await appRouter.createCaller(contextFor({ role: "user", email: ROOT_ADMIN_EMAIL })).business.admin.overview();
+      await appRouter.createCaller(contextFor({ role: "user", email: ownerAdminEmail() })).business.admin.overview();
     } catch (error) {
       expect(error).not.toMatchObject({ code: "FORBIDDEN" });
     }

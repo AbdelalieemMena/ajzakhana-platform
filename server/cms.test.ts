@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CMS_PAGES, getCmsDefault } from "../shared/cmsCatalog";
 import { mergeCmsPage, toPublicCmsPage } from "../shared/cmsMerge";
 import { verifyCmsPassword } from "./cms/cms.auth";
-import { CMS_ADMIN_EMAIL, LOCAL_CMS_PASSWORD } from "./cms/cms.constants";
+import { cmsAdminEmail, LOCAL_CMS_PASSWORD } from "./cms/cms.constants";
 import { normalizeCmsViewPath, shouldRecordCmsView } from "./cms/cms.store";
 
 describe("cms studio", () => {
@@ -23,9 +23,12 @@ describe("cms studio", () => {
   });
 
   it("accepts only the super admin email and studio password", async () => {
-    expect(await verifyCmsPassword(CMS_ADMIN_EMAIL, LOCAL_CMS_PASSWORD)).toBe(true);
+    expect(await verifyCmsPassword(cmsAdminEmail(), LOCAL_CMS_PASSWORD)).toBe(true);
     expect(await verifyCmsPassword("someone@example.com", LOCAL_CMS_PASSWORD)).toBe(false);
-    expect(await verifyCmsPassword(CMS_ADMIN_EMAIL, "wrong")).toBe(false);
+    expect(await verifyCmsPassword(cmsAdminEmail(), "wrong")).toBe(false);
+    // A blank submission must not satisfy the gate when no roster is set.
+    expect(await verifyCmsPassword("", LOCAL_CMS_PASSWORD)).toBe(false);
+    expect(await verifyCmsPassword("   ", LOCAL_CMS_PASSWORD)).toBe(false);
   });
 
   it("treats the app super admin session as a studio operator", async () => {
@@ -34,7 +37,7 @@ describe("cms studio", () => {
       email: "staff@example.com",
       role: "super-admin",
     });
-    expect(operatorFromAppUser({ role: "user", email: CMS_ADMIN_EMAIL })?.email).toBe(CMS_ADMIN_EMAIL);
+    expect(operatorFromAppUser({ role: "user", email: cmsAdminEmail() })?.email).toBe(cmsAdminEmail());
     expect(operatorFromAppUser({ role: "user", email: "student@example.com" })).toBeNull();
   });
 

@@ -73,7 +73,9 @@ export default function Studio() {
 }
 
 function StudioLogin({ onReady }: { onReady: (user: StudioUser) => void }) {
-  const [email, setEmail] = useState("abmena333@gmail.com");
+  // Not prefilled: the owner address is configuration on the server, and
+  // hardcoding it here would ship it in the public client bundle.
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -101,6 +103,8 @@ function StudioLogin({ onReady }: { onReady: (user: StudioUser) => void }) {
             <input
               value={email}
               onChange={event => setEmail(event.target.value)}
+              type="email"
+              placeholder="بريد المشرف"
               className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
               autoComplete="username"
             />

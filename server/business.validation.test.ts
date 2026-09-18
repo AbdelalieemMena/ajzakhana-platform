@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { accessGrantInput, adminRoleInput, businessDiscountInput, businessPlanInput, unifiedSettingsInput } from "./product.validation";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
-import { isAccessGrantActive, isRootAdmin, PAYMENT_METHOD_DEFAULTS, ROOT_ADMIN_EMAIL } from "./business.db";
+import { isAccessGrantActive, isRootAdmin, ownerAdminEmail, PAYMENT_METHOD_DEFAULTS } from "./business.db";
 
 describe("business validation", () => {
   it("accepts a bounded plan price and duration", () => {
@@ -52,9 +52,10 @@ describe("business authorization and payment readiness", () => {
     expect(isAccessGrantActive({ startsAt: new Date("2026-08-23T11:00:00.000Z"), expiresAt: new Date("2026-08-23T13:00:00.000Z"), isRevoked: true }, now)).toBe(false);
   });
 
-  it("recognizes only the configured root admin email", () => {
-    expect(ROOT_ADMIN_EMAIL).toBe("abmena333@gmail.com");
-    expect(isRootAdmin({ email: "ABMENA333@GMAIL.COM" })).toBe(true);
+  it("recognizes only the configured root admin emails", () => {
+    const owner = ownerAdminEmail();
+    expect(owner).toBeTruthy();
+    expect(isRootAdmin({ email: owner.toUpperCase() })).toBe(true);
     expect(isRootAdmin({ email: "a.mena@dpc.consulting" })).toBe(false);
   });
 

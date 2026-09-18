@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { CMS_PAGES } from "../../shared/cmsCatalog.js";
-import { CMS_ADMIN_EMAIL, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants.js";
+import { cmsAdminEmail, CMS_COOKIE, CMS_VISITOR_COOKIE } from "./cms.constants.js";
 import { signCmsSession, verifyCmsPassword, resolveCmsOperator } from "./cms.auth.js";
 import { sdk } from "../_core/sdk.js";
 import {
@@ -58,7 +58,7 @@ export function createCmsRouter() {
       return;
     }
     res.cookie(CMS_COOKIE, await signCmsSession(), cookieOptions(req));
-    res.json({ email: CMS_ADMIN_EMAIL, role: "super-admin" });
+    res.json({ email: cmsAdminEmail(), role: "super-admin" });
   });
 
   router.post("/auth/logout", (req, res) => {

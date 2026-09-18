@@ -1,8 +1,11 @@
-import { ROOT_ADMIN_EMAIL } from "../../shared/rootAdmin.js";
+import { ownerAdminEmail } from "../../shared/rootAdmin.js";
 
 export const CMS_COOKIE = "ajzakhana_cms";
 export const CMS_VISITOR_COOKIE = "ajzakhana_vid";
-export const CMS_ADMIN_EMAIL = ROOT_ADMIN_EMAIL;
+// "" when no roster is configured. Callers must fail closed on that.
+export function cmsAdminEmail() {
+  return ownerAdminEmail();
+}
 export const LOCAL_CMS_PASSWORD = "Abmena333";
 
 export function cmsPasswordFromEnv() {

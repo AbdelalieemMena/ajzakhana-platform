@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "../_core/env.js";
 import { canAccessAdmin } from "../../shared/rootAdmin.js";
 import {
-  CMS_ADMIN_EMAIL,
+  cmsAdminEmail,
   LOCAL_CMS_PASSWORD,
   cmsPasswordFromEnv,
   cmsPasswordHashFromEnv,
@@ -13,7 +13,7 @@ export type CmsOperator = { email: string; role: "super-admin" };
 
 export function operatorFromAppUser(user?: { email?: string | null; role?: string | null } | null): CmsOperator | null {
   if (!user || !canAccessAdmin(user)) return null;
-  return { email: user.email?.trim() || CMS_ADMIN_EMAIL, role: "super-admin" };
+  return { email: user.email?.trim() || cmsAdminEmail(), role: "super-admin" };
 }
 
 export async function resolveCmsOperator(
@@ -31,7 +31,11 @@ function secret() {
 }
 
 export async function verifyCmsPassword(email: string, password: string) {
-  if (email.trim().toLowerCase() !== CMS_ADMIN_EMAIL) return false;
+  const owner = cmsAdminEmail();
+  // No roster configured means no password login, rather than a login that
+  // any blank email would satisfy.
+  if (!owner) return false;
+  if (email.trim().toLowerCase() !== owner) return false;
   const fromEnv = cmsPasswordFromEnv();
   if (fromEnv && password === fromEnv) return true;
   const hash = cmsPasswordHashFromEnv();
@@ -47,7 +51,7 @@ export async function verifyCmsPassword(email: string, password: string) {
 }
 
 export async function signCmsSession() {
-  return new SignJWT({ email: CMS_ADMIN_EMAIL, role: "super-admin" })
+  return new SignJWT({ email: cmsAdminEmail(), role: "super-admin" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setExpirationTime("30d")
     .sign(secret());
@@ -57,9 +61,11 @@ export async function readCmsSession(token?: string | null) {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
+    const owner = cmsAdminEmail();
+    if (!owner) return null;
     const email = typeof payload.email === "string" ? payload.email : "";
-    if (email.trim().toLowerCase() !== CMS_ADMIN_EMAIL) return null;
-    return { email: CMS_ADMIN_EMAIL, role: "super-admin" as const };
+    if (email.trim().toLowerCase() !== owner) return null;
+    return { email: owner, role: "super-admin" as const };
   } catch {
     return null;
   }
