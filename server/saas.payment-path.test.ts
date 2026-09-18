@@ -92,6 +92,7 @@ import {
   submitSubscriptionOrder,
 } from "./business.db";
 import Pricing from "../client/src/pages/Pricing";
+import { organizationSeatCopy, organizationSeatSavingsPercent } from "../shared/saasPlans";
 
 type Memory = NonNullable<typeof harness.memory>;
 
@@ -144,6 +145,13 @@ describe("saas payment path", () => {
     expect(html).toContain("٤٠٠");
     expect(html).toContain("١٨٠");
     expect(html).toContain("١٬٨٠٠");
+    // FR-GRW-04: the circle's per-seat saving has to be stated in words and
+    // derived from the plan prices, not left for the visitor to divide.
+    expect(html).toContain(organizationSeatCopy());
+    expect(organizationSeatCopy()).toContain("أوفر");
+    // Derived from the seeded plans (180/5 against 40), not written by hand.
+    expect(organizationSeatSavingsPercent()).toBe(10);
+    expect(organizationSeatCopy()).toContain("10٪");
     expect(html).toContain("حوّل… ثم أتمّ الباب");
     expect(html).toContain("InstaPay");
     expect(html).toContain("01154061733");
