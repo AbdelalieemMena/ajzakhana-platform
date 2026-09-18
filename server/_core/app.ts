@@ -27,22 +27,43 @@ import {
   type RateBucket,
 } from "../httpLimits.js";
 
+// On Vercel every request reaches this function; nothing else serves the client
+// build. So the function has to serve the assets itself, not just index.html.
 function attachSpaFallback(app: express.Express) {
   const candidates = [
-    path.resolve(process.cwd(), "public", "index.html"),
-    path.resolve(import.meta.dirname, "../../public/index.html"),
+    path.resolve(process.cwd(), "public"),
+    path.resolve(import.meta.dirname, "../../public"),
+    path.resolve(process.cwd(), "dist", "public"),
+    path.resolve(import.meta.dirname, "../..", "dist", "public"),
   ];
-  const indexHtml = candidates.find(candidate => fs.existsSync(candidate));
+  const clientDir = candidates.find(candidate =>
+    fs.existsSync(path.join(candidate, "index.html"))
+  );
+  if (clientDir) {
+    app.use(express.static(clientDir));
+  } else {
+    console.error(
+      `Could not find the client build in any of: ${candidates.join(", ")}`
+    );
+  }
   app.use((req, res, next) => {
     if (req.path.startsWith("/api")) {
       next();
       return;
     }
-    if (!indexHtml) {
+    // A path with a file extension that express.static did not serve is a
+    // missing asset, not a client route. Answering it with index.html hands the
+    // browser HTML where it expects JavaScript, so the bundle never executes and
+    // the page renders blank instead of showing an honest 404.
+    if (path.extname(req.path)) {
       next();
       return;
     }
-    res.sendFile(indexHtml);
+    if (!clientDir) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(clientDir, "index.html"));
   });
 }
 

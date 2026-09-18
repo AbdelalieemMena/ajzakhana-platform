@@ -10,6 +10,8 @@
 
 المستودع العام: [ajzakhana-platform](https://github.com/AbdelalieemMena/ajzakhana-platform) على فرع `main`.
 
+النشر الحي: `https://ajzakhana-platform.vercel.app` (Vercel، من `main`). يجب أن يكون إيميل author في الـ commit مربوطًا بحساب GitHub وإلا رفض Vercel النشر بصمت.
+
 ## ماذا يفعل المنتج
 
 | المساحة | مجانية؟ | ماذا يرى الطالب |
