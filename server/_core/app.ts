@@ -19,6 +19,7 @@ import {
   registerHealthRoute,
 } from "./observability.js";
 import { registerCms } from "../cms/cms.bootstrap.js";
+import { reportConfigProblemsAtBoot } from "./config.js";
 import {
   consumeRateLimit,
   rateLimitScope,
@@ -68,6 +69,11 @@ function attachSpaFallback(app: express.Express) {
 }
 
 export function createApp() {
+  // Runs for every entry point, so the hosted path cannot be the one that
+  // skips the check. See server/_core/config.ts for why this logs and does
+  // not throw.
+  reportConfigProblemsAtBoot();
+
   const app = express();
   const observability = createObservabilityMiddleware();
   const rateBuckets = new Map<string, RateBucket>();

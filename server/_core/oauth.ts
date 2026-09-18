@@ -69,6 +69,19 @@ export function registerOAuthRoutes(app: Express) {
         return;
       }
 
+      // upsertUser returns quietly when the database is unavailable, so without
+      // this the login would set a valid cookie for a user that was never
+      // stored: the browser looks signed in, every later request is rejected as
+      // "User not found", and an operator's admin promotion is silently lost.
+      const stored = await db.getUserByOpenId(userInfo.openId);
+      if (!stored) {
+        console.error("[Auth] Sign-in aborted: user could not be stored", {
+          openId: userInfo.openId,
+        });
+        res.status(503).json({ error: "تعذّر إتمام تسجيل الدخول الآن. حاول بعد قليل." });
+        return;
+      }
+
       const sessionToken = await sdk.createSessionToken(userInfo.openId, {
         name: userInfo.name || "",
         expiresInMs: ONE_YEAR_MS,

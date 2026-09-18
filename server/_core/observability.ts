@@ -1,3 +1,5 @@
+import { missingOperatorConfig, missingProductionConfig } from "./config.js";
+import { pingDb } from "../db.js";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 type RequestMetric = {
@@ -89,8 +91,22 @@ export function createObservabilityMiddleware(
   return { middleware, state };
 }
 
+// Reports readiness, not just liveness. It used to answer {"ok":true} while the
+// database was unreachable and login was impossible, which made a misconfigured
+// deployment look healthy. It names missing settings but never their values.
 export function registerHealthRoute(app: { get: (path: string, handler: RequestHandler) => unknown }) {
   app.get("/api/health", (_req: Request, res: Response) => {
-    res.status(200).json({ ok: true });
+    void (async () => {
+      const missing = missingProductionConfig().map(problem => problem.key);
+      const warnings = missingOperatorConfig().map(problem => problem.key);
+      const database = await pingDb();
+      const ok = missing.length === 0 && database !== "unreachable";
+      res.status(ok ? 200 : 503).json({
+        ok,
+        database,
+        ...(missing.length ? { missingConfig: missing } : {}),
+        ...(warnings.length ? { warnings } : {}),
+      });
+    })();
   });
 }

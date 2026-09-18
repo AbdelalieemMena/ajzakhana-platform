@@ -96,7 +96,22 @@ describe("serving the client build on Vercel", () => {
 
   it("leaves /api to the API", async () => {
     const res = await get("/api/health");
-    expect(res.status).toBe(200);
     expect(res.type).toBe("application/json");
+  });
+
+  it("reports readiness honestly instead of a bare ok", async () => {
+    // The old health route answered {"ok":true} with no database and no
+    // JWT_SECRET, so a deployment that could not serve a single signed-in user
+    // looked healthy. It must report the database and name what is missing.
+    const res = await get("/api/health");
+    const body = JSON.parse(res.body) as {
+      ok: boolean;
+      database: string;
+      missingConfig?: string[];
+    };
+    expect(["ok", "unreachable", "not-configured"]).toContain(body.database);
+    expect(typeof body.ok).toBe("boolean");
+    // Whatever it reports, it must never echo a secret back.
+    expect(res.body).not.toContain(process.env.JWT_SECRET ?? "@@no-secret@@");
   });
 });

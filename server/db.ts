@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema.js";
 import { ENV } from './_core/env.js';
@@ -18,6 +18,21 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+// Confirms the database actually answers, rather than that a URL was supplied.
+// Used by /api/health so an unreachable database is visible at a glance instead
+// of surfacing later as "Database unavailable" on one feature at a time.
+export async function pingDb(): Promise<"ok" | "unreachable" | "not-configured"> {
+  if (!process.env.DATABASE_URL?.trim()) return "not-configured";
+  try {
+    const db = await getDb();
+    if (!db) return "unreachable";
+    await db.execute(sql`select 1`);
+    return "ok";
+  } catch {
+    return "unreachable";
+  }
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {

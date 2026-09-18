@@ -1,4 +1,10 @@
+import { toast } from "sonner";
 import { OAUTH_STATE_COOKIE, encodeOAuthState } from "@shared/const";
+
+// Shown when the deployment has no OAuth settings, so the login button has
+// nowhere to send the visitor.
+export const LOGIN_UNAVAILABLE_MESSAGE =
+  "تسجيل الدخول غير متاح حاليًا. الإعداد لم يكتمل بعد، وسنفتحه قريبًا.";
 
 export { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 
@@ -16,6 +22,14 @@ export const startLogin = () => {
   const oauthPortalUrl = import.meta.env.VITE_OAUTH_PORTAL_URL;
   const appId = import.meta.env.VITE_APP_ID;
   if (!oauthPortalUrl || !appId) {
+    // The loopback owner login is a development convenience, and the server
+    // rightly answers 404 for it anywhere else. Sending a visitor there in
+    // production dropped them on raw JSON with no way back, so say what is
+    // actually wrong instead.
+    if (import.meta.env.PROD) {
+      toast.error(LOGIN_UNAVAILABLE_MESSAGE);
+      return;
+    }
     const path = window.location.pathname || "/today";
     const next = path.startsWith("/api") ? "/today" : path;
     window.location.href = `/api/dev/owner-login?next=${encodeURIComponent(next)}`;

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createServer } from "http";
 import net from "net";
 import { createApp } from "./app.js";
+import { describeConfigProblems, missingProductionConfig } from "./config.js";
 import { ENV } from "./env.js";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -24,8 +25,9 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 }
 
 async function startServer() {
-  if (ENV.isProduction && !ENV.cookieSecret.trim()) {
-    throw new Error("JWT_SECRET is required in production");
+  const problems = missingProductionConfig();
+  if (problems.length) {
+    throw new Error(`Missing required production settings: ${describeConfigProblems(problems)}`);
   }
   const app = createApp();
   const server = createServer(app);
