@@ -90,7 +90,7 @@
         │  tRPC
 الخادم (Express)
         │  Drizzle
-MySQL على Railway
+Postgres على Neon
 ```
 
 | الطبقة | المكان | الدور |
@@ -105,9 +105,9 @@ MySQL على Railway
 
 الإنتاج يقدّم الملفات الثابتة من `server/_core/static.ts` (بدون Vite). الاستوديو مسار Express على `/studio`.
 
-قاعدة البيانات **MySQL 9** على Railway وليست Neon. `DATABASE_URL` في `.env` المحلي ولا يُرفع إلى git.
+قاعدة البيانات **Postgres 18 على Neon**، عبر `@neondatabase/serverless` على WebSockets (لا الـ HTTP driver: الكود يشغّل معاملات حقيقية). `DATABASE_URL` في `.env` المحلي ولا يُرفع إلى git.
 
-OAuth غير مضبوط محليًا إن كان `OAUTH_SERVER_URL` فارغًا؛ الصفحات المحمية تتوقف عند بوابة الدخول. هذا متوقع.
+الدخول بالبريد وكلمة المرور من `/login`. لا مزوّد خارجي ولا تأكيد بريد (لا مزوّد بريد ضمن `NFR-CST-01`). محليًا يمكن أيضًا `‎/api/dev/owner-login` على loopback فقط، وهو مقفول في الإنتاج.
 
 ## مسارات الواجهة
 
@@ -162,7 +162,7 @@ node node_modules\pnpm\bin\pnpm.cjs test
 
 على GitHub: كل push وPR إلى `main` يشغّل الوظيفتين `Type-check` و`Test suite` من `.github/workflows/ci.yml`.
 
-لا تُلزم بـ force-push، لا تتجاوز git hooks، لا ترفع `.env`، لا تطبع كلمات مرور Railway.
+لا تُلزم بـ force-push، لا تتجاوز git hooks، لا ترفع `.env`، لا تطبع رابط Neon أو كلمة سره.
 
 ## أين تقرأ بعد هذا الملف
 

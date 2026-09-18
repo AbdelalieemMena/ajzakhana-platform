@@ -23,12 +23,6 @@ export function missingProductionConfig(): ConfigProblem[] {
   if (!ENV.databaseUrl.trim()) {
     problems.push({ key: "DATABASE_URL", why: "لا قاعدة بيانات: لا باقات ولا غرف ولا طلبات" });
   }
-  if (!ENV.oAuthServerUrl.trim()) {
-    problems.push({ key: "OAUTH_SERVER_URL", why: "لا يمكن إتمام تسجيل الدخول" });
-  }
-  if (!ENV.appId.trim()) {
-    problems.push({ key: "VITE_APP_ID", why: "لا يمكن بدء تسجيل الدخول (يُحقن وقت البناء)" });
-  }
   return problems;
 }
 

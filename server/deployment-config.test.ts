@@ -27,8 +27,6 @@ const CONFIGURED = {
   NODE_ENV: "production",
   JWT_SECRET: "secret",
   DATABASE_URL: "postgresql://example",
-  OAUTH_SERVER_URL: "https://oauth.example",
-  VITE_APP_ID: "app",
 };
 
 describe("production configuration", () => {
@@ -37,16 +35,10 @@ describe("production configuration", () => {
       NODE_ENV: "production",
       JWT_SECRET: undefined,
       DATABASE_URL: undefined,
-      OAUTH_SERVER_URL: undefined,
-      VITE_APP_ID: undefined,
     });
     const keys = config.missingProductionConfig().map(problem => problem.key);
-    expect(keys).toEqual([
-      "JWT_SECRET",
-      "DATABASE_URL",
-      "OAUTH_SERVER_URL",
-      "VITE_APP_ID",
-    ]);
+    // Sign-in is served by this app now, so no identity-provider settings.
+    expect(keys).toEqual(["JWT_SECRET", "DATABASE_URL"]);
   });
 
   it("is satisfied once they are all set", async () => {
@@ -59,8 +51,6 @@ describe("production configuration", () => {
       NODE_ENV: "development",
       JWT_SECRET: undefined,
       DATABASE_URL: undefined,
-      OAUTH_SERVER_URL: undefined,
-      VITE_APP_ID: undefined,
     });
     expect(config.missingProductionConfig()).toEqual([]);
     expect(config.missingOperatorConfig()).toEqual([]);
