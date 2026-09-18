@@ -26,7 +26,7 @@ async function loadConfig(env: Record<string, string | undefined>) {
 const CONFIGURED = {
   NODE_ENV: "production",
   JWT_SECRET: "secret",
-  DATABASE_URL: "mysql://example",
+  DATABASE_URL: "postgresql://example",
   OAUTH_SERVER_URL: "https://oauth.example",
   VITE_APP_ID: "app",
 };
@@ -78,7 +78,7 @@ describe("production configuration", () => {
     const config = await loadConfig({ ...CONFIGURED, JWT_SECRET: "" });
     const text = config.describeConfigProblems(config.missingProductionConfig());
     expect(text).toContain("JWT_SECRET");
-    expect(text).not.toContain("mysql://example");
+    expect(text).not.toContain("postgresql://example");
     expect(text).not.toContain("secret");
   });
 

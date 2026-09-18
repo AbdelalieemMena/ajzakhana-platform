@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { hasPostgresDatabase } from "./test-db";
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { appRouter } from "./routers";
@@ -10,7 +11,7 @@ import { users } from "../drizzle/schema";
 
 const DATE_KEY = "2026-08-21";
 const OPEN_IDS = ["e2e-isolation-user-a", "e2e-isolation-user-b", "e2e-isolation-user-c"] as const;
-const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
+const hasDatabase = hasPostgresDatabase();
 
 async function callerFor(openId: string) {
   await upsertUser({ openId, name: openId, email: `${openId}@example.test`, loginMethod: "e2e", role: "user" });

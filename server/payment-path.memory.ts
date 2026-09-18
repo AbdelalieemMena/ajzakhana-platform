@@ -165,6 +165,31 @@ function thenable<T>(run: () => T) {
   };
 }
 
+// Postgres RETURNING: the statement resolves to the affected rows. Drizzle lets
+// the caller pick columns, and every call site here asks only for the id.
+function returningThenable(run: () => MemoryRow[]) {
+  // The statement must run exactly once however it is consumed. Awaiting the
+  // builder and calling .returning() would otherwise each execute the write,
+  // inserting twice or re-running an update against rows it already changed.
+  let cached: MemoryRow[] | null = null;
+  const once = () => (cached ??= run());
+  return {
+    ...thenable(once),
+    returning(projection?: Record<string, unknown>) {
+      return thenable(() => {
+        const affected = once();
+        if (!projection) return affected;
+        const keys = Object.keys(projection);
+        return affected.map(row => {
+          const picked: MemoryRow = {};
+          for (const key of keys) picked[key] = row[key];
+          return picked;
+        });
+      });
+    },
+  };
+}
+
 function cloneStore(store: MemoryStore): MemoryStore {
   return structuredClone(store);
 }
@@ -249,7 +274,7 @@ export function createPaymentMemory() {
       insert(table: unknown) {
         return {
           values(input: MemoryRow | MemoryRow[]) {
-            return thenable(() => {
+            return returningThenable(() => {
               const list = Array.isArray(input) ? input : [input];
               const name = getTableName(table as never);
               const inserted: MemoryRow[] = [];
@@ -266,7 +291,7 @@ export function createPaymentMemory() {
                 rows(table).push(row);
                 inserted.push(row);
               }
-              return [{ insertId: inserted[0]?.id ?? 0, affectedRows: inserted.length }];
+              return inserted;
             });
           },
         };
@@ -276,14 +301,14 @@ export function createPaymentMemory() {
           set(values: MemoryRow) {
             return {
               where(condition: unknown) {
-                return thenable(() => {
-                  let affected = 0;
+                return returningThenable(() => {
+                  const affected: MemoryRow[] = [];
                   for (const row of rows(table)) {
                     if (!matchRow(row, condition)) continue;
                     Object.assign(row, values, { updatedAt: new Date() });
-                    affected += 1;
+                    affected.push(row);
                   }
-                  return [{ affectedRows: affected }];
+                  return affected;
                 });
               },
             };
@@ -296,9 +321,9 @@ export function createPaymentMemory() {
             return thenable(() => {
               const name = getTableName(table as never);
               const next = rows(table).filter((row) => !matchRow(row, condition));
-              const affected = store[name].length - next.length;
+              const removed = rows(table).filter((row) => matchRow(row, condition));
               store[name] = next;
-              return [{ affectedRows: affected }];
+              return removed;
             });
           },
         };

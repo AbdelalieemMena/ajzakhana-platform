@@ -67,7 +67,7 @@ export async function getTodayData(userId: number, dateKey: string) {
 export async function addDailyTask(input: { userId: number; dateKey: string; title: string; prayerAnchor: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const inserted = await db.insert(dailyTasks).values(input).$returningId();
+  const inserted = await db.insert(dailyTasks).values(input).returning({ id: dailyTasks.id });
   return { id: inserted[0]?.id ?? null };
 }
 
@@ -118,13 +118,13 @@ export async function saveUnifiedSettings(input: {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.transaction(async (tx) => {
-    await tx.insert(userSettings).values({ userId: input.userId, theme: input.theme, soundEnabled: input.soundEnabled, soundVolume: input.soundVolume, primaryColor: input.primaryColor, favoriteSheikhName: input.favoriteSheikhName ?? null, favoriteSheikhUrl: input.favoriteSheikhUrl ?? null, favoritePodcastName: input.favoritePodcastName ?? null, favoritePodcastUrl: input.favoritePodcastUrl ?? null }).onDuplicateKeyUpdate({
+    await tx.insert(userSettings).values({ userId: input.userId, theme: input.theme, soundEnabled: input.soundEnabled, soundVolume: input.soundVolume, primaryColor: input.primaryColor, favoriteSheikhName: input.favoriteSheikhName ?? null, favoriteSheikhUrl: input.favoriteSheikhUrl ?? null, favoritePodcastName: input.favoritePodcastName ?? null, favoritePodcastUrl: input.favoritePodcastUrl ?? null }).onConflictDoUpdate({ target: userSettings.userId,
       set: { theme: input.theme, soundEnabled: input.soundEnabled, soundVolume: input.soundVolume, primaryColor: input.primaryColor, favoriteSheikhName: input.favoriteSheikhName ?? null, favoriteSheikhUrl: input.favoriteSheikhUrl ?? null, favoritePodcastName: input.favoritePodcastName ?? null, favoritePodcastUrl: input.favoritePodcastUrl ?? null },
     });
-    await tx.insert(notificationPreferences).values({ userId: input.userId, focusEnabled: false, prayerEnabled: false, prayerMinutesBefore: 10, timezone: input.timezone }).onDuplicateKeyUpdate({
+    await tx.insert(notificationPreferences).values({ userId: input.userId, focusEnabled: false, prayerEnabled: false, prayerMinutesBefore: 10, timezone: input.timezone }).onConflictDoUpdate({ target: notificationPreferences.userId,
       set: { timezone: input.timezone },
     });
-    await tx.insert(quranWirdPreferences).values({ userId: input.userId, ...input.quran }).onDuplicateKeyUpdate({
+    await tx.insert(quranWirdPreferences).values({ userId: input.userId, ...input.quran }).onConflictDoUpdate({ target: quranWirdPreferences.userId,
       set: { mode: input.quran.mode, targetNumber: input.quran.targetNumber, reciter: input.quran.reciter, openMushaf: input.quran.openMushaf },
     });
   });
@@ -147,7 +147,7 @@ export async function saveQuranWirdPreference(input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(quranWirdPreferences).values(input).onDuplicateKeyUpdate({
+  await db.insert(quranWirdPreferences).values(input).onConflictDoUpdate({ target: quranWirdPreferences.userId,
     set: {
       mode: input.mode,
       targetNumber: input.targetNumber,
@@ -163,7 +163,7 @@ export async function saveWorship(input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(dailyWorship).values(input).onDuplicateKeyUpdate({
+  await db.insert(dailyWorship).values(input).onConflictDoUpdate({ target: [dailyWorship.userId, dailyWorship.dateKey],
     set: {
       fajrDone: input.fajrDone,
       dhuhrDone: input.dhuhrDone,
@@ -187,7 +187,7 @@ export async function createAcademicTerm(input: { userId: number; title: string;
   if (input.endsAt <= input.startsAt) throw new Error("Term end must be after start");
   return db.transaction(async (tx) => {
     if (input.isCurrent) await tx.update(academicTerms).set({ isCurrent: false }).where(eq(academicTerms.userId, input.userId));
-    const inserted = await tx.insert(academicTerms).values(input).$returningId();
+    const inserted = await tx.insert(academicTerms).values(input).returning({ id: academicTerms.id });
     const id = inserted[0]?.id;
     if (!id) throw new Error("Term creation failed");
     return (await tx.select().from(academicTerms).where(and(eq(academicTerms.id, id), eq(academicTerms.userId, input.userId))).limit(1))[0];
@@ -208,7 +208,7 @@ export async function createAcademicExam(input: { userId: number; subjectId: num
   return db.transaction(async (tx) => {
     const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
     if (!subject) throw new Error("Subject not found");
-    const inserted = await tx.insert(academicExams).values({ ...input, status: "planned" }).$returningId();
+    const inserted = await tx.insert(academicExams).values({ ...input, status: "planned" }).returning({ id: academicExams.id });
     const id = inserted[0]?.id;
     if (!id) throw new Error("Exam creation failed");
     return (await tx.select().from(academicExams).where(and(eq(academicExams.id, id), eq(academicExams.userId, input.userId))).limit(1))[0];
@@ -239,7 +239,7 @@ export async function createFavoriteSource(input: { userId: number; subjectId?: 
       const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
       if (!subject) throw new Error("Subject not found");
     }
-    const inserted = await tx.insert(favoriteSources).values({ ...input, subjectId: input.subjectId ?? null }).$returningId();
+    const inserted = await tx.insert(favoriteSources).values({ ...input, subjectId: input.subjectId ?? null }).returning({ id: favoriteSources.id });
     const id = inserted[0]?.id;
     if (!id) throw new Error("Favorite source creation failed");
     return (await tx.select().from(favoriteSources).where(and(eq(favoriteSources.id, id), eq(favoriteSources.userId, input.userId))).limit(1))[0];
@@ -317,8 +317,8 @@ export async function createSubject(input: { userId: number; termId?: number | n
       const term = (await tx.select().from(academicTerms).where(and(eq(academicTerms.id, input.termId), eq(academicTerms.userId, input.userId))).limit(1))[0];
       if (!term) throw new Error("Term not found");
     }
-    const result = await tx.insert(subjects).values({ ...input, termId: input.termId ?? null });
-    return { id: Number(result[0].insertId) };
+    const result = await tx.insert(subjects).values({ ...input, termId: input.termId ?? null }).returning({ id: subjects.id });
+    return { id: result[0].id };
   });
 }
 
@@ -342,8 +342,8 @@ export async function createSubjectItem(input: { userId: number; subjectId: numb
       itemType: input.itemType,
       scheduledFor: input.scheduledFor ?? null,
       targetMinutes: input.targetMinutes ?? 120,
-    });
-    return { id: Number(result[0].insertId) };
+    }).returning({ id: subjectItems.id });
+    return { id: result[0].id };
   });
 }
 
@@ -440,7 +440,7 @@ export async function createStudyRoom(input: { userId: number; subjectId: number
     const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
     if (!subject) throw new Error("Subject not found");
     const inviteCode = createInviteCode();
-    const inserted = await tx.insert(studyRooms).values({ ...input, ownerId: input.userId, inviteCode }).$returningId();
+    const inserted = await tx.insert(studyRooms).values({ ...input, ownerId: input.userId, inviteCode }).returning({ id: studyRooms.id });
     const roomId = inserted[0]?.id;
     if (!roomId) throw new Error("Room creation failed");
     await tx.insert(studyRoomMembers).values({ roomId, userId: input.userId, role: "owner" });
@@ -501,7 +501,7 @@ export async function createStudyRoomGoal(input: { userId: number; roomId: numbe
   await assertRoomMembership(input.userId, input.roomId);
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const inserted = await db.insert(studyRoomGoals).values({ roomId: input.roomId, createdBy: input.userId, title: input.title, dueAt: input.dueAt ?? null }).$returningId();
+  const inserted = await db.insert(studyRoomGoals).values({ roomId: input.roomId, createdBy: input.userId, title: input.title, dueAt: input.dueAt ?? null }).returning({ id: studyRoomGoals.id });
   return { id: inserted[0]?.id ?? null };
 }
 
@@ -643,7 +643,7 @@ export async function createRoomBoardPage(input: {
     sortOrder: count,
     blocksJson: JSON.stringify(blocks),
     updatedBy: input.userId,
-  }).$returningId();
+  }).returning({ id: studyRoomBoardPages.id });
   return { id: inserted[0]?.id ?? null };
 }
 
@@ -739,7 +739,7 @@ export async function touchRoomBoardPresence(input: { userId: number; roomId: nu
     userId: input.userId,
     pageId: input.pageId ?? null,
     seenAt: new Date(),
-  }).onDuplicateKeyUpdate({
+  }).onConflictDoUpdate({ target: [studyRoomBoardPresence.roomId, studyRoomBoardPresence.userId],
     set: { pageId: input.pageId ?? null, seenAt: new Date() },
   });
   return { success: true };
@@ -822,7 +822,7 @@ export async function createRoomSession(input: { userId: number; roomId: number;
       meetingNotes: input.meetingNotes ?? null,
       durationSeconds: input.durationMinutes * 60,
       status: "paused",
-    }).$returningId();
+    }).returning({ id: studyRoomSessions.id });
     const sessionId = inserted[0]?.id;
     if (!sessionId) throw new Error("Session creation failed");
     const session = (await tx.select().from(studyRoomSessions).where(eq(studyRoomSessions.id, sessionId)).limit(1))[0];
@@ -869,7 +869,7 @@ async function updateRoomSession(userId: number, roomId: number, sessionId: numb
         title,
         content,
         dedupeKey: `room:${roomId}:session:${sessionId}:${eventKind}:${userId}`,
-      }))).onDuplicateKeyUpdate({
+      }))).onConflictDoUpdate({ target: roomNotificationEvents.dedupeKey,
         set: { dedupeKey: sql`${roomNotificationEvents.dedupeKey}` },
       });
     }

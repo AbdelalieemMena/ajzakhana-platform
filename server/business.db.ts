@@ -176,8 +176,8 @@ export async function saveBusinessPlan(input: {
     if (input.id) {
       await tx.update(businessPlans).set({ slug: input.slug, name: input.name, description: input.description ?? null, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive }).where(eq(businessPlans.id, input.id));
     } else {
-      const result = await tx.insert(businessPlans).values({ slug: input.slug, name: input.name, description: input.description ?? null, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive });
-      id = Number(result[0].insertId);
+      const result = await tx.insert(businessPlans).values({ slug: input.slug, name: input.name, description: input.description ?? null, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive }).returning({ id: businessPlans.id });
+      id = result[0].id;
     }
     await writeAudit({ actorUserId: input.actorUserId, action: input.id ? "update_plan" : "create_plan", targetType: "business_plan", targetId: id, metadata: { slug: input.slug, priceCents: input.priceCents, durationDays: input.durationDays, isActive: input.isActive } }, tx);
   });
@@ -212,8 +212,8 @@ export async function saveAccessGrant(input: {
       expiresAt: input.expiresAt,
       note: input.note ?? null,
       createdBy: input.actorUserId,
-    });
-    await writeAudit({ actorUserId: input.actorUserId, action: input.source === "grant" ? "grant_scholarship" : "grant_access", targetType: "user_access_grant", targetId: Number(result[0].insertId), metadata: { userId: input.userId, planId: input.planId ?? null, source: input.source ?? "grant", startsAt: input.startsAt.toISOString(), expiresAt: input.expiresAt.toISOString(), note: input.note ?? null } }, tx);
+    }).returning({ id: userAccessGrants.id });
+    await writeAudit({ actorUserId: input.actorUserId, action: input.source === "grant" ? "grant_scholarship" : "grant_access", targetType: "user_access_grant", targetId: result[0].id, metadata: { userId: input.userId, planId: input.planId ?? null, source: input.source ?? "grant", startsAt: input.startsAt.toISOString(), expiresAt: input.expiresAt.toISOString(), note: input.note ?? null } }, tx);
   });
   return { success: true } as const;
 }
@@ -248,8 +248,8 @@ export async function saveBusinessDiscount(input: {
     if (input.id) {
       await tx.update(businessDiscounts).set({ code: input.code, name: input.name, discountType: input.discountType, value: input.value, startsAt: input.startsAt, endsAt: input.endsAt, isActive: input.isActive }).where(eq(businessDiscounts.id, input.id));
     } else {
-      const result = await tx.insert(businessDiscounts).values({ code: input.code, name: input.name, discountType: input.discountType, value: input.value, startsAt: input.startsAt, endsAt: input.endsAt, isActive: input.isActive, createdBy: input.actorUserId });
-      id = Number(result[0].insertId);
+      const result = await tx.insert(businessDiscounts).values({ code: input.code, name: input.name, discountType: input.discountType, value: input.value, startsAt: input.startsAt, endsAt: input.endsAt, isActive: input.isActive, createdBy: input.actorUserId }).returning({ id: businessDiscounts.id });
+      id = result[0].id;
     }
     await writeAudit({ actorUserId: input.actorUserId, action: input.id ? "update_discount" : "create_discount", targetType: "business_discount", targetId: id, metadata: { code: input.code, discountType: input.discountType, value: input.value, startsAt: input.startsAt.toISOString(), endsAt: input.endsAt.toISOString(), isActive: input.isActive } }, tx);
   });
@@ -369,8 +369,8 @@ export async function submitSubscriptionOrder(input: {
     amountCents: preview.amountCents,
     currency: preview.plan.currency,
     transferReference: input.transferReference,
-  });
-  return { id: Number(result[0].insertId), amountCents: preview.amountCents, plan: preview.plan };
+  }).returning({ id: subscriptionOrders.id });
+  return { id: result[0].id, amountCents: preview.amountCents, plan: preview.plan };
 }
 
 export async function listMySubscriptionOrders(userId: number) {
@@ -388,8 +388,8 @@ async function ensureOwnedOrganization(tx: any, ownerUserId: number, ownerName: 
   const inserted = await tx.insert(organizations).values({
     name: ownerName ? `دائرة ${ownerName}` : "دائرة المذاكرة",
     ownerUserId,
-  });
-  const organizationId = Number(inserted[0].insertId);
+  }).returning({ id: organizations.id });
+  const organizationId = inserted[0].id;
   await tx.insert(organizationMembers).values({ organizationId, userId: ownerUserId, role: "owner" });
   return (await tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1))[0];
 }
@@ -411,8 +411,8 @@ export async function reviewSubscriptionOrder(input: {
       note: input.note ?? order.note,
       reviewedBy: input.actorUserId,
       reviewedAt: new Date(),
-    }).where(and(eq(subscriptionOrders.id, input.id), eq(subscriptionOrders.status, "pending")));
-    if (Number(claimed[0].affectedRows) !== 1) throw new Error("Order already reviewed");
+    }).where(and(eq(subscriptionOrders.id, input.id), eq(subscriptionOrders.status, "pending"))).returning({ id: subscriptionOrders.id });
+    if (claimed.length !== 1) throw new Error("Order already reviewed");
     if (input.decision === "confirmed") {
       const plan = (await tx.select().from(businessPlans).where(eq(businessPlans.id, order.planId)).limit(1))[0];
       if (!plan) throw new Error("Plan not found");

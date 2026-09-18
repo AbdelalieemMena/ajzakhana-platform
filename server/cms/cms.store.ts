@@ -42,7 +42,7 @@ export async function saveCmsFields(
         value: field.value,
         visible: field.visible,
       })
-      .onDuplicateKeyUpdate({
+      .onConflictDoUpdate({ target: [cmsFieldOverrides.pageKey, cmsFieldOverrides.fieldKey],
         set: { value: field.value, visible: field.visible },
       });
   }
@@ -59,7 +59,7 @@ export async function saveCmsSeo(
   await db
     .insert(cmsPageSeo)
     .values({ pageKey, ...seo })
-    .onDuplicateKeyUpdate({ set: seo });
+    .onConflictDoUpdate({ target: cmsPageSeo.pageKey, set: seo });
   return readCmsPage(pageKey);
 }
 

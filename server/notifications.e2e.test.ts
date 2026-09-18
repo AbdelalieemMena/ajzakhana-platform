@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { hasPostgresDatabase } from "./test-db";
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { appRouter } from "./routers";
@@ -10,7 +11,7 @@ import { reminderEvents, users } from "../drizzle/schema";
 import { getDb } from "./db";
 
 const OPEN_IDS = ["e2e-notifications-user-a", "e2e-notifications-user-b"] as const;
-const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
+const hasDatabase = hasPostgresDatabase();
 
 async function callerFor(openId: string) {
   await upsertUser({ openId, name: openId, email: `${openId}@example.test`, loginMethod: "e2e", role: "user" });

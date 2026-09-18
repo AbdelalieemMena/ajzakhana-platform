@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { hasPostgresDatabase } from "./test-db";
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { appRouter } from "./routers";
@@ -21,7 +22,7 @@ import {
 
 const TEST_OPEN_ID = "e2e-local-user-ajzakhana";
 const TEST_DATE = "2026-08-20";
-const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
+const hasDatabase = hasPostgresDatabase();
 
 async function createAuthenticatedCaller() {
   await upsertUser({

@@ -1,9 +1,16 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/mysql2";
+import { Pool, neonConfig } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-serverless";
+import ws from "ws";
 import { achievementShares, academicExams, academicProfiles, dailyTasks, favoriteSources, focusSessions, InsertUser, notificationPreferences, reminderEvents, roomNotificationEvents, studyRoomGoals, studyRoomMembers, studyRoomSessions, studyRooms, subjects, users } from "../drizzle/schema.js";
 import { ENV } from './_core/env.js';
 import { getAchievementDefinition, toPublicAchievementShare } from "../shared/achievements.js";
 import { resolvePersistedRole } from "../shared/rootAdmin.js";
+
+// Neon over WebSockets rather than its HTTP driver: this codebase runs real
+// transactions in business.db.ts and product.db.ts, and the HTTP driver cannot.
+// Node has no global WebSocket in the versions this targets, so supply one.
+neonConfig.webSocketConstructor = ws;
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -11,7 +18,7 @@ let _db: ReturnType<typeof drizzle> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _db = drizzle(new Pool({ connectionString: process.env.DATABASE_URL }));
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
@@ -96,7 +103,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       updateSet.lastSignedIn = new Date();
     }
 
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
+    await db.insert(users).values(values).onConflictDoUpdate({ target: users.openId,
       set: updateSet,
     });
   } catch (error) {
@@ -133,7 +140,7 @@ export async function saveAcademicProfile(input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(academicProfiles).values(input).onDuplicateKeyUpdate({
+  await db.insert(academicProfiles).values(input).onConflictDoUpdate({ target: academicProfiles.userId,
     set: {
       college: input.college,
       department: input.department,
@@ -163,7 +170,7 @@ export async function saveNotificationPreference(input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(notificationPreferences).values(input).onDuplicateKeyUpdate({
+  await db.insert(notificationPreferences).values(input).onConflictDoUpdate({ target: notificationPreferences.userId,
     set: {
       focusEnabled: input.focusEnabled,
       focusTime: input.focusTime ?? null,
@@ -202,7 +209,7 @@ export async function createReminderEvent(input: {
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(reminderEvents).values(input).onDuplicateKeyUpdate({ set: { dedupeKey: input.dedupeKey } });
+  await db.insert(reminderEvents).values(input).onConflictDoUpdate({ target: reminderEvents.dedupeKey, set: { dedupeKey: input.dedupeKey } });
 }
 
 export async function getUnreadReminderEvents(userId: number) {
