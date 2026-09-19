@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import { useCmsPage } from "@/hooks/useCmsPage";
-import { SUPPORT_WHATSAPP_URL } from "@shared/support";
+import { useSupportContact } from "@/hooks/useSupportContact";
 import { copyInviteCode, roomTypeLabels, type RoomSummary } from "./rooms/roomTypes";
 
 function RoomSummaryCard({ room }: { room: RoomSummary }) {
@@ -55,6 +55,7 @@ export default function Rooms() {
   const rooms = trpc.product.rooms.list.useQuery();
   const subjects = trpc.product.study.list.useQuery();
   const access = trpc.business.access.rooms.useQuery();
+  const contact = useSupportContact();
   const roomsReady = !access.isLoading;
   const canUseRooms = access.data?.allowed === true;
   // FR-ROM-07: the refusal copy and its destination come from the server, so a
@@ -62,7 +63,7 @@ export default function Rooms() {
   // with nothing to serve never becomes a dead link.
   const refusal = roomsReady && !canUseRooms
     ? access.isError
-      ? { message: "تعذّر التحقق من وصولك للغرف الآن. العطل مؤقت عندنا، لا في دفعك ولا في حسابك. أعد المحاولة بعد قليل.", actionHref: SUPPORT_WHATSAPP_URL, actionLabel: "راسلنا", temporary: true }
+      ? { message: "تعذّر التحقق من وصولك للغرف الآن. العطل مؤقت عندنا، لا في دفعك ولا في حسابك. أعد المحاولة بعد قليل.", actionHref: contact.whatsappUrl, actionLabel: "راسلنا", temporary: true }
       : {
           message: access.data?.message ?? "",
           actionHref: access.data?.actionHref ?? "/pricing",

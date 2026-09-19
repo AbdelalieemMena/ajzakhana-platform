@@ -13,6 +13,7 @@ import {
 } from "../drizzle/schema.js";
 import { getDb } from "./db.js";
 import { isRootAdmin } from "../shared/rootAdmin.js";
+import { buildSupportContact, DEFAULT_SUPPORT_CONTACT } from "../shared/support.js";
 import {
   applyDiscountAmount,
   applyLaunchPricing,
@@ -54,8 +55,45 @@ export const PAYMENT_METHOD_DEFAULTS = [
   },
 ];
 
-export function isPaymentMethodPublishable(method: { accountNumber: string | null; isEnabled: boolean }) {
+// The support contact lives in the same table under its own kind, so there is
+// one admin screen and one write path. It is seeded with the number already in
+// use (drizzle/0003_add_support_contact.sql).
+export const SUPPORT_CONTACT_PROVIDER = "support_contact" as const;
+
+export type PaymentProvider = "instapay" | "vodafone_cash";
+
+export const CONTACT_METHOD_DEFAULTS = [
+  {
+    provider: SUPPORT_CONTACT_PROVIDER,
+    displayName: "رقم الدعم والواتساب",
+    accountNumber: "",
+    isEnabled: false,
+    notes: "الرقم الدولي بصيغة واتساب، بلا علامة +.",
+  },
+];
+
+export function paymentMethodKind(provider: string) {
+  return provider === SUPPORT_CONTACT_PROVIDER ? ("contact" as const) : ("payment" as const);
+}
+
+export function isPaymentMethodPublishable(method: { provider?: string; accountNumber: string | null; isEnabled: boolean }) {
+  // A contact number is never somewhere to transfer money to.
+  if (method.provider && paymentMethodKind(method.provider) !== "payment") return false;
   return method.isEnabled && Boolean(method.accountNumber?.trim());
+}
+
+// Never throws: the contact route is what AC-01 offers when something else has
+// already broken, so it falls back to the built-in number rather than failing.
+export async function resolveSupportContact() {
+  try {
+    const db = await getDb();
+    if (!db) return DEFAULT_SUPPORT_CONTACT;
+    const row = (await db.select().from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, SUPPORT_CONTACT_PROVIDER)).limit(1))[0];
+    if (!row || !row.isEnabled || !row.accountNumber?.trim()) return DEFAULT_SUPPORT_CONTACT;
+    return buildSupportContact({ phone: row.accountNumber });
+  } catch {
+    return DEFAULT_SUPPORT_CONTACT;
+  }
 }
 
 export function isAccessGrantActive(grant: { startsAt: Date; expiresAt: Date; isRevoked: boolean }, now = new Date()) {
@@ -122,9 +160,9 @@ export async function getUnifiedBusinessOverview() {
   const activeGrants = grantRows.filter((grant) => isAccessGrantActive(grant, now));
   // The admin sees every configured identifier, including the ones still empty
   // or switched off (FR-ADM-05) — but never a number invented by the code.
-  const payments = PAYMENT_METHOD_DEFAULTS.map((placeholder) => {
+  const payments = [...PAYMENT_METHOD_DEFAULTS, ...CONTACT_METHOD_DEFAULTS].map((placeholder) => {
     const stored = paymentRows.find((row) => row.provider === placeholder.provider);
-    return stored ?? { ...placeholder, id: null as number | null };
+    return stored ?? { ...placeholder, id: null as number | null, kind: paymentMethodKind(placeholder.provider) };
   });
 
   return {
@@ -308,7 +346,7 @@ export async function ensureDefaultSaasPlans() {
       isActive: true,
     });
   }
-  for (const method of PAYMENT_METHOD_DEFAULTS) {
+  for (const method of [...PAYMENT_METHOD_DEFAULTS, ...CONTACT_METHOD_DEFAULTS]) {
     const existing = (await db.select({ id: businessPaymentMethods.id }).from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, method.provider)).limit(1))[0];
     if (existing) continue;
     await db.insert(businessPaymentMethods).values(method);
@@ -319,7 +357,7 @@ const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
 
 export async function saveBusinessPaymentMethod(input: {
   actorUserId: number;
-  provider: "instapay" | "vodafone_cash";
+  provider: "instapay" | "vodafone_cash" | "support_contact";
   displayName: string;
   accountNumber: string;
   isEnabled: boolean;
@@ -332,6 +370,7 @@ export async function saveBusinessPaymentMethod(input: {
   }
   const values = {
     provider: input.provider,
+    kind: paymentMethodKind(input.provider),
     displayName: input.displayName,
     accountNumber: input.accountNumber.trim(),
     isEnabled: input.isEnabled,
@@ -370,12 +409,22 @@ export async function getPublicBillingCatalog() {
   ]);
   // FR-SUB-04: students only ever see an identifier an admin configured. There
   // is no code-side fallback to fall back to.
-  const payments = paymentRows.filter(isPaymentMethodPublishable);
+  // Narrowed on purpose: the filter guarantees these are transfer targets, and
+  // the public contract should say so rather than leave "support_contact" in
+  // the type of something a student can pay to.
+  const payments = paymentRows
+    .filter(isPaymentMethodPublishable)
+    .map((row) => ({ ...row, provider: row.provider as PaymentProvider }));
+  const supportRow = paymentRows.find((row) => row.provider === SUPPORT_CONTACT_PROVIDER);
+  const supportContact = supportRow?.isEnabled && supportRow.accountNumber?.trim()
+    ? buildSupportContact({ phone: supportRow.accountNumber })
+    : DEFAULT_SUPPORT_CONTACT;
   const activeDiscounts = discountRows.filter((discount) => isDiscountWindowOpen(discount, now));
   const ordered = DEFAULT_SAAS_PLANS.map((seed) => planRows.find((row) => row.slug === seed.slug)).filter((row): row is NonNullable<typeof row> => Boolean(row));
   return {
     plans: ordered.length ? ordered : planRows,
     paymentMethods: payments,
+    supportContact,
     discounts: activeDiscounts.map((discount) => ({ code: discount.code, name: discount.name, discountType: discount.discountType, value: discount.value })),
     graceUntil: ROOMS_PAID_STARTS_AT_ISO,
     roomsStillOpen: isRoomsGracePeriod(now),
@@ -533,7 +582,7 @@ export async function getRoomAccessSnapshot(userId: number, role: string): Promi
     // Fail closed, but say the check broke rather than blaming the user's
     // payment status for our own outage.
     if (!grace) {
-      const refusal = describeRoomEntryRefusal({ reason: "check_failed" });
+      const refusal = describeRoomEntryRefusal({ reason: "check_failed", supportHref: (await resolveSupportContact()).whatsappUrl });
       return { allowed: false, reason: "check_failed", grace, expiresAt: null, source: null, label: ROOM_ACCESS_CHECK_FAILED_LABEL, message: refusal.message, actionHref: refusal.actionHref, actionLabel: refusal.actionLabel };
     }
   }
@@ -543,7 +592,13 @@ export async function getRoomAccessSnapshot(userId: number, role: string): Promi
   if (entitlement?.source === "grant") label = "وصول الغرف: منحة أجزخانة";
   if (entitlement?.source === "paid") label = "اشتراك فردي ساري";
   if (entitlement?.source === "org") label = "وصول ضمن دائرة المذاكرة";
-  const refusal = allowed ? null : describeRoomEntryRefusal({ reason: "paywall", pricingAvailable: await isPricingPageServable() });
+  const refusal = allowed
+    ? null
+    : describeRoomEntryRefusal({
+        reason: "paywall",
+        pricingAvailable: await isPricingPageServable(),
+        supportHref: (await resolveSupportContact()).whatsappUrl,
+      });
   return {
     allowed,
     reason: grace ? "grace" : entitlement ? "entitlement" : "paywall",

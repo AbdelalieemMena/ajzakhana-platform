@@ -1,5 +1,5 @@
 import { ORG_SEAT_LIMIT } from "../shared/saasPlans.js";
-import { SUPPORT_WHATSAPP_URL } from "../shared/support.js";
+import { DEFAULT_SUPPORT_CONTACT } from "../shared/support.js";
 
 export { DEFAULT_SAAS_PLANS, ORG_SEAT_LIMIT, organizationPerSeatCents, organizationSeatSavingsPercent, shouldShowNovemberBanner } from "../shared/saasPlans.js";
 
@@ -18,7 +18,9 @@ export const ROOM_PAYWALL_MESSAGE =
 export const ROOM_PAYWALL_PRICING_PATH = "/pricing";
 export const ROOM_PAYWALL_PRICING_LABEL = "عرض الباقات";
 export const ROOM_SUPPORT_LABEL = "راسلنا";
-export const ROOM_SUPPORT_HREF = SUPPORT_WHATSAPP_URL;
+// Only the fallback: callers pass the configured contact route when they can
+// read it, so an admin can correct the number without a deploy.
+export const ROOM_SUPPORT_HREF = DEFAULT_SUPPORT_CONTACT.whatsappUrl;
 
 // The entitlement query failed. Refuse entry, but never let the refusal read as
 // «you did not pay» — the fault is ours and the user has nothing to fix.
@@ -44,20 +46,22 @@ export type RoomEntryRefusal = {
 export function describeRoomEntryRefusal(input: {
   reason: RoomEntryRefusalReason;
   pricingAvailable?: boolean;
+  supportHref?: string;
 }): RoomEntryRefusal {
+  const supportHref = input.supportHref || ROOM_SUPPORT_HREF;
   if (input.reason === "check_failed") {
     return {
       reason: "check_failed",
-      message: `${ROOM_ACCESS_CHECK_FAILED_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${ROOM_SUPPORT_HREF}`,
-      actionHref: ROOM_SUPPORT_HREF,
+      message: `${ROOM_ACCESS_CHECK_FAILED_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${supportHref}`,
+      actionHref: supportHref,
       actionLabel: ROOM_SUPPORT_LABEL,
     };
   }
   if (input.pricingAvailable === false) {
     return {
       reason: "paywall",
-      message: `${ROOM_PAYWALL_MESSAGE} ${ROOM_PAYWALL_PRICING_DOWN_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${ROOM_SUPPORT_HREF}`,
-      actionHref: ROOM_SUPPORT_HREF,
+      message: `${ROOM_PAYWALL_MESSAGE} ${ROOM_PAYWALL_PRICING_DOWN_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${supportHref}`,
+      actionHref: supportHref,
       actionLabel: ROOM_SUPPORT_LABEL,
     };
   }

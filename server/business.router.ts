@@ -12,6 +12,7 @@ import {
   listMySubscriptionOrders,
   previewCheckoutAmount,
   removeOrganizationMember,
+  resolveSupportContact,
   reviewSubscriptionOrder,
   revokeAccessGrant,
   saveAccessGrant,
@@ -56,6 +57,9 @@ function asTrpc(error: unknown): never {
 
 export const businessRouter = router({
   catalog: publicProcedure.query(() => getPublicBillingCatalog()),
+  // Public on purpose: the landing page and the support hub need it before a
+  // visitor signs in, and it is the route offered when something else fails.
+  supportContact: publicProcedure.query(() => resolveSupportContact()),
   access: router({
     status: protectedProcedure.query(({ ctx }) =>
       getUserAccessStatus(ctx.user.id)

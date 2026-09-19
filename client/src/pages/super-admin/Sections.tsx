@@ -254,15 +254,18 @@ function ActivitySection({ audit }: { audit: SuperAdminSectionsProps["liveAudit"
 const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
   instapay: "InstaPay",
   vodafone_cash: "فودافون كاش",
+  support_contact: "رقم الدعم والواتساب",
 };
 
 // FR-SUB-04 / FR-ADM-05: the transfer identifiers are edited here and read from
 // the database. No number is written in the source of this screen.
 function PaymentIdentifierRow({
   method,
+  enabledLabel,
   onSaved,
 }: {
   method: { provider: string; displayName: string; accountNumber: string; isEnabled: boolean; notes?: string | null };
+  enabledLabel: string;
   onSaved: () => void;
 }) {
   const [accountNumber, setAccountNumber] = useState(method.accountNumber);
@@ -283,7 +286,7 @@ function PaymentIdentifierRow({
       </Field>
       <label className="flex items-center gap-2 pb-2 text-xs font-bold text-[#705466]">
         <input type="checkbox" checked={isEnabled} onChange={(event) => setIsEnabled(event.target.checked)} />
-        مفعّل للطلاب
+        {enabledLabel}
       </label>
       <button
         type="button"
@@ -291,7 +294,7 @@ function PaymentIdentifierRow({
         disabled={save.isPending}
         onClick={() =>
           save.mutate({
-            provider: method.provider as "instapay" | "vodafone_cash",
+            provider: method.provider as "instapay" | "vodafone_cash" | "support_contact",
             displayName: method.displayName,
             accountNumber: accountNumber.trim(),
             isEnabled,
@@ -309,7 +312,14 @@ function PaymentIdentifierRow({
 function SettingsSection() {
   const overview = trpc.business.admin.overview.useQuery();
   const utils = trpc.useUtils();
-  const methods = overview.data?.paymentMethods ?? [];
+  const allMethods = overview.data?.paymentMethods ?? [];
+  const methods = allMethods.filter((method) => method.provider !== "support_contact");
+  const contacts = allMethods.filter((method) => method.provider === "support_contact");
+  const refresh = () => {
+    void utils.business.admin.overview.invalidate();
+    void utils.business.catalog.invalidate();
+    void utils.business.supportContact.invalidate();
+  };
   return (
     <Page title="إعدادات المنصة" sub="هوية التشغيل، فترة السماح، وأرقام التحويل.">
       <AdminCard>
@@ -324,17 +334,20 @@ function SettingsSection() {
         {!overview.isError && !methods.length ? <EmptyState title="لا وسيلة تحويل بعد" text="بعد تشغيل الترحيل ستظهر إنستا باي وفودافون كاش هنا." /> : null}
         <div className="space-y-5">
           {methods.map((method) => (
-            <PaymentIdentifierRow
-              key={method.provider}
-              method={method}
-              onSaved={() => {
-                void utils.business.admin.overview.invalidate();
-                void utils.business.catalog.invalidate();
-              }}
-            />
+            <PaymentIdentifierRow key={method.provider} method={method} enabledLabel="مفعّل للطلاب" onSaved={refresh} />
           ))}
         </div>
         <p className="mt-4 text-sm leading-7 text-[#705466]">إيقاف وسيلة يخفيها عن الطلاب فورًا. لا يمكن تفعيل وسيلة بلا رقم.</p>
+      </AdminCard>
+      <AdminCard>
+        <SectionTitle kicker="طريق التواصل حين يتعطّل شيء" title="رقم الدعم" />
+        {!overview.isError && !contacts.length ? <EmptyState title="لا رقم دعم بعد" text="بعد تشغيل الترحيل سيظهر رقم الدعم هنا." /> : null}
+        <div className="space-y-5">
+          {contacts.map((method) => (
+            <PaymentIdentifierRow key={method.provider} method={method} enabledLabel="ظاهر للطلاب" onSaved={refresh} />
+          ))}
+        </div>
+        <p className="mt-4 text-sm leading-7 text-[#705466]">رقم دولي بصيغة واتساب بلا علامة + (مثال: 20 ثم الرقم بلا صفره الأول). ليس رقم تحويل، ولا يظهر بين وسائل الدفع.</p>
       </AdminCard>
     </Page>
   );

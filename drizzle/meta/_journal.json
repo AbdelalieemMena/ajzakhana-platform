@@ -22,6 +22,13 @@
       "when": 1789750643119,
       "tag": "0002_seed_payment_identifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1789750643120,
+      "tag": "0003_add_support_contact",
+      "breakpoints": true
     }
   ]
 }

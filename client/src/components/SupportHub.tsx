@@ -1,8 +1,10 @@
 import React, { FormEvent, useState } from "react";
 import { Mail, MessageCircle, PhoneCall, Send, X } from "lucide-react";
-import { buildSupportLinks, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/supportLinks";
+import { buildSupportLinks } from "@/lib/supportLinks";
+import { useSupportContact } from "@/hooks/useSupportContact";
 
 export default function SupportHub({ initialOpen = false }: { initialOpen?: boolean }) {
+  const contact = useSupportContact();
   const [open, setOpen] = useState(initialOpen);
   const [name, setName] = useState("");
   const [suggestion, setSuggestion] = useState("");
@@ -12,7 +14,7 @@ export default function SupportHub({ initialOpen = false }: { initialOpen?: bool
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const { whatsappUrl: nextWhatsappUrl, emailUrl: nextEmailUrl } = buildSupportLinks(name.trim(), suggestion.trim());
+    const { whatsappUrl: nextWhatsappUrl, emailUrl: nextEmailUrl } = buildSupportLinks(name.trim(), suggestion.trim(), contact);
     setWhatsappUrl(nextWhatsappUrl);
     setEmailUrl(nextEmailUrl);
     setSubmitted(true);
@@ -36,9 +38,9 @@ export default function SupportHub({ initialOpen = false }: { initialOpen?: bool
             <div className="mb-5">
               <p className="mb-2 text-xs font-bold text-[#705466] dark:text-[#fff3e5]">تواصل سريع</p>
               <div className="grid grid-cols-3 gap-2">
-                <a href={`https://wa.me/${SUPPORT_PHONE}`} target="_blank" rel="noreferrer" className="inline-flex flex-col items-center justify-center gap-1 rounded-xl bg-[#5b334f] px-2 py-2.5 text-xs font-bold text-white transition hover:-translate-y-0.5" aria-label="فتح محادثة واتساب"><MessageCircle className="h-4 w-4" /> واتساب</a>
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="إرسال بريد إلكتروني"><Mail className="h-4 w-4" /> البريد</a>
-                <a href={`tel:+${SUPPORT_PHONE}`} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="الاتصال الهاتفي"><PhoneCall className="h-4 w-4" /> اتصال</a>
+                <a href={contact.whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex flex-col items-center justify-center gap-1 rounded-xl bg-[#5b334f] px-2 py-2.5 text-xs font-bold text-white transition hover:-translate-y-0.5" aria-label="فتح محادثة واتساب"><MessageCircle className="h-4 w-4" /> واتساب</a>
+                <a href={`mailto:${contact.email}`} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="إرسال بريد إلكتروني"><Mail className="h-4 w-4" /> البريد</a>
+                <a href={contact.telUrl} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="الاتصال الهاتفي"><PhoneCall className="h-4 w-4" /> اتصال</a>
               </div>
             </div>
             {!submitted ? (

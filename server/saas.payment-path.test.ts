@@ -7,6 +7,7 @@ import type { TrpcContext } from "./_core/context";
 import { NOT_ADMIN_ERR_MSG } from "@shared/const";
 import { grantUserCopy, pricingHeadline } from "../client/src/lib/saasCopy";
 import { CURRENT_USERS_NOTICE_EMAIL, ROOM_PAYWALL_MESSAGE, ROOM_SUPPORT_HREF } from "./saas";
+import { DEFAULT_SUPPORT_CONTACT } from "../shared/support";
 import { consumeRateLimit, rateLimitScope, readLimitEnv } from "./httpLimits";
 import SuperAdminOverview from "../client/src/pages/super-admin/Overview";
 import { accessGrantInput, checkoutInput } from "./product.validation";
@@ -90,6 +91,7 @@ vi.mock("@/lib/trpc", () => {
 import { appRouter } from "./routers";
 import {
   getRoomAccessSnapshot,
+  isPaymentMethodPublishable,
   reviewSubscriptionOrder,
   submitSubscriptionOrder,
 } from "./business.db";
@@ -126,6 +128,7 @@ function seedCatalog(memory: Memory) {
   // would.
   memory.seedPaymentMethod({ provider: "instapay", displayName: "InstaPay", accountNumber: "01154061733", isEnabled: true });
   memory.seedPaymentMethod({ provider: "vodafone_cash", displayName: "Vodafone Cash", accountNumber: "01032868503", isEnabled: true });
+  memory.seedPaymentMethod({ provider: "support_contact", kind: "contact", displayName: "رقم الدعم والواتساب", accountNumber: "201154061733", isEnabled: true });
   memory.seedUser({ id: 1, email: "admin@example.com", name: "مشرف", role: "admin" });
   memory.seedUser({ id: 7, email: "student@example.com", name: "طالب", role: "user" });
   memory.seedPlan({ id: 1, slug: "individual-monthly", name: "رفيق الغرفة", priceCents: 4000, durationDays: 30, kind: "individual", seatLimit: 1 });
@@ -263,6 +266,63 @@ describe("saas payment path", () => {
     // Nothing configured means nothing shown — the code has no number to offer.
     memory.store.business_payment_methods = [];
     expect((await student.business.catalog()).paymentMethods).toEqual([]);
+  });
+
+  it("FR-SUP-01 lets an admin correct the support number, and every contact route follows", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+
+    // Seeded with the number already in use, so the migration changes nothing.
+    const seeded = await student.business.supportContact();
+    expect(seeded.phone).toBe("201154061733");
+    expect(seeded.whatsappUrl).toBe("https://wa.me/201154061733");
+    expect(seeded.telUrl).toBe("tel:+201154061733");
+    // Stored international, shown local — an Egyptian reader sees 01154061733.
+    expect(seeded.displayPhone).toBe("01154061733");
+
+    await admin.business.admin.savePaymentMethod({
+      provider: "support_contact",
+      displayName: "رقم الدعم والواتساب",
+      accountNumber: "201000000001",
+      isEnabled: true,
+    });
+    const updated = await student.business.supportContact();
+    expect(updated.whatsappUrl).toBe("https://wa.me/201000000001");
+    expect(updated.displayPhone).toBe("01000000001");
+    expect((await student.business.catalog()).supportContact.whatsappUrl).toBe("https://wa.me/201000000001");
+
+    // AC-01's contact route is the corrected number, not a compiled-in one.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    memory.store.business_plans = [];
+    const refused = await student.business.access.rooms();
+    expect(refused.actionHref).toBe("https://wa.me/201000000001");
+    expect(refused.message).toContain("https://wa.me/201000000001");
+  });
+
+  it("FR-SUP-01 never offers the support number as somewhere to transfer money", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const catalog = await student.business.catalog();
+    expect(catalog.paymentMethods.map((method) => method.provider)).toEqual(["instapay", "vodafone_cash"]);
+    expect(catalog.paymentMethods.some((method) => method.accountNumber === "201154061733")).toBe(false);
+    // Even switched on and carrying a number, a contact row is not a payment row.
+    expect(isPaymentMethodPublishable({ provider: "support_contact", accountNumber: "201154061733", isEnabled: true })).toBe(false);
+  });
+
+  it("FR-SUP-01 keeps a contact route when the support number cannot be read", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    // The database is the thing that broke; the contact route still answers.
+    memory.breakEntitlementRead();
+    memory.store.business_payment_methods = [];
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const contact = await student.business.supportContact();
+    expect(contact.whatsappUrl).toBe(DEFAULT_SUPPORT_CONTACT.whatsappUrl);
+    expect(contact.phone).toBeTruthy();
   });
 
   it("AC-01 keeps the room list visible but refuses entry, pointing at the plans page", async () => {

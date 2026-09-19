@@ -358,9 +358,14 @@ export const businessDiscounts = pgTable("business_discounts", {
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => [index("business_discounts_active_window_idx").on(table.isActive, table.startsAt, table.endsAt)]);
 
+// Holds every operator-configured identifier students are shown: the transfer
+// numbers (kind "payment") and the support contact (kind "contact"). One table
+// so there is one admin screen and one write path; `kind` keeps a contact
+// number from ever being offered as somewhere to transfer money.
 export const businessPaymentMethods = pgTable("business_payment_methods", {
   id: serial("id").primaryKey(),
-  provider: varchar("provider", { length: 17 }).$type<"instapay" | "vodafone_cash">().notNull().unique(),
+  provider: varchar("provider", { length: 24 }).$type<"instapay" | "vodafone_cash" | "support_contact">().notNull().unique(),
+  kind: varchar("kind", { length: 16 }).$type<"payment" | "contact">().default("payment").notNull(),
   displayName: varchar("displayName", { length: 80 }).notNull(),
   accountNumber: varchar("accountNumber", { length: 32 }).notNull(),
   isEnabled: boolean("isEnabled").default(false).notNull(),

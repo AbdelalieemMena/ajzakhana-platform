@@ -573,6 +573,19 @@ vi.mock("@/lib/trpc", () => ({
           isError: false,
         }),
       },
+      supportContact: {
+        useQuery: () => ({
+          data: {
+            phone: "201154061733",
+            email: "abmena333@gmail.com",
+            whatsappUrl: "https://wa.me/201154061733",
+            telUrl: "tel:+201154061733",
+            displayPhone: "01154061733",
+          },
+          isLoading: false,
+          isError: false,
+        }),
+      },
       access: {
         rooms: {
           useQuery: () => ({

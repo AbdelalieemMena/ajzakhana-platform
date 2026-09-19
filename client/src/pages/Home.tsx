@@ -34,6 +34,7 @@ import { toast } from "sonner";
 import { brandLogos } from "@/lib/brandAssets";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useCmsPage } from "@/hooks/useCmsPage";
+import { useSupportContact } from "@/hooks/useSupportContact";
 const LandingAppPreview = lazy(() =>
   import("@/components/LandingAppPreview").then(module => ({
     default: module.LandingAppPreview,
@@ -168,6 +169,7 @@ export default function Home() {
   const [, setLocation] = useLocation();
   const { theme, toggleTheme } = useTheme();
   const cms = useCmsPage("home");
+  const supportContact = useSupportContact();
   const featureKeys = ["study", "rest", "worship", "ilm", "library", "timer", "rooms"] as const;
   const liveFeatures = features
     .map((feature, index) => {
@@ -947,13 +949,13 @@ export default function Home() {
                 <Send className="h-4 w-4" /> مجتمع Telegram
               </a>
               <a
-                href="tel:+201154061733"
+                href={supportContact.telUrl}
                 dir="ltr"
-                aria-label="اتصل بأجزخانة على 01154061733"
+                aria-label={`اتصل بأجزخانة على ${supportContact.displayPhone}`}
                 className="mt-5 inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-bold text-[#fff3e5] backdrop-blur-sm transition hover:bg-white/16 active:scale-[.98]"
               >
                 <PhoneCall className="h-4 w-4 text-[#9b7b3d]" />
-                <span>01154061733</span>
+                <span>{supportContact.displayPhone}</span>
               </a>
             </div>
           </div>

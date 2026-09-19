@@ -243,7 +243,7 @@ export const businessPlanInput = z.object({
 
 // FR-SUB-04 / FR-ADM-05: payment identifiers are configured here, not in code.
 export const businessPaymentMethodInput = z.object({
-  provider: z.enum(["instapay", "vodafone_cash"]),
+  provider: z.enum(["instapay", "vodafone_cash", "support_contact"]),
   displayName: z.string().trim().min(2).max(80),
   accountNumber: z.string().trim().regex(/^[0-9+]{6,32}$/).or(z.literal("")),
   isEnabled: z.boolean(),
