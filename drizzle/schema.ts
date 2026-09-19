@@ -147,6 +147,8 @@ export const studyRooms = pgTable("study_rooms", {
   roomType: varchar("roomType", { length: 12 }).$type<"course" | "capstone">().default("course").notNull(),
   title: varchar("title", { length: 160 }).notNull(),
   goal: varchar("goal", { length: 220 }).notNull(),
+  // Specialization labels as a JSON string, the pattern blocksJson already set.
+  labelsJson: text("labelsJson").default("[]").notNull(),
   inviteCode: varchar("inviteCode", { length: 16 }).notNull().unique(),
   isActive: boolean("isActive").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
