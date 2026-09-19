@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
   academicExams,
+  academicProfiles,
   academicTerms,
   canvasCards,
   dailyTasks,
@@ -22,6 +23,8 @@ import {
   studyRoomBoardPresence,
   users,
 } from "../drizzle/schema.js";
+import { parseRoomLabels, serializeRoomLabels } from "../shared/roomLabels.js";
+import { describeNarrowing, narrowSuggestions, type DiscoveryScope } from "../shared/roomDiscovery.js";
 import {
   appendMeetingNotesBlock,
   canManageRoomBoardTree,
@@ -433,14 +436,15 @@ function createInviteCode() {
   return `AJZ-${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
 }
 
-export async function createStudyRoom(input: { userId: number; subjectId: number; roomType: "course" | "capstone"; title: string; goal: string }) {
+export async function createStudyRoom(input: { userId: number; subjectId: number; roomType: "course" | "capstone"; title: string; goal: string; labels?: string[] }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async (tx) => {
     const subject = (await tx.select().from(subjects).where(and(eq(subjects.id, input.subjectId), eq(subjects.userId, input.userId))).limit(1))[0];
     if (!subject) throw new Error("Subject not found");
     const inviteCode = createInviteCode();
-    const inserted = await tx.insert(studyRooms).values({ ...input, ownerId: input.userId, inviteCode }).returning({ id: studyRooms.id });
+    const { labels, ...roomInput } = input;
+    const inserted = await tx.insert(studyRooms).values({ ...roomInput, ownerId: input.userId, inviteCode, labelsJson: serializeRoomLabels(labels ?? []) }).returning({ id: studyRooms.id });
     const roomId = inserted[0]?.id;
     if (!roomId) throw new Error("Room creation failed");
     await tx.insert(studyRoomMembers).values({ roomId, userId: input.userId, role: "owner" });
@@ -476,6 +480,7 @@ export async function listStudyRooms(userId: number) {
     const completedGoals = roomGoals.filter((goal) => goal.isDone).length;
     return {
       ...room,
+      labels: parseRoomLabels(room.labelsJson),
       subjectTitle: subject.title,
       myRole: membership.role,
       memberCount: members.filter((member) => member.roomId === room.id).length,
@@ -544,6 +549,89 @@ export async function leaveStudyRoom(userId: number, roomId: number) {
   if (!membership) throw new Error("Membership not found");
   if (membership.role === "owner") throw new Error("Room owner cannot leave the room");
   await db.delete(studyRoomMembers).where(and(eq(studyRoomMembers.roomId, roomId), eq(studyRoomMembers.userId, userId)));
+}
+
+// Labels are the leader's to set: the same owner-or-leader bar the rest of the
+// room's shared surface uses.
+export async function setStudyRoomLabels(input: { userId: number; roomId: number; labels: string[] }) {
+  const membership = await assertRoomMembership(input.userId, input.roomId);
+  if (membership.role !== "owner" && membership.role !== "leader") throw new Error("Room leader authorization required");
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const labelsJson = serializeRoomLabels(input.labels);
+  await db.update(studyRooms).set({ labelsJson }).where(eq(studyRooms.id, input.roomId));
+  return { roomId: input.roomId, labels: parseRoomLabels(labelsJson) };
+}
+
+// FR-ROM-08: rooms a classmate leads, shown so they can be found — never so
+// they can be entered. The payload carries no invite code on purpose; joining
+// still goes through `joinStudyRoom` with the code, unchanged by this feature.
+export async function listSuggestedStudyRooms(userId: number, limit = 12) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const viewerProfile = (await db.select().from(academicProfiles).where(eq(academicProfiles.userId, userId)).limit(1))[0];
+  if (!viewerProfile) {
+    return { rooms: [], narrowedBy: null, scopeLabel: null, reason: "no_profile" as const };
+  }
+  const viewer: DiscoveryScope = {
+    college: viewerProfile.college,
+    department: viewerProfile.department,
+    academicYear: viewerProfile.academicYear,
+  };
+  const mine = (await db.select({ roomId: studyRoomMembers.roomId }).from(studyRoomMembers).where(eq(studyRoomMembers.userId, userId))).map((row) => row.roomId);
+  const rows = await db
+    .select({
+      id: studyRooms.id,
+      title: studyRooms.title,
+      roomType: studyRooms.roomType,
+      labelsJson: studyRooms.labelsJson,
+      createdAt: studyRooms.createdAt,
+      leaderName: users.name,
+      subjectTitle: subjects.title,
+      college: academicProfiles.college,
+      department: academicProfiles.department,
+      academicYear: academicProfiles.academicYear,
+    })
+    .from(studyRooms)
+    .innerJoin(academicProfiles, eq(academicProfiles.userId, studyRooms.ownerId))
+    .innerJoin(users, eq(users.id, studyRooms.ownerId))
+    .leftJoin(subjects, eq(subjects.id, studyRooms.subjectId))
+    // Same college only — scoped in the query, never widened afterwards.
+    .where(and(
+      eq(studyRooms.isActive, true),
+      sql`lower(btrim(${academicProfiles.college})) = ${viewer.college.replace(/\s+/g, " ").trim().toLowerCase()}`,
+      // Already a member? Then it is not a suggestion, it is one of yours.
+      mine.length ? notInArray(studyRooms.id, mine) : undefined
+    ))
+    .orderBy(desc(studyRooms.createdAt))
+    .limit(60);
+  const candidates = rows.map((row) => ({
+    ...row,
+    scope: { college: row.college, department: row.department, academicYear: row.academicYear },
+  }));
+  const { rooms: narrowed, narrowedBy } = narrowSuggestions(viewer, candidates);
+  const shortlist = narrowed.slice(0, limit);
+  const roomIds = shortlist.map((room) => room.id);
+  const members = roomIds.length
+    ? await db.select({ roomId: studyRoomMembers.roomId }).from(studyRoomMembers).where(inArray(studyRoomMembers.roomId, roomIds))
+    : [];
+  return {
+    narrowedBy,
+    scopeLabel: describeNarrowing(narrowedBy, viewer),
+    reason: null,
+    rooms: shortlist.map((room) => ({
+      id: room.id,
+      title: room.title,
+      roomType: room.roomType,
+      labels: parseRoomLabels(room.labelsJson),
+      subjectTitle: room.subjectTitle,
+      leaderName: room.leaderName,
+      department: room.department,
+      academicYear: room.academicYear,
+      memberCount: members.filter((member) => member.roomId === room.id).length,
+      // No inviteCode, by design. Seeing a room is not being able to enter it.
+    })),
+  };
 }
 
 export async function getStudyRoom(userId: number, roomId: number) {

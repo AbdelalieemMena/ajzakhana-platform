@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { activityLabels, copyInviteCode, formatRoomTime, type RoomSummary } from "./roomTypes";
+import { RoomLabelChips } from "./RoomLabels";
+import { formatRoomLabelInput, parseRoomLabelInput, ROOM_LABEL_MAX_COUNT } from "@shared/roomLabels";
 
 export function RoomWorkspace({ room }: { room: RoomSummary }) {
   const [, setLocation] = useLocation();
@@ -22,6 +24,7 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
   const [leaderUserId, setLeaderUserId] = useState("");
   const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
   const [editedNotes, setEditedNotes] = useState("");
+  const [labelsDraft, setLabelsDraft] = useState<string | null>(null);
   const active = trpc.product.rooms.activeSession.useQuery({ roomId: room.id }, { refetchInterval: 10_000, refetchOnWindowFocus: true });
   const refresh = () => {
     void active.refetch();
@@ -47,6 +50,15 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
     onError: (error) => toast.error(error.message),
   });
   const toggleGoal = trpc.product.rooms.toggleGoal.useMutation({ onSuccess: refresh, onError: (error) => toast.error(error.message) });
+  const setLabels = trpc.product.rooms.setLabels.useMutation({
+    onSuccess: () => {
+      setLabelsDraft(null);
+      toast.success("حُدّثت تخصصات الغرفة");
+      refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const canEditLabels = room.myRole === "owner" || room.myRole === "leader";
   const start = trpc.product.rooms.startSession.useMutation({ onSuccess: () => { toast.success("بدأ المؤقت للجميع"); refresh(); }, onError: (error) => toast.error(error.message) });
   const resume = trpc.product.rooms.resumeSession.useMutation({ onSuccess: () => { toast.success("استؤنف المؤقت للجميع"); refresh(); }, onError: (error) => toast.error(error.message) });
   const pause = trpc.product.rooms.pauseSession.useMutation({ onSuccess: () => { toast.success("تم إيقاف المؤقت مؤقتًا"); refresh(); }, onError: (error) => toast.error(error.message) });
@@ -110,6 +122,34 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           <Input type="date" value={newRoomGoalDueAt} onChange={(event) => setNewRoomGoalDueAt(event.target.value)} aria-label="موعد استحقاق الهدف" className="h-9 w-36 border-[#371931]/10 bg-white text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" />
           <Button size="sm" disabled={!newRoomGoal.trim() || addGoal.isPending} onClick={() => addGoal.mutate({ roomId: room.id, title: newRoomGoal, dueAt: newRoomGoalDueAt ? new Date(`${newRoomGoalDueAt}T23:59:00`) : null })} className="h-9 bg-[#5b334f] text-white hover:bg-[#9b7b3d]">إضافة</Button>
         </div>
+      </div>
+
+      <div className="rounded-2xl bg-[#ead9dd]/60 p-3 dark:bg-white/5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-bold text-[#5b334f] dark:text-[#fff3e5]">تخصص الغرفة</p>
+          {canEditLabels && labelsDraft === null ? (
+            <button type="button" onClick={() => setLabelsDraft(formatRoomLabelInput(room.labels))} className="text-[11px] font-bold text-[#9b7b3d]">تعديل</button>
+          ) : null}
+        </div>
+        {labelsDraft === null ? (
+          room.labels.length ? (
+            <div className="mt-2"><RoomLabelChips labels={room.labels} /></div>
+          ) : (
+            <p className="mt-2 text-[11px] text-[#705466] dark:text-[#fff3e5]">{canEditLabels ? "أضف تخصصًا ليعرف زملاؤك موضوع الغرفة." : "لا تخصص محدد بعد."}</p>
+          )
+        ) : (
+          <div className="mt-2 flex gap-2">
+            <Input
+              aria-label="تخصصات الغرفة"
+              value={labelsDraft}
+              onChange={(event) => setLabelsDraft(event.target.value)}
+              placeholder={`حتى ${ROOM_LABEL_MAX_COUNT} تخصصات، افصل بفاصلة`}
+              className="h-9 border-[#371931]/10 bg-white text-xs dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"
+            />
+            <Button size="sm" disabled={setLabels.isPending} onClick={() => setLabels.mutate({ roomId: room.id, labels: parseRoomLabelInput(labelsDraft) })} className="h-9 bg-[#5b334f] text-white hover:bg-[#9b7b3d]">حفظ</Button>
+            <Button size="sm" variant="ghost" onClick={() => setLabelsDraft(null)} className="h-9 text-xs">إلغاء</Button>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-xs text-[#705466] dark:text-[#fff3e5]">

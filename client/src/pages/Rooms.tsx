@@ -10,7 +10,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import { useCmsPage } from "@/hooks/useCmsPage";
 import { useSupportContact } from "@/hooks/useSupportContact";
-import { copyInviteCode, roomTypeLabels, type RoomSummary } from "./rooms/roomTypes";
+import { copyInviteCode, roomTypeLabels, type RoomSummary, type SuggestedRoom } from "./rooms/roomTypes";
+import { RoomLabelChips } from "./rooms/RoomLabels";
+import { parseRoomLabelInput, ROOM_LABEL_SUGGESTIONS } from "@shared/roomLabels";
+import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 
 function RoomSummaryCard({ room }: { room: RoomSummary }) {
   const [, setLocation] = useLocation();
@@ -25,6 +28,7 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
             </div>
             <h3 className="truncate font-display text-xl font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
             <p className="mt-1 flex items-center gap-2 text-sm text-[#705466]"><BookOpen className="h-4 w-4" />{room.subjectTitle}</p>
+            <div className="mt-2"><RoomLabelChips labels={room.labels} /></div>
           </div>
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#371931] text-[#9b7b3d]"><Users className="h-5 w-5" /></span>
         </div>
@@ -48,11 +52,76 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
   );
 }
 
+function SuggestedRoomCard({ room }: { room: SuggestedRoom }) {
+  return (
+    <Card className="border border-dashed border-[#9b7b3d]/40 bg-white/70 shadow-none dark:border-white/15 dark:bg-white/5" dir="rtl">
+      <CardContent className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] font-bold text-[#9b7b3d]">{roomTypeLabels[room.roomType]}</span>
+          <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] text-[#371931]">{room.academicYear}</span>
+        </div>
+        <h3 className="truncate font-display text-lg font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
+        {room.subjectTitle ? <p className="flex items-center gap-2 text-sm text-[#705466]"><BookOpen className="h-4 w-4" />{room.subjectTitle}</p> : null}
+        <RoomLabelChips labels={room.labels} />
+        <div className="flex items-center justify-between text-xs text-[#705466]">
+          <span className="flex items-center gap-1"><Users className="h-4 w-4" />{room.memberCount} أعضاء</span>
+          <span>{room.leaderName ? `بقيادة ${room.leaderName}` : "من دفعتك"}</span>
+        </div>
+        {/* Seeing a room is not entering it: there is no join button here, and
+            the payload carries no invite code. */}
+        <p className="rounded-xl bg-[#ead9dd]/70 px-3 py-2 text-[11px] leading-5 text-[#5b334f]">
+          للدخول اطلب كود الدعوة من قائد الغرفة. الظهور هنا لا يفتح الباب.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SuggestedRooms({
+  data,
+  isLoading,
+}: {
+  data: { rooms: SuggestedRoom[]; scopeLabel: string | null; reason: string | null } | undefined;
+  isLoading: boolean;
+}) {
+  if (isLoading) return null;
+  if (data?.reason === "no_profile") {
+    return (
+      <section className="space-y-3">
+        <h2 className="font-display text-2xl font-bold text-[#371931] dark:text-[#fff3e5]">مقترحة لك</h2>
+        <Card className="border-dashed bg-transparent dark:border-white/15">
+          <CardContent className="py-8 text-center text-sm text-[#705466]">
+            أكمل كليتك وقسمك في الإعدادات لنعرض لك غرف دفعتك.
+          </CardContent>
+        </Card>
+      </section>
+    );
+  }
+  if (!data?.rooms.length) return null;
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="font-display text-2xl font-bold text-[#371931] dark:text-[#fff3e5]">مقترحة لك</h2>
+        <p className="mt-1 text-sm text-[#705466] dark:text-[#fff3e5]">غرف من {data.scopeLabel}. تُعرض لتعرف أنها موجودة، والدخول يبقى بكود الدعوة.</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.rooms.map((room) => <SuggestedRoomCard key={room.id} room={room} />)}
+      </div>
+    </section>
+  );
+}
+
 export default function Rooms() {
   const cms = useCmsPage("rooms");
   const utils = trpc.useUtils();
   const [, setLocation] = useLocation();
-  const rooms = trpc.product.rooms.list.useQuery();
+  // FR-ROM-04: goals and member counts belong to the whole room, so the list
+  // refreshes on the shared cadence instead of waiting for a reload.
+  const rooms = trpc.product.rooms.list.useQuery(undefined, {
+    refetchInterval: ALERT_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: true,
+  });
+  const suggested = trpc.product.rooms.suggested.useQuery();
   const subjects = trpc.product.study.list.useQuery();
   const access = trpc.business.access.rooms.useQuery();
   const contact = useSupportContact();
@@ -77,11 +146,13 @@ export default function Rooms() {
   const [subjectId, setSubjectId] = useState("");
   const [roomType, setRoomType] = useState<"course" | "capstone">("course");
   const [inviteCode, setInviteCode] = useState("");
+  const [labelsText, setLabelsText] = useState("");
   const createRoom = trpc.product.rooms.create.useMutation({
     onSuccess: (data) => {
       setTitle("");
       setGoal("");
       setSubjectId("");
+      setLabelsText("");
       toast.success(`تم إنشاء الغرفة. كود الدعوة: ${data.inviteCode}`);
       void utils.product.rooms.list.invalidate();
       setLocation(`/rooms/${data.id}`);
@@ -133,7 +204,21 @@ export default function Rooms() {
                     {subjects.data?.map((subject) => <option key={subject.id} value={subject.id}>{subject.title}</option>)}
                   </select>
                 </div>
-                <Button disabled={!canUseRooms || createRoom.isPending || !title || !goal || !subjectId} onClick={() => createRoom.mutate({ title, goal, roomType, subjectId: Number(subjectId) })} className="w-full bg-[#371931] hover:bg-[#5b334f]">
+                <Input aria-label="تخصصات الغرفة" value={labelsText} onChange={(event) => setLabelsText(event.target.value)} placeholder="تخصصات الغرفة، افصل بفاصلة: هندسة، امتحان نهائي" disabled={!canUseRooms} />
+                <div className="flex flex-wrap gap-1.5">
+                  {ROOM_LABEL_SUGGESTIONS.slice(0, 6).map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      disabled={!canUseRooms}
+                      onClick={() => setLabelsText((current) => (current.trim() ? `${current}، ${suggestion}` : suggestion))}
+                      className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] font-bold text-[#5b334f] disabled:opacity-50"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+                <Button disabled={!canUseRooms || createRoom.isPending || !title || !goal || !subjectId} onClick={() => createRoom.mutate({ title, goal, roomType, subjectId: Number(subjectId), labels: parseRoomLabelInput(labelsText) })} className="w-full bg-[#371931] hover:bg-[#5b334f]">
                   {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? blockedLabel : createRoom.isPending ? "جارٍ الإنشاء…" : "إنشاء المساحة"}
                 </Button>
               </CardContent>
@@ -173,6 +258,7 @@ export default function Rooms() {
               {rooms.data?.map((room) => <RoomSummaryCard key={room.id} room={room} />)}
             </div>
           </section>
+          <SuggestedRooms data={suggested.data} isLoading={suggested.isLoading} />
         </div>
       </main>
     </DashboardLayout>

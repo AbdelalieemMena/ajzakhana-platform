@@ -27,6 +27,7 @@ import {
   listSubjects,
   getSubjectDetail,
   listStudyRooms,
+  listSuggestedStudyRooms,
   createStudyRoom,
   joinStudyRoom,
   leaveStudyRoom,
@@ -51,6 +52,7 @@ import {
   openFavoriteSource,
   createStudyRoomGoal,
   toggleStudyRoomGoal,
+  setStudyRoomLabels,
   setStudyRoomLeader,
   updateCompletedRoomSessionNotes,
   getStudyRoom,
@@ -103,6 +105,7 @@ import {
   subjectItemInput,
   subjectItemTargetInput,
   subjectDetailInput,
+  studyRoomLabelsInput,
   studyRoomLeaderInput,
   studyRoomSessionNotesInput,
   studyRoomBoardPageInput,
@@ -253,6 +256,10 @@ export const productRouter = router({
   }),
   rooms: router({
     list: protectedProcedure.query(({ ctx }) => listStudyRooms(ctx.user.id)),
+    // Visibility only: same-college rooms a student can see exist. Carries no
+    // invite code, so it cannot become a way in. Open to everyone the room
+    // list is open to, since FR-ROM-07 gates entry, not looking.
+    suggested: protectedProcedure.query(({ ctx }) => listSuggestedStudyRooms(ctx.user.id)),
     create: requireRoomAccess
       .input(studyRoomInput)
       .mutation(async ({ ctx, input }) =>
@@ -269,6 +276,11 @@ export const productRouter = router({
         await toggleStudyRoomGoal(ctx.user.id, input.roomId, input.goalId);
         return { success: true };
       }),
+    setLabels: requireRoomAccess
+      .input(studyRoomLabelsInput)
+      .mutation(({ ctx, input }) =>
+        setStudyRoomLabels({ userId: ctx.user.id, ...input })
+      ),
     setLeader: requireRoomAccess
       .input(studyRoomLeaderInput)
       .mutation(({ ctx, input }) =>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROOM_LABEL_MAX_COUNT, ROOM_LABEL_MAX_LENGTH } from "../shared/roomLabels.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -94,11 +95,21 @@ export const favoriteSourceInput = z.object({
 
 export const favoriteSourceIdInput = z.object({ id: z.number().int().positive() });
 
+// Labels are normalized rather than rejected: a trailing space or a repeat is
+// a typo, not something to fail a room creation over. Only the count is hard.
+const roomLabelsField = z.array(z.string().max(ROOM_LABEL_MAX_LENGTH * 2)).max(ROOM_LABEL_MAX_COUNT).optional();
+
 export const studyRoomInput = z.object({
   subjectId: z.number().int().positive(),
   roomType: z.enum(["course", "capstone"]).default("course"),
   title: z.string().trim().min(2).max(160),
   goal: z.string().trim().min(2).max(220),
+  labels: roomLabelsField,
+});
+
+export const studyRoomLabelsInput = z.object({
+  roomId: z.number().int().positive(),
+  labels: z.array(z.string().max(ROOM_LABEL_MAX_LENGTH * 2)).max(ROOM_LABEL_MAX_COUNT),
 });
 
 export const studyRoomGoalInput = z.object({

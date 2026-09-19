@@ -26,6 +26,7 @@ export type RoomSummary = {
   subjectTitle: string;
   roomType: "course" | "capstone";
   goal: string;
+  labels: string[];
   inviteCode: string;
   myRole: "owner" | "leader" | "member";
   memberCount: number;
@@ -33,6 +34,18 @@ export type RoomSummary = {
   completionPercent: number;
   completedGoalCount: number;
   goalCount: number;
+};
+
+export type SuggestedRoom = {
+  id: number;
+  title: string;
+  roomType: "course" | "capstone";
+  labels: string[];
+  subjectTitle: string | null;
+  leaderName: string | null;
+  department: string;
+  academicYear: string;
+  memberCount: number;
 };
 
 export function formatRoomTime(totalSeconds: number) {

@@ -1,10 +1,12 @@
 import React from "react";
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen, Users } from "lucide-react";
 import { useLocation, useRoute } from "wouter";
 import DashboardLayout from "@/components/DashboardLayout";
 import { RoomBoard } from "./rooms/RoomBoard";
 import { RoomWorkspace } from "./rooms/RoomWorkspace";
 import { roomTypeLabels, type RoomSummary } from "./rooms/roomTypes";
+import { RoomLabelChips } from "./rooms/RoomLabels";
+import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 import { trpc } from "@/lib/trpc";
 
 export default function RoomDetail() {
@@ -12,7 +14,12 @@ export default function RoomDetail() {
   const [, setLocation] = useLocation();
   const roomId = Number(params?.roomId);
   const valid = Number.isInteger(roomId) && roomId > 0;
-  const room = trpc.product.rooms.get.useQuery({ roomId }, { enabled: valid });
+  // The room's goals, labels and member list belong to everyone in it, so this
+  // refreshes on the shared cadence rather than only when the page is opened.
+  const room = trpc.product.rooms.get.useQuery(
+    { roomId },
+    { enabled: valid, refetchInterval: ALERT_POLL_INTERVAL_MS, refetchOnWindowFocus: true }
+  );
 
   return (
     <DashboardLayout>
@@ -43,7 +50,11 @@ function RoomDetailBody({ room }: { room: RoomSummary }) {
           <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] text-[#371931]">{room.myRole === "owner" ? "مالك" : room.myRole === "leader" ? "قائد" : "عضو"}</span>
         </div>
         <h1 className="mt-2 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">{room.title}</h1>
-        <p className="mt-2 flex items-center gap-2 text-sm text-[#705466]"><BookOpen className="h-4 w-4" />{room.subjectTitle}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-[#705466]">
+          <span className="flex items-center gap-2"><BookOpen className="h-4 w-4" />{room.subjectTitle}</span>
+          <span className="flex items-center gap-2"><Users className="h-4 w-4" />{room.memberCount} أعضاء في الغرفة</span>
+        </div>
+        <div className="mt-3"><RoomLabelChips labels={room.labels} /></div>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-[#705466]">{room.goal}</p>
       </header>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">

@@ -66,6 +66,7 @@ const fixture = vi.hoisted(() => ({
       subjectTitle: "علم الأدوية",
       roomType: "course" as const,
       goal: "حل مسائل",
+      labels: ["صيدلة", "امتحان نهائي"],
       inviteCode: "AJZ-ROOM",
       myRole: "member" as const,
       memberCount: 2,
@@ -362,6 +363,32 @@ vi.mock("@/lib/trpc", () => ({
             refetch: vi.fn(),
           }),
         },
+        suggested: {
+          useQuery: () => ({
+            data: {
+              narrowedBy: "department",
+              scopeLabel: "صيدلة إكلينيكية",
+              reason: null,
+              rooms: [
+                {
+                  id: 91,
+                  title: "غرفة دفعتك للصيدلة",
+                  roomType: "course" as const,
+                  labels: ["صيدلة"],
+                  subjectTitle: "كيمياء دوائية",
+                  leaderName: "زميل الدفعة",
+                  department: "صيدلة إكلينيكية",
+                  academicYear: "الثالثة",
+                  memberCount: 3,
+                },
+              ],
+            },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        setLabels: { useMutation: () => mutation },
         activeSession: {
           useQuery: () => ({
             data: {
@@ -1159,6 +1186,24 @@ describe("live product UI for an authenticated learner", () => {
     const profileHtml = renderToStaticMarkup(createElement(Profile));
     expect(roomsHtml).toContain("غرف المذاكرة");
     expect(roomsHtml).toContain("ادخل الغرفة");
+    // FR-ROM-09: the room's specialization labels sit on the card and on the
+    // room page, from the same chip renderer.
+    expect(roomsHtml).toContain("صيدلة");
+    expect(roomsHtml).toContain("امتحان نهائي");
+    expect(roomHtml).toContain("امتحان نهائي");
+    // FR-ROM-04: the member count is on the card and in the room header.
+    expect(roomsHtml).toContain("2 أعضاء");
+    expect(roomHtml).toContain("2 أعضاء في الغرفة");
+    // FR-ROM-08: a same-college suggestion is visible, and says plainly that
+    // being listed is not a way in.
+    expect(roomsHtml).toContain("مقترحة لك");
+    expect(roomsHtml).toContain("غرفة دفعتك للصيدلة");
+    expect(roomsHtml).toContain("صيدلة إكلينيكية");
+    expect(roomsHtml).toContain("للدخول اطلب كود الدعوة من قائد الغرفة");
+    // No join control and no invite code on a suggestion: the only way in is
+    // the code the leader gives out.
+    expect(roomsHtml).not.toContain("AJZ-SUGGESTED");
+    expect(roomsHtml.split("غرفة دفعتك للصيدلة")[1] ?? "").not.toContain("انضمام");
     expect(roomHtml).toContain("استئناف");
     expect(roomHtml).toContain("محضر يعيش بين الجلسات");
     expect(roomHtml).toContain("+ محاضرة");
