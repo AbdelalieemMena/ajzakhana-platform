@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|---|
 | C-01 | الغرف مجانية حتى 1 نوفمبر 2026 ثم تُقفل بلا استحقاق | implemented | `server/saas.ts` `canUseStudyRooms` | `server/saas.test.ts` | لا يُقفل يوم/مواد/عبادة/مساحة | `ROOM_PAYWALL_MESSAGE` | 2026-09-15 |
 | C-02 | فردي 40/400 ومؤسسة 180/1800 ج.م حتى 5 مقاعد | implemented | `DEFAULT_SAAS_PLANS` | `server/saas.test.ts` | الأسعار من الكتالوج لا من الواجهة | `/pricing` | 2026-09-15 |
-| C-03 | تحصيل بتحويل يدوي ثم تأكيد مشرف | implemented | `submitSubscriptionOrder` `reviewSubscriptionOrder` | `server/saas.payment-path.test.ts` | أرقام الحساب من إعداد المشرف فقط | «حوّل… ثم أتمّ الباب» | 2026-09-17 |
+| C-03 | تحصيل بتحويل يدوي ثم تأكيد مشرف | implemented | `submitSubscriptionOrder` `reviewSubscriptionOrder` | `server/saas.payment-path.test.ts` | أرقام الحساب من إعداد المشرف فقط، بلا احتياطي في الكود | «حوّل… ثم أتمّ الباب» | 2026-09-19 |
 | C-04 | سقف خمسة مقاعد ورفض السادسة | implemented | `inviteOrganizationMember` | `server/saas.payment-path.test.ts` | المالك يُحتسب مقعدًا اليوم | «اكتملت المقاعد الخمسة» | 2026-09-17 |
 | C-05 | منحة أجزخانة تفتح الغرف دون إيحاء بالنقص | implemented | `saveAccessGrant` | `server/saas.payment-path.test.ts` | الصياغة في `grantUserCopy` | «الرفقة حق، لا منّة» | 2026-09-17 |
 | C-06 | إعلان داخل التطبيق قبل 1 نوفمبر | **implemented** | `NovemberBanner` في قشرة الطالب | `server/november-banner.render.test.ts` | إخفاء أسبوع في localStorage؛ يختفي بعد 1 نوفمبر | `NOVEMBER_BANNER_*` | 2026-09-17 |
@@ -35,6 +35,15 @@
 | NFR-MNT-01 | Type-check نظيف | **enforced** | `.github/workflows/ci.yml` وظيفة `Type-check` → `pnpm check` |
 | NFR-TST-01 | Type-check والحزمة على كل push/PR لـ `main` | **enforced** | `.github/workflows/ci.yml` وظيفتا `Type-check` و`Test suite` |
 | FR-NTF-04 | شريط 1 نوفمبر أسبوعي حتى تاريخ القفل | **shipped** | `server/november-banner.render.test.ts` |
+| FR-ROM-07 / AC-01 | القائمة ظاهرة والدخول مرفوض بعد 1 نوفمبر، برسالة عربية ورابط الباقات | **shipped** | `AC-01 keeps the room list visible…` و`AC-01 blames the broken check…` و`AC-01 offers a contact route…` |
+| FR-SUB-04 | أرقام التحويل من إعداد المشرف لا من الكود | **shipped** | `FR-SUB-04 serves only the identifiers…` و`FR-SUB-04 leaves no payment identifier…` |
+| FR-SUB-05 / AC-02 | تأكيد الفردي يفتح 30 يومًا من لحظة التأكيد | **shipped** (كان مُنجزًا قبل هذه الدفعة) | `AC-02 confirms an individual monthly order for 30 days…` |
+
+### ملاحظات على هذه الدفعة (2026-09-19)
+
+- **FR-ROM-07 / AC-01**: بوابة التاريخ كانت موجودة من FR-ROM-06؛ الجديد هو الرفض نفسه — رسالة تحمل وجهتها، وفرع عطل يقول إن الخلل مؤقت عندنا لا في دفع المستخدم، وبديل تواصل حين لا تصلح صفحة `/pricing` كوجهة.
+- **FR-SUB-04**: الجدول كان موجودًا (FR-ADM-05) بلا مسار كتابة، والأرقام كانت احتياطيًا في `business.db.ts` وقيمًا ثابتة في شاشة الإعدادات. صارت الأرقام بذرة ترحيل (`drizzle/0002_seed_payment_identifiers.sql`) وتُحرَّر من `business.admin.savePaymentMethod`.
+- **FR-SUB-05 / AC-02**: كان مُنجزًا قبل هذه الدفعة ضمن عمل مسار الدفع — فرعا التأكيد المكرر والتراجع كانا مغطيين، والمسار السعيد كذلك. أُضيف توكيد واحد: النافذة تبدأ **من لحظة التأكيد** لا مجرد كونها 30 يومًا. حالة هذا المتطلب في الـPRD تحتاج تصحيحًا إلى shipped.
 
 `format:check` غير موجود في `package.json` (يوجد `format` كاتب فقط) فلم يُضف. مراجعة ثغرات الاعتمادات `NFR-SEC-08` مؤجلة لـ R3.
 
