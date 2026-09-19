@@ -20,6 +20,7 @@ const harness = vi.hoisted(() => ({
     breakEntitlementRead: () => void;
     seedUser: (row: Record<string, unknown>) => Record<string, unknown>;
     seedPlan: (row: Record<string, unknown>) => Record<string, unknown>;
+    seedPaymentMethod: (row: Record<string, unknown>) => Record<string, unknown>;
   },
 }));
 
@@ -120,6 +121,11 @@ function context(user: { id: number; email: string; role: "admin" | "user"; name
 }
 
 function seedCatalog(memory: Memory) {
+  // FR-SUB-04: nothing supplies these numbers but configuration — there is no
+  // code-side fallback left, so the fixture has to configure them as an admin
+  // would.
+  memory.seedPaymentMethod({ provider: "instapay", displayName: "InstaPay", accountNumber: "01154061733", isEnabled: true });
+  memory.seedPaymentMethod({ provider: "vodafone_cash", displayName: "Vodafone Cash", accountNumber: "01032868503", isEnabled: true });
   memory.seedUser({ id: 1, email: "admin@example.com", name: "مشرف", role: "admin" });
   memory.seedUser({ id: 7, email: "student@example.com", name: "طالب", role: "user" });
   memory.seedPlan({ id: 1, slug: "individual-monthly", name: "رفيق الغرفة", priceCents: 4000, durationDays: 30, kind: "individual", seatLimit: 1 });
@@ -226,6 +232,37 @@ describe("saas payment path", () => {
     expect(html).toContain("op-5555");
     expect(html).toContain("رفيق الغرفة");
     expect(html).toContain("قيد المراجعة");
+  });
+
+  it("FR-SUB-04 serves only the identifiers an admin configured, and none from source", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const configured = await student.business.catalog();
+    expect(configured.paymentMethods.map((method) => [method.provider, method.accountNumber])).toEqual([
+      ["instapay", "01154061733"],
+      ["vodafone_cash", "01032868503"],
+    ]);
+
+    // Switching a method off hides it from students immediately (FR-ADM-05).
+    await admin.business.admin.savePaymentMethod({ provider: "vodafone_cash", displayName: "Vodafone Cash", accountNumber: "01032868503", isEnabled: false });
+    const afterDisable = await student.business.catalog();
+    expect(afterDisable.paymentMethods.map((method) => method.provider)).toEqual(["instapay"]);
+    await expect(
+      student.business.checkout.submit({ planId: 1, provider: "vodafone_cash", transferReference: "op-off" })
+    ).rejects.toThrow();
+
+    // A new number takes effect without a deploy.
+    await admin.business.admin.savePaymentMethod({ provider: "instapay", displayName: "InstaPay", accountNumber: "01200000000", isEnabled: true });
+    expect((await student.business.catalog()).paymentMethods[0]?.accountNumber).toBe("01200000000");
+    expect(memory.store.business_audit_logs.some((row) => row.action === "update_payment_method")).toBe(true);
+    // The audit records the change, never the number itself.
+    expect(String(memory.store.business_audit_logs.at(-1)?.metadata)).not.toContain("01200000000");
+
+    // Nothing configured means nothing shown — the code has no number to offer.
+    memory.store.business_payment_methods = [];
+    expect((await student.business.catalog()).paymentMethods).toEqual([]);
   });
 
   it("AC-01 keeps the room list visible but refuses entry, pointing at the plans page", async () => {

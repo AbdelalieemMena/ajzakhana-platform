@@ -15,6 +15,13 @@
       "when": 1789750643118,
       "tag": "0001_add_password_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789750643119,
+      "tag": "0002_seed_payment_identifiers",
+      "breakpoints": true
     }
   ]
 }

@@ -435,6 +435,13 @@ export function createPaymentMemory() {
       store.users.push(user);
       return user;
     },
+    seedPaymentMethod(row: MemoryRow) {
+      const name = "business_payment_methods";
+      const id = row.id ?? nextId(name);
+      const method = { isEnabled: true, notes: null, createdAt: new Date(), updatedAt: new Date(), ...row, id };
+      store.business_payment_methods.push(method);
+      return method;
+    },
     seedPlan(row: MemoryRow) {
       const name = "business_plans";
       const id = row.id ?? nextId(name);

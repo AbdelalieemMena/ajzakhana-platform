@@ -16,6 +16,7 @@ import {
   revokeAccessGrant,
   saveAccessGrant,
   saveBusinessDiscount,
+  saveBusinessPaymentMethod,
   saveBusinessPlan,
   getUserAccessStatus,
   isRootAdmin,
@@ -26,6 +27,7 @@ import {
   accessGrantInput,
   adminUserListInput,
   businessDiscountInput,
+  businessPaymentMethodInput,
   businessPlanInput,
   checkoutInput,
   orgInviteInput,
@@ -131,6 +133,15 @@ export const businessRouter = router({
     revokeAccess: adminProcedure
       .input(revokeAccessInput)
       .mutation(({ ctx, input }) => revokeAccessGrant(ctx.user.id, input.id)),
+    savePaymentMethod: adminProcedure
+      .input(businessPaymentMethodInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await saveBusinessPaymentMethod({ actorUserId: ctx.user.id, ...input });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
     saveDiscount: adminProcedure
       .input(businessDiscountInput)
       .mutation(({ ctx, input }) =>

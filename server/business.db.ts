@@ -31,22 +31,32 @@ import {
 
 export { ownerAdminEmail, isRootAdmin } from "../shared/rootAdmin.js";
 
+// FR-SUB-04: the account numbers themselves are never written here. These are
+// empty placeholder rows so the admin panel has a row to fill for each
+// provider; the confirmed numbers arrive as seed data
+// (drizzle/0002_seed_payment_identifiers.sql) and are edited from /admin
+// afterwards. A placeholder is disabled and has no number, so it can never
+// reach a student.
 export const PAYMENT_METHOD_DEFAULTS = [
   {
     provider: "instapay" as const,
     displayName: "InstaPay",
-    accountNumber: "01154061733",
-    isEnabled: true,
+    accountNumber: "",
+    isEnabled: false,
     notes: "حوّل المبلغ ثم أرسل رقم العملية من داخل أجزخانة.",
   },
   {
     provider: "vodafone_cash" as const,
     displayName: "Vodafone Cash",
-    accountNumber: "01032868503",
-    isEnabled: true,
+    accountNumber: "",
+    isEnabled: false,
     notes: "حوّل المبلغ ثم أرسل رقم العملية من داخل أجزخانة.",
   },
 ];
+
+export function isPaymentMethodPublishable(method: { accountNumber: string | null; isEnabled: boolean }) {
+  return method.isEnabled && Boolean(method.accountNumber?.trim());
+}
 
 export function isAccessGrantActive(grant: { startsAt: Date; expiresAt: Date; isRevoked: boolean }, now = new Date()) {
   return !grant.isRevoked && grant.startsAt <= now && grant.expiresAt > now;
@@ -110,9 +120,11 @@ export async function getUnifiedBusinessOverview() {
     };
   });
   const activeGrants = grantRows.filter((grant) => isAccessGrantActive(grant, now));
-  const payments = PAYMENT_METHOD_DEFAULTS.map((fallback) => {
-    const stored = paymentRows.find((row) => row.provider === fallback.provider);
-    return { ...fallback, ...(stored ?? {}), isEnabled: stored?.isEnabled ?? fallback.isEnabled };
+  // The admin sees every configured identifier, including the ones still empty
+  // or switched off (FR-ADM-05) — but never a number invented by the code.
+  const payments = PAYMENT_METHOD_DEFAULTS.map((placeholder) => {
+    const stored = paymentRows.find((row) => row.provider === placeholder.provider);
+    return stored ?? { ...placeholder, id: null as number | null };
   });
 
   return {
@@ -305,6 +317,47 @@ export async function ensureDefaultSaasPlans() {
 
 const ROOMS_PAID_STARTS_AT_ISO = "2026-11-01T00:00:00+02:00";
 
+export async function saveBusinessPaymentMethod(input: {
+  actorUserId: number;
+  provider: "instapay" | "vodafone_cash";
+  displayName: string;
+  accountNumber: string;
+  isEnabled: boolean;
+  notes?: string | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  if (input.isEnabled && !input.accountNumber.trim()) {
+    throw new Error("لا يمكن تفعيل وسيلة تحويل بلا رقم حساب.");
+  }
+  const values = {
+    provider: input.provider,
+    displayName: input.displayName,
+    accountNumber: input.accountNumber.trim(),
+    isEnabled: input.isEnabled,
+    notes: input.notes ?? null,
+    updatedBy: input.actorUserId,
+  };
+  await db.transaction(async (tx) => {
+    const existing = (await tx.select({ id: businessPaymentMethods.id }).from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, input.provider)).limit(1))[0];
+    if (existing) {
+      await tx.update(businessPaymentMethods).set(values).where(eq(businessPaymentMethods.id, existing.id));
+    } else {
+      await tx.insert(businessPaymentMethods).values(values);
+    }
+    // The number itself stays out of the audit metadata; the log records that
+    // it changed and who changed it.
+    await writeAudit({
+      actorUserId: input.actorUserId,
+      action: existing ? "update_payment_method" : "create_payment_method",
+      targetType: "business_payment_method",
+      targetId: existing?.id ?? null,
+      metadata: { provider: input.provider, isEnabled: input.isEnabled, hasAccountNumber: Boolean(values.accountNumber) },
+    }, tx);
+  });
+  return (await db.select().from(businessPaymentMethods).where(eq(businessPaymentMethods.provider, input.provider)).limit(1))[0];
+}
+
 export async function getPublicBillingCatalog() {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -315,10 +368,9 @@ export async function getPublicBillingCatalog() {
     db.select().from(businessDiscounts),
     db.select().from(businessPaymentMethods),
   ]);
-  const payments = PAYMENT_METHOD_DEFAULTS.map((fallback) => {
-    const stored = paymentRows.find((row) => row.provider === fallback.provider);
-    return { ...fallback, ...(stored ?? {}), isEnabled: stored?.isEnabled ?? fallback.isEnabled };
-  }).filter((method) => method.isEnabled);
+  // FR-SUB-04: students only ever see an identifier an admin configured. There
+  // is no code-side fallback to fall back to.
+  const payments = paymentRows.filter(isPaymentMethodPublishable);
   const activeDiscounts = discountRows.filter((discount) => isDiscountWindowOpen(discount, now));
   const ordered = DEFAULT_SAAS_PLANS.map((seed) => planRows.find((row) => row.slug === seed.slug)).filter((row): row is NonNullable<typeof row> => Boolean(row));
   return {

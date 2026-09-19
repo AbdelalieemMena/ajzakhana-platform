@@ -241,6 +241,19 @@ export const businessPlanInput = z.object({
   isActive: z.boolean(),
 });
 
+// FR-SUB-04 / FR-ADM-05: payment identifiers are configured here, not in code.
+export const businessPaymentMethodInput = z.object({
+  provider: z.enum(["instapay", "vodafone_cash"]),
+  displayName: z.string().trim().min(2).max(80),
+  accountNumber: z.string().trim().regex(/^[0-9+]{6,32}$/).or(z.literal("")),
+  isEnabled: z.boolean(),
+  notes: z.string().trim().max(240).nullable().optional(),
+}).superRefine((input, ctx) => {
+  if (input.isEnabled && !input.accountNumber) {
+    ctx.addIssue({ code: "custom", path: ["accountNumber"], message: "لا يمكن تفعيل وسيلة تحويل بلا رقم حساب" });
+  }
+});
+
 export const accessGrantInput = z.object({
   userId: z.number().int().positive(),
   planId: z.number().int().positive().nullable().optional(),

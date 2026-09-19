@@ -251,17 +251,90 @@ function ActivitySection({ audit }: { audit: SuperAdminSectionsProps["liveAudit"
   );
 }
 
+const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
+  instapay: "InstaPay",
+  vodafone_cash: "فودافون كاش",
+};
+
+// FR-SUB-04 / FR-ADM-05: the transfer identifiers are edited here and read from
+// the database. No number is written in the source of this screen.
+function PaymentIdentifierRow({
+  method,
+  onSaved,
+}: {
+  method: { provider: string; displayName: string; accountNumber: string; isEnabled: boolean; notes?: string | null };
+  onSaved: () => void;
+}) {
+  const [accountNumber, setAccountNumber] = useState(method.accountNumber);
+  const [isEnabled, setIsEnabled] = useState(method.isEnabled);
+  const save = trpc.business.admin.savePaymentMethod.useMutation({
+    onSuccess: () => onSaved(),
+  });
+  return (
+    <div className="grid items-end gap-3 md:grid-cols-[1fr_auto_auto]">
+      <Field label={PAYMENT_PROVIDER_LABELS[method.provider] ?? method.displayName}>
+        <input
+          className={fieldClass}
+          dir="ltr"
+          value={accountNumber}
+          placeholder="رقم التحويل"
+          onChange={(event) => setAccountNumber(event.target.value)}
+        />
+      </Field>
+      <label className="flex items-center gap-2 pb-2 text-xs font-bold text-[#705466]">
+        <input type="checkbox" checked={isEnabled} onChange={(event) => setIsEnabled(event.target.checked)} />
+        مفعّل للطلاب
+      </label>
+      <button
+        type="button"
+        className={primaryBtn}
+        disabled={save.isPending}
+        onClick={() =>
+          save.mutate({
+            provider: method.provider as "instapay" | "vodafone_cash",
+            displayName: method.displayName,
+            accountNumber: accountNumber.trim(),
+            isEnabled,
+            notes: method.notes ?? null,
+          })
+        }
+      >
+        {save.isPending ? "جارٍ الحفظ…" : "حفظ"}
+      </button>
+      {save.error ? <p className="text-xs text-red-700 md:col-span-3">{save.error.message}</p> : null}
+    </div>
+  );
+}
+
 function SettingsSection() {
+  const overview = trpc.business.admin.overview.useQuery();
+  const utils = trpc.useUtils();
+  const methods = overview.data?.paymentMethods ?? [];
   return (
     <Page title="إعدادات المنصة" sub="هوية التشغيل، فترة السماح، وأرقام التحويل.">
       <AdminCard>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="اسم المنصة"><input className={fieldClass} defaultValue="أجزخانة" /></Field>
           <Field label="تفعيل الغرف"><input className={fieldClass} defaultValue="1 نوفمبر 2026" /></Field>
-          <Field label="InstaPay"><input className={fieldClass} defaultValue="01154061733" /></Field>
-          <Field label="فودافون كاش"><input className={fieldClass} defaultValue="01032868503" /></Field>
         </div>
-        <p className="mt-4 text-sm leading-7 text-[#705466]">الأرقام هنا مرجع تشغيلي من الكتالوج. تعديلها يتم من القاعدة، ليس من هذه الشاشة.</p>
+      </AdminCard>
+      <AdminCard>
+        <SectionTitle kicker="ما يظهر للطالب في صفحة الباقات" title="أرقام التحويل" />
+        {overview.isError ? <EmptyState title="تعذر تحميل أرقام التحويل" text="الصلاحية أو قاعدة البيانات." /> : null}
+        {!overview.isError && !methods.length ? <EmptyState title="لا وسيلة تحويل بعد" text="بعد تشغيل الترحيل ستظهر إنستا باي وفودافون كاش هنا." /> : null}
+        <div className="space-y-5">
+          {methods.map((method) => (
+            <PaymentIdentifierRow
+              key={method.provider}
+              method={method}
+              onSaved={() => {
+                void utils.business.admin.overview.invalidate();
+                void utils.business.catalog.invalidate();
+              }}
+            />
+          ))}
+        </div>
+        <p className="mt-4 text-sm leading-7 text-[#705466]">إيقاف وسيلة يخفيها عن الطلاب فورًا. لا يمكن تفعيل وسيلة بلا رقم.</p>
       </AdminCard>
     </Page>
   );

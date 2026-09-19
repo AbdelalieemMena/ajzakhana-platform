@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { accessGrantInput, adminRoleInput, businessDiscountInput, businessPlanInput, unifiedSettingsInput } from "./product.validation";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
-import { isAccessGrantActive, isRootAdmin, ownerAdminEmail, PAYMENT_METHOD_DEFAULTS } from "./business.db";
+import { isAccessGrantActive, isPaymentMethodPublishable, isRootAdmin, ownerAdminEmail, PAYMENT_METHOD_DEFAULTS } from "./business.db";
 
 describe("business validation", () => {
   it("accepts a bounded plan price and duration", () => {
@@ -59,8 +60,27 @@ describe("business authorization and payment readiness", () => {
     expect(isRootAdmin({ email: "a.mena@dpc.consulting" })).toBe(false);
   });
 
-  it("keeps InstaPay and Vodafone Cash ready for manual transfer confirmation", () => {
-    expect(PAYMENT_METHOD_DEFAULTS.every((method) => method.isEnabled === true)).toBe(true);
+  it("FR-SUB-04 keeps the InstaPay and Vodafone Cash rows empty until an admin fills them", () => {
     expect(PAYMENT_METHOD_DEFAULTS.map((method) => method.provider)).toEqual(["instapay", "vodafone_cash"]);
+    // No payment identifier is written in source: the placeholders carry no
+    // number, and a row without one can never be published to a student.
+    expect(PAYMENT_METHOD_DEFAULTS.every((method) => method.accountNumber === "")).toBe(true);
+    expect(PAYMENT_METHOD_DEFAULTS.every((method) => method.isEnabled === false)).toBe(true);
+    for (const method of PAYMENT_METHOD_DEFAULTS) {
+      expect(isPaymentMethodPublishable(method)).toBe(false);
+      expect(isPaymentMethodPublishable({ ...method, accountNumber: "01000000000", isEnabled: true })).toBe(true);
+      expect(isPaymentMethodPublishable({ ...method, accountNumber: "01000000000", isEnabled: false })).toBe(false);
+    }
+  });
+
+  it("FR-SUB-04 leaves no payment identifier written in application source", () => {
+    const sources = [
+      "./business.db.ts",
+      "../client/src/pages/Pricing.tsx",
+      "../client/src/pages/super-admin/Sections.tsx",
+    ].map((file) => readFileSync(new URL(file, import.meta.url), "utf8"));
+    for (const source of sources) {
+      expect(source).not.toMatch(/01154061733|01032868503/);
+    }
   });
 });
