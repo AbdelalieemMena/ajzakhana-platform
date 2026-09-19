@@ -14,6 +14,7 @@ import {
 import { getDb } from "./db.js";
 import { isRootAdmin } from "../shared/rootAdmin.js";
 import { buildSupportContact, DEFAULT_SUPPORT_CONTACT } from "../shared/support.js";
+import type { AlertItem } from "../shared/alerts.js";
 import {
   applyDiscountAmount,
   applyLaunchPricing,
@@ -628,6 +629,67 @@ async function resolveActiveEntitlement(userId: number, now = new Date()) {
 export async function userHasRoomAccess(userId: number, role: string) {
   const snapshot = await getRoomAccessSnapshot(userId, role);
   return snapshot.allowed;
+}
+
+// FR-ADM-01: what the admin bell watches. Review latency is a named metric, so
+// an order sitting unnoticed in the queue is the thing worth interrupting for.
+export async function listAdminAlerts(limit = 20): Promise<AlertItem[]> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db
+    .select({ order: subscriptionOrders, plan: businessPlans, user: users })
+    .from(subscriptionOrders)
+    .leftJoin(businessPlans, eq(businessPlans.id, subscriptionOrders.planId))
+    .leftJoin(users, eq(users.id, subscriptionOrders.userId))
+    .where(eq(subscriptionOrders.status, "pending"))
+    .orderBy(desc(subscriptionOrders.createdAt))
+    .limit(limit);
+  return rows.map(({ order, plan, user }) => ({
+    id: `order-pending-${order.id}`,
+    title: "تحويل جديد بانتظار المراجعة",
+    detail: [plan?.name, user?.name || user?.email, `رقم العملية ${order.transferReference}`].filter(Boolean).join(" · "),
+    at: new Date(order.createdAt).toISOString(),
+  }));
+}
+
+// What the student bell watches: their own order leaving the queue, and a
+// grant opened for them. Scoped to one userId on purpose — a student is never
+// told about anybody else's payment.
+export async function listMyAlerts(userId: number, limit = 20): Promise<AlertItem[]> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const [orderRows, grantRows] = await Promise.all([
+    db
+      .select({ order: subscriptionOrders, plan: businessPlans })
+      .from(subscriptionOrders)
+      .leftJoin(businessPlans, eq(businessPlans.id, subscriptionOrders.planId))
+      .where(and(eq(subscriptionOrders.userId, userId), inArray(subscriptionOrders.status, ["confirmed", "rejected"])))
+      .orderBy(desc(subscriptionOrders.updatedAt))
+      .limit(limit),
+    db
+      .select()
+      .from(userAccessGrants)
+      .where(and(eq(userAccessGrants.userId, userId), eq(userAccessGrants.source, "grant"), eq(userAccessGrants.isRevoked, false)))
+      .orderBy(desc(userAccessGrants.createdAt))
+      .limit(limit),
+  ]);
+  const orders = orderRows.map(({ order, plan }): AlertItem => ({
+    // The status is part of the id, so a decision is a new alert even though
+    // the order is the same row.
+    id: `order-${order.id}-${order.status}`,
+    title: order.status === "confirmed" ? "تم تأكيد تحويلك وفُتحت الغرف" : "لم يُقبل إقرار التحويل",
+    detail: [plan?.name, order.note || (order.status === "confirmed" ? "الرفقة في انتظارك." : "راجع رقم العملية أو راسلنا.")].filter(Boolean).join(" · "),
+    at: new Date(order.reviewedAt ?? order.updatedAt).toISOString(),
+  }));
+  // Only أجزخانة grants get their own alert: a paid or organization grant is
+  // written by the same confirmation the order alert already announces.
+  const grants = grantRows.map((grant): AlertItem => ({
+    id: `grant-${grant.id}`,
+    title: "فُتحت لك غرف المذاكرة بمنحة أجزخانة",
+    detail: `حتى ${new Date(grant.expiresAt).toLocaleDateString("ar-EG")} · الرفقة حق، لا منّة.`,
+    at: new Date(grant.createdAt).toISOString(),
+  }));
+  return [...orders, ...grants].sort((left, right) => right.at.localeCompare(left.at)).slice(0, limit);
 }
 
 export async function getMyOrganization(userId: number) {

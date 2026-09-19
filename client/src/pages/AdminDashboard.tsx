@@ -7,6 +7,8 @@ import { trpc } from "@/lib/trpc";
 import { cmsApi } from "@/lib/cmsApi";
 import { canAccessAdmin } from "@shared/rootAdmin";
 import { parseSuperAdminSection, type SuperAdminSection } from "@shared/superAdmin";
+import AlertBell from "@/components/AlertBell";
+import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 import SuperAdminOverview from "./super-admin/Overview";
 import SuperAdminSections from "./super-admin/Sections";
 import SuperAdminShell from "./super-admin/SuperAdminShell";
@@ -36,6 +38,12 @@ export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const section = parseSuperAdminSection(params?.section);
   const overview = trpc.business.admin.overview.useQuery(undefined, { enabled: canAccessAdmin(user) });
+  // FR-ADM-01: in-app polling only, at the NFR-PRF-03 floor. No push provider.
+  const alerts = trpc.business.alerts.admin.useQuery(undefined, {
+    enabled: canAccessAdmin(user),
+    refetchInterval: ALERT_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: true,
+  });
   const utils = trpc.useUtils();
   const reviewOrder = trpc.business.admin.reviewOrder.useMutation({
     onSuccess: () => {
@@ -137,6 +145,19 @@ export default function AdminDashboard() {
         adminName={user.name || "سوبر أدمن"}
         adminEmail={user.email || ""}
         systemLabel={pending ? `${pending} تحويل بانتظار المراجعة` : "النظام يعمل"}
+        alertBell={
+          <AlertBell
+            scope="admin"
+            viewerId={user.id}
+            items={alerts.data ?? []}
+            label="تحويلات جديدة بانتظار المراجعة"
+            emptyLabel="لا تحويلات جديدة"
+            onOpen={() => {
+              void alerts.refetch();
+              go("payments");
+            }}
+          />
+        }
         onQuickAction={() => setQuickOpen(true)}
         onLogout={() => {
           void cmsApi.logout().catch(() => undefined);

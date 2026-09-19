@@ -573,6 +573,10 @@ vi.mock("@/lib/trpc", () => ({
           isError: false,
         }),
       },
+      alerts: {
+        admin: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
+        mine: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
+      },
       supportContact: {
         useQuery: () => ({
           data: {

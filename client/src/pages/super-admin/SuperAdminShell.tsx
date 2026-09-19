@@ -1,7 +1,6 @@
 import React, { type ReactNode } from "react";
 import {
   Activity,
-  Bell,
   CalendarRange,
   ChevronDown,
   CirclePlus,
@@ -15,7 +14,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { BrandWordmark } from "@/components/BrandWordmark";
-import { InitialsAvatar, ghostBtn } from "./widgets";
+import { InitialsAvatar } from "./widgets";
 import type { SuperAdminSection } from "@shared/superAdmin";
 import { SUPER_ADMIN_GROUPS } from "@shared/superAdmin";
 
@@ -31,6 +30,7 @@ export default function SuperAdminShell({
   adminName,
   adminEmail,
   systemLabel,
+  alertBell,
   children,
   onQuickAction,
   onLogout,
@@ -45,6 +45,7 @@ export default function SuperAdminShell({
   adminName: string;
   adminEmail: string;
   systemLabel: string;
+  alertBell?: ReactNode;
   children: ReactNode;
   onQuickAction: () => void;
   onLogout: () => void;
@@ -135,9 +136,7 @@ export default function SuperAdminShell({
             <span className="inline-flex items-center gap-2 rounded-xl border border-[#2F6B4F]/20 bg-[#E7F3EC] px-3 py-2 text-xs font-bold text-[#2F6B4F]">
               <span className="h-2 w-2 rounded-full bg-[#2F6B4F]" /> {systemLabel}
             </span>
-            <button type="button" className={ghostBtn} aria-label="الإشعارات">
-              <Bell className="h-4 w-4" />
-            </button>
+            {alertBell}
             <button type="button" onClick={onQuickAction} className="inline-flex items-center gap-2 rounded-xl bg-[#371931] px-3 py-2.5 text-sm font-bold text-white">
               <CirclePlus className="h-4 w-4" /> إجراء سريع
             </button>

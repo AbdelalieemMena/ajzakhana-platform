@@ -8,7 +8,9 @@ import {
   getRoomAccessSnapshot,
   getUnifiedBusinessOverview,
   inviteOrganizationMember,
+  listAdminAlerts,
   listBusinessUsers,
+  listMyAlerts,
   listMySubscriptionOrders,
   previewCheckoutAmount,
   removeOrganizationMember,
@@ -67,6 +69,12 @@ export const businessRouter = router({
     rooms: protectedProcedure.query(({ ctx }) =>
       getRoomAccessSnapshot(ctx.user.id, canAccessAdmin(ctx.user) ? "admin" : ctx.user.role)
     ),
+  }),
+  // In-app alert feeds. Polled by the bell on each surface at the NFR-PRF-03
+  // floor; no push provider is involved on either side.
+  alerts: router({
+    admin: adminProcedure.query(() => listAdminAlerts()),
+    mine: protectedProcedure.query(({ ctx }) => listMyAlerts(ctx.user.id)),
   }),
   checkout: router({
     preview: protectedProcedure
