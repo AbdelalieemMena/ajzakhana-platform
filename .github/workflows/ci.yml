@@ -20,6 +20,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
+  migrations:
+    name: Migration ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      # Deploys do not run migrations on this project, so main can carry a
+      # migration that production has never applied. This says so out loud.
+      # Without the secret it still checks drizzle/ for consistency and passes.
+      - run: pnpm db:check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
   test:
     name: Test suite
     runs-on: ubuntu-latest
