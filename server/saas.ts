@@ -1,4 +1,5 @@
 import { ORG_SEAT_LIMIT } from "../shared/saasPlans.js";
+import { SUPPORT_WHATSAPP_URL } from "../shared/support.js";
 
 export { DEFAULT_SAAS_PLANS, ORG_SEAT_LIMIT, organizationPerSeatCents, organizationSeatSavingsPercent, shouldShowNovemberBanner } from "../shared/saasPlans.js";
 
@@ -13,6 +14,60 @@ export function getLaunchPhase(value = process.env.LAUNCH_PHASE): LaunchPhase {
 
 export const ROOM_PAYWALL_MESSAGE =
   "غرف المذاكرة هبة الرفقة. من 1 نوفمبر تحتاج اشتراكًا أو منحة أجزخانة حتى تدخلها. يومك وموادك وعبادتك تبقى مجانية.";
+
+export const ROOM_PAYWALL_PRICING_PATH = "/pricing";
+export const ROOM_PAYWALL_PRICING_LABEL = "عرض الباقات";
+export const ROOM_SUPPORT_LABEL = "راسلنا";
+export const ROOM_SUPPORT_HREF = SUPPORT_WHATSAPP_URL;
+
+// The entitlement query failed. Refuse entry, but never let the refusal read as
+// «you did not pay» — the fault is ours and the user has nothing to fix.
+export const ROOM_ACCESS_CHECK_FAILED_MESSAGE =
+  "تعذّر التحقق من وصولك للغرف الآن. العطل مؤقت عندنا، لا في دفعك ولا في حسابك. أعد المحاولة بعد قليل.";
+
+// The paywall stands, but /pricing has nothing to serve, so we must not send
+// the user to a dead link.
+export const ROOM_PAYWALL_PRICING_DOWN_MESSAGE =
+  "صفحة الباقات لا تفتح الآن. راسلنا ونفتح لك باب الغرف يدويًا.";
+
+export const ROOM_ACCESS_CHECK_FAILED_LABEL = "تعذر التحقق من وصول الغرف";
+
+export type RoomEntryRefusalReason = "paywall" | "check_failed";
+
+export type RoomEntryRefusal = {
+  reason: RoomEntryRefusalReason;
+  message: string;
+  actionHref: string;
+  actionLabel: string;
+};
+
+export function describeRoomEntryRefusal(input: {
+  reason: RoomEntryRefusalReason;
+  pricingAvailable?: boolean;
+}): RoomEntryRefusal {
+  if (input.reason === "check_failed") {
+    return {
+      reason: "check_failed",
+      message: `${ROOM_ACCESS_CHECK_FAILED_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${ROOM_SUPPORT_HREF}`,
+      actionHref: ROOM_SUPPORT_HREF,
+      actionLabel: ROOM_SUPPORT_LABEL,
+    };
+  }
+  if (input.pricingAvailable === false) {
+    return {
+      reason: "paywall",
+      message: `${ROOM_PAYWALL_MESSAGE} ${ROOM_PAYWALL_PRICING_DOWN_MESSAGE} ${ROOM_SUPPORT_LABEL}: ${ROOM_SUPPORT_HREF}`,
+      actionHref: ROOM_SUPPORT_HREF,
+      actionLabel: ROOM_SUPPORT_LABEL,
+    };
+  }
+  return {
+    reason: "paywall",
+    message: `${ROOM_PAYWALL_MESSAGE} ${ROOM_PAYWALL_PRICING_LABEL}: ${ROOM_PAYWALL_PRICING_PATH}`,
+    actionHref: ROOM_PAYWALL_PRICING_PATH,
+    actionLabel: ROOM_PAYWALL_PRICING_LABEL,
+  };
+}
 
 export const CURRENT_USERS_NOTICE_EMAIL = {
   subject: "غرف أجزخانة من 1 نوفمبر — وباقي يومك يبقى لك مجانًا",

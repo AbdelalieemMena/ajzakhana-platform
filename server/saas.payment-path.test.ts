@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
 import { NOT_ADMIN_ERR_MSG } from "@shared/const";
 import { grantUserCopy, pricingHeadline } from "../client/src/lib/saasCopy";
-import { CURRENT_USERS_NOTICE_EMAIL, ROOM_PAYWALL_MESSAGE } from "./saas";
+import { CURRENT_USERS_NOTICE_EMAIL, ROOM_PAYWALL_MESSAGE, ROOM_SUPPORT_HREF } from "./saas";
 import { consumeRateLimit, rateLimitScope, readLimitEnv } from "./httpLimits";
 import SuperAdminOverview from "../client/src/pages/super-admin/Overview";
 import { accessGrantInput, checkoutInput } from "./product.validation";
@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
     db: unknown;
     reset: () => void;
     breakSeatCount: () => void;
+    breakEntitlementRead: () => void;
     seedUser: (row: Record<string, unknown>) => Record<string, unknown>;
     seedPlan: (row: Record<string, unknown>) => Record<string, unknown>;
   },
@@ -227,6 +228,73 @@ describe("saas payment path", () => {
     expect(html).toContain("قيد المراجعة");
   });
 
+  it("AC-01 keeps the room list visible but refuses entry, pointing at the plans page", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    // The gate is read from a controlled clock, never from today's date.
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    // The list itself stays open — refusing entry must not blank the page.
+    await expect(student.product.rooms.list()).resolves.toEqual([]);
+    const snapshot = await student.business.access.rooms();
+    expect(snapshot.allowed).toBe(false);
+    expect(snapshot.reason).toBe("paywall");
+    expect(snapshot.message).toContain("تحتاج اشتراكًا");
+    expect(snapshot.actionHref).toBe("/pricing");
+    expect(snapshot.message).toContain("/pricing");
+    await expect(
+      student.product.rooms.create({ subjectId: 1, roomType: "course", title: "غرفة التشريح", goal: "إنهاء الفصل الأول" })
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("/pricing") });
+    await expect(
+      student.product.rooms.join({ inviteCode: "AJZ-ABC1234" })
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("/pricing") });
+    expect(memory.store.study_rooms ?? []).toHaveLength(0);
+  });
+
+  it("AC-01 blames the broken check, not the user, when the entitlement query fails", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    memory.breakEntitlementRead();
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    await expect(student.product.rooms.list()).resolves.toEqual([]);
+    const snapshot = await student.business.access.rooms();
+    expect(snapshot.allowed).toBe(false);
+    expect(snapshot.reason).toBe("check_failed");
+    expect(snapshot.message).toContain("مؤقت");
+    // A system failure must never be reported as a payment problem.
+    expect(snapshot.message).not.toContain("تحتاج اشتراكًا");
+    expect(snapshot.message).not.toContain("/pricing");
+    expect(snapshot.actionHref).toBe(ROOM_SUPPORT_HREF);
+    await expect(
+      student.product.rooms.join({ inviteCode: "AJZ-ABC1234" })
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("مؤقت") });
+  });
+
+  it("AC-01 offers a contact route instead of a dead link when the plans page cannot be served", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    // No active plan left to render: /pricing would load an empty page.
+    memory.store.business_plans = [];
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const snapshot = await student.business.access.rooms();
+    expect(snapshot.allowed).toBe(false);
+    expect(snapshot.reason).toBe("paywall");
+    // The restriction is still explained…
+    expect(snapshot.message).toContain("تحتاج اشتراكًا");
+    // …but the user is sent somewhere that answers.
+    expect(snapshot.message).not.toContain("/pricing");
+    expect(snapshot.actionHref).toBe(ROOM_SUPPORT_HREF);
+    expect(snapshot.actionLabel).toBe("راسلنا");
+    await expect(
+      student.product.rooms.join({ inviteCode: "AJZ-ABC1234" })
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("راسلنا") });
+  });
+
   it("AC-02 confirms an individual monthly order for 30 days and rejects a second confirm", async () => {
     const memory = harness.memory!;
     seedCatalog(memory);
@@ -239,8 +307,9 @@ describe("saas payment path", () => {
     const grant = memory.store.user_access_grants[0];
     expect(grant?.source).toBe("paid");
     expect(grant?.userId).toBe(7);
-    const windowMs = (grant?.expiresAt as Date).getTime() - (grant?.startsAt as Date).getTime();
-    expect(windowMs).toBe(30 * 24 * 60 * 60 * 1000);
+    const confirmedAt = new Date("2026-11-02T12:00:00+02:00");
+    expect((grant?.startsAt as Date).getTime()).toBe(confirmedAt.getTime());
+    expect((grant?.expiresAt as Date).getTime()).toBe(confirmedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
     const snapshot = await student.business.access.rooms();
     expect(snapshot.allowed).toBe(true);
     expect(snapshot.source).toBe("paid");

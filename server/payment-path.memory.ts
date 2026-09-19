@@ -209,6 +209,7 @@ export function createPaymentMemory() {
   };
   const counters: Record<string, number> = {};
   let breakSeatCount = false;
+  let breakEntitlementRead = false;
 
   function nextId(table: string) {
     counters[table] = (counters[table] ?? 0) + 1;
@@ -361,6 +362,9 @@ export function createPaymentMemory() {
     if (breakSeatCount && name === "organization_members" && isCountExpr(Object.values((projection ?? {}) as object)[0])) {
       return [{}];
     }
+    if (breakEntitlementRead && name === "user_access_grants") {
+      throw new Error('relation "user_access_grants" is unavailable');
+    }
     let list = rows(state.from).map((row) => ({ ...row }));
     let joinedById: Array<MemoryRow | null> = list.map(() => null);
     if (state.join) {
@@ -409,11 +413,18 @@ export function createPaymentMemory() {
     breakSeatCount() {
       breakSeatCount = true;
     },
+    breakEntitlementRead() {
+      breakEntitlementRead = true;
+    },
+    restoreEntitlementRead() {
+      breakEntitlementRead = false;
+    },
     restoreSeatCount() {
       breakSeatCount = false;
     },
     reset() {
       breakSeatCount = false;
+      breakEntitlementRead = false;
       for (const key of Object.keys(store)) store[key] = [];
       for (const key of Object.keys(counters)) delete counters[key];
     },

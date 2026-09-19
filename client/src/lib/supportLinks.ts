@@ -1,5 +1,6 @@
-export const SUPPORT_PHONE = "201154061733";
-export const SUPPORT_EMAIL = "abmena333@gmail.com";
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from "@shared/support";
+
+export { SUPPORT_EMAIL, SUPPORT_PHONE } from "@shared/support";
 
 export function buildSupportLinks(name: string, suggestion: string) {
   const message = `اقتراح تحسين جديد من أجزخانة\n\nالاسم: ${name || "مستخدم أجزخانة"}\nالاقتراح: ${suggestion}`;

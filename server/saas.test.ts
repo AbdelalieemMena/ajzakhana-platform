@@ -3,9 +3,11 @@ import {
   applyDiscountAmount,
   canUseStudyRooms,
   DEFAULT_SAAS_PLANS,
+  describeRoomEntryRefusal,
   formatEgpFromCents,
   isRoomsGracePeriod,
   ORG_SEAT_LIMIT,
+  ROOM_SUPPORT_HREF,
   ROOMS_PAID_STARTS_AT,
 } from "./saas";
 import { organizationSeatSavingsPercent } from "../shared/saasPlans";
@@ -33,6 +35,23 @@ describe("saas room entitlement", () => {
     expect(organizationSeatSavingsPercent()).toBe(10);
     expect(canUseStudyRooms({ hasActiveEntitlement: false, now: new Date("2026-11-02"), phase: "soft" })).toBe(true);
     expect(canUseStudyRooms({ hasActiveEntitlement: false, now: new Date("2026-11-02"), phase: "beta" })).toBe(true);
+  });
+
+  it("AC-01 phrases each room refusal with the destination it can actually reach", () => {
+    const paywall = describeRoomEntryRefusal({ reason: "paywall", pricingAvailable: true });
+    expect(paywall.message).toContain("تحتاج اشتراكًا");
+    expect(paywall.message).toContain("/pricing");
+    expect(paywall.actionHref).toBe("/pricing");
+
+    const pricingDown = describeRoomEntryRefusal({ reason: "paywall", pricingAvailable: false });
+    expect(pricingDown.message).toContain("تحتاج اشتراكًا");
+    expect(pricingDown.message).not.toContain("/pricing");
+    expect(pricingDown.actionHref).toBe(ROOM_SUPPORT_HREF);
+
+    const broken = describeRoomEntryRefusal({ reason: "check_failed" });
+    expect(broken.message).toContain("مؤقت");
+    expect(broken.message).not.toContain("تحتاج اشتراكًا");
+    expect(broken.actionHref).toBe(ROOM_SUPPORT_HREF);
   });
 
   it("applies an open percent discount to a room plan", () => {

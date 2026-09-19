@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import { useCmsPage } from "@/hooks/useCmsPage";
+import { SUPPORT_WHATSAPP_URL } from "@shared/support";
 import { copyInviteCode, roomTypeLabels, type RoomSummary } from "./rooms/roomTypes";
 
 function RoomSummaryCard({ room }: { room: RoomSummary }) {
@@ -56,6 +57,20 @@ export default function Rooms() {
   const access = trpc.business.access.rooms.useQuery();
   const roomsReady = !access.isLoading;
   const canUseRooms = access.data?.allowed === true;
+  // FR-ROM-07: the refusal copy and its destination come from the server, so a
+  // broken entitlement check never reads as «you did not pay», and a plans page
+  // with nothing to serve never becomes a dead link.
+  const refusal = roomsReady && !canUseRooms
+    ? access.isError
+      ? { message: "تعذّر التحقق من وصولك للغرف الآن. العطل مؤقت عندنا، لا في دفعك ولا في حسابك. أعد المحاولة بعد قليل.", actionHref: SUPPORT_WHATSAPP_URL, actionLabel: "راسلنا", temporary: true }
+      : {
+          message: access.data?.message ?? "",
+          actionHref: access.data?.actionHref ?? "/pricing",
+          actionLabel: access.data?.actionLabel ?? "عرض الباقات",
+          temporary: access.data?.reason === "check_failed",
+        }
+    : null;
+  const blockedLabel = refusal?.temporary ? "تعذّر التحقق. أعد المحاولة" : "يحتاج اشتراك غرف";
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
   const [subjectId, setSubjectId] = useState("");
@@ -91,7 +106,12 @@ export default function Rooms() {
               <p className="text-sm font-medium text-[#705466] dark:text-[#9b7b3d]">{cms.t("kicker", "حيث لا تكتمل المسألة وحدك")}</p>
               <h1 className="mt-2 font-display text-4xl font-bold text-[#371931] dark:text-[#fff3e5]">{cms.t("title", "غرف المذاكرة للمقررات والمشاريع.")}</h1>
               <p className="mt-3 max-w-2xl leading-8 text-[#705466] dark:text-[#fff3e5]">{cms.t("text", "هدف واحد، مؤقت يمشي للجميع، وبورد يبقى بعد الجلسة. إلى 1 نوفمبر الغرف مفتوحة. بعدها الرفقة باشتراك أو منحة أجزخانة.")}</p>
-              {!roomsReady ? null : !canUseRooms ? <a href="/pricing" className="mt-4 inline-flex rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">افتح باب الرفقة</a> : null}
+              {refusal ? (
+                <div role="note" className="mt-4 rounded-2xl border border-[#9b7b3d]/40 bg-[#fff3e5] px-4 py-3 text-sm leading-7 text-[#5b334f]">
+                  <p>{refusal.message}</p>
+                  <a href={refusal.actionHref} className="mt-3 inline-flex rounded-full bg-[#371931] px-5 py-2.5 text-sm font-bold text-[#fff3e5]">{refusal.actionLabel}</a>
+                </div>
+              ) : null}
             </div>
           </header>
           <section className="grid gap-6 lg:grid-cols-2">
@@ -113,7 +133,7 @@ export default function Rooms() {
                   </select>
                 </div>
                 <Button disabled={!canUseRooms || createRoom.isPending || !title || !goal || !subjectId} onClick={() => createRoom.mutate({ title, goal, roomType, subjectId: Number(subjectId) })} className="w-full bg-[#371931] hover:bg-[#5b334f]">
-                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? "يحتاج اشتراك غرف" : createRoom.isPending ? "جارٍ الإنشاء…" : "إنشاء المساحة"}
+                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? blockedLabel : createRoom.isPending ? "جارٍ الإنشاء…" : "إنشاء المساحة"}
                 </Button>
               </CardContent>
             </Card>
@@ -125,7 +145,7 @@ export default function Rooms() {
                 <p className="text-sm leading-7 text-[#ead9dd]">أدخل كود زميلك للانضمام إلى مساحة المادة أو مشروع التخرج والمؤقت المشترك.</p>
                 <Input aria-label="كود الدعوة" value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} placeholder="AJZ-XXXXXXX" className="border-white/20 bg-white/10 text-white placeholder:text-white/50" disabled={!canUseRooms} />
                 <Button disabled={!canUseRooms || joinRoom.isPending || !inviteCode} onClick={() => joinRoom.mutate({ inviteCode })} className="w-full bg-[#9b7b3d] text-[#371931] hover:bg-[#ead9dd]">
-                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? "يحتاج اشتراك غرف" : joinRoom.isPending ? "جارٍ الانضمام…" : "انضمام"}
+                  {!roomsReady ? "جارٍ التحقق…" : !canUseRooms ? blockedLabel : joinRoom.isPending ? "جارٍ الانضمام…" : "انضمام"}
                 </Button>
               </CardContent>
             </Card>

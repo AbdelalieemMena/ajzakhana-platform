@@ -20,6 +20,8 @@ import {
   canAddOrganizationSeat,
   canUseStudyRooms,
   CURRENT_USERS_NOTICE_EMAIL,
+  describeRoomEntryRefusal,
+  ROOM_ACCESS_CHECK_FAILED_LABEL,
   DEFAULT_SAAS_PLANS,
   grantWindowFromDuration,
   isDiscountWindowOpen,
@@ -441,32 +443,72 @@ export async function reviewSubscriptionOrder(input: {
   return { success: true } as const;
 }
 
-export async function getRoomAccessSnapshot(userId: number, role: string) {
+export type RoomAccessSnapshot = {
+  allowed: boolean;
+  reason: "admin" | "grace" | "entitlement" | "paywall" | "check_failed";
+  grace: boolean;
+  expiresAt: Date | null;
+  source: string | null;
+  label: string;
+  message: string | null;
+  actionHref: string | null;
+  actionLabel: string | null;
+};
+
+// The plans page is only a usable destination when there is something for it to
+// show. Without that we would be pointing a refused user at a dead link.
+async function isPricingPageServable() {
+  try {
+    const db = await getDb();
+    if (!db) return false;
+    const rows = await db.select({ id: businessPlans.id }).from(businessPlans).where(eq(businessPlans.isActive, true)).limit(1);
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function getRoomAccessSnapshot(userId: number, role: string): Promise<RoomAccessSnapshot> {
   const now = new Date();
   const grace = isRoomsGracePeriod(now);
   if (role === "admin") {
-    return { allowed: true, reason: "admin" as const, grace, expiresAt: null as Date | null, source: null as string | null, label: "وصول إداري" };
+    return { allowed: true, reason: "admin", grace, expiresAt: null, source: null, label: "وصول إداري", message: null, actionHref: null, actionLabel: null };
   }
-  const entitlement = await resolveActiveEntitlement(userId, now);
+  let entitlement: Awaited<ReturnType<typeof resolveActiveEntitlement>> = null;
+  try {
+    entitlement = await resolveActiveEntitlement(userId, now);
+  } catch {
+    // Fail closed, but say the check broke rather than blaming the user's
+    // payment status for our own outage.
+    if (!grace) {
+      const refusal = describeRoomEntryRefusal({ reason: "check_failed" });
+      return { allowed: false, reason: "check_failed", grace, expiresAt: null, source: null, label: ROOM_ACCESS_CHECK_FAILED_LABEL, message: refusal.message, actionHref: refusal.actionHref, actionLabel: refusal.actionLabel };
+    }
+  }
   const allowed = canUseStudyRooms({ isAdmin: false, hasActiveEntitlement: Boolean(entitlement), now });
   let label = "الغرف مفتوحة حتى 1 نوفمبر";
   if (!grace && !allowed) label = "تحتاج اشتراك غرف أو منحة أجزخانة";
   if (entitlement?.source === "grant") label = "وصول الغرف: منحة أجزخانة";
   if (entitlement?.source === "paid") label = "اشتراك فردي ساري";
   if (entitlement?.source === "org") label = "وصول ضمن دائرة المذاكرة";
+  const refusal = allowed ? null : describeRoomEntryRefusal({ reason: "paywall", pricingAvailable: await isPricingPageServable() });
   return {
     allowed,
-    reason: grace ? "grace" as const : entitlement ? "entitlement" as const : "paywall" as const,
+    reason: grace ? "grace" : entitlement ? "entitlement" : "paywall",
     grace,
     expiresAt: entitlement?.expiresAt ?? (grace ? new Date(ROOMS_PAID_STARTS_AT_ISO) : null),
     source: entitlement?.source ?? null,
     label,
+    message: refusal?.message ?? null,
+    actionHref: refusal?.actionHref ?? null,
+    actionLabel: refusal?.actionLabel ?? null,
   };
 }
 
 async function resolveActiveEntitlement(userId: number, now = new Date()) {
   const db = await getDb();
-  if (!db) return null;
+  // A missing connection is a broken check, not a missing subscription.
+  if (!db) throw new Error("Database unavailable");
   const personal = (await db.select().from(userAccessGrants).where(and(eq(userAccessGrants.userId, userId), eq(userAccessGrants.isRevoked, false), lte(userAccessGrants.startsAt, now), gt(userAccessGrants.expiresAt, now))).orderBy(desc(userAccessGrants.expiresAt)).limit(1))[0];
   if (personal) return personal;
   const memberships = await db.select({ organizationId: organizationMembers.organizationId }).from(organizationMembers).where(eq(organizationMembers.userId, userId));

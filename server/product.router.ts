@@ -1,6 +1,6 @@
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import { TRPCError } from "@trpc/server";
-import { userHasRoomAccess } from "./business.db.js";
+import { getRoomAccessSnapshot } from "./business.db.js";
 import { ROOM_PAYWALL_MESSAGE } from "./saas.js";
 import { getQuranWird } from "./quran.js";
 import { getHisnChapter, listHisnChapters } from "./hisnAlMuslim.js";
@@ -116,9 +116,12 @@ import {
 } from "./product.validation.js";
 
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
-  const allowed = await userHasRoomAccess(ctx.user.id, ctx.user.role);
-  if (!allowed) {
-    throw new TRPCError({ code: "FORBIDDEN", message: ROOM_PAYWALL_MESSAGE });
+  // FR-ROM-07: the list stays open to everyone; only entry is gated, and the
+  // refusal carries its own destination — the plans page, or a contact route
+  // when the plans page has nothing to serve.
+  const snapshot = await getRoomAccessSnapshot(ctx.user.id, ctx.user.role);
+  if (!snapshot.allowed) {
+    throw new TRPCError({ code: "FORBIDDEN", message: snapshot.message ?? ROOM_PAYWALL_MESSAGE });
   }
   return next({ ctx });
 });
