@@ -20,8 +20,47 @@ try {
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch((error) => {
-      console.warn("[Offline] Service Worker registration failed", error);
+    void navigator.serviceWorker
+      // updateViaCache: "none" makes the browser revalidate sw.js itself
+      // rather than serving it from the HTTP cache. Without it a worker can
+      // outlive several deploys, which is exactly what happened: the previous
+      // version also cached its own script, so a student who had it installed
+      // saw no update and had no way to ask for one.
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((registration) => {
+        // Check on every load. The browser does this on its own at most once a
+        // day, which is far too slow for a site that deploys on every push.
+        void registration.update();
+
+        // A worker that installs while a tab is open sits in "waiting" until
+        // every tab closes. Telling it to take over and reloading once is what
+        // turns "it still shows the old version" into a fixed page rather than
+        // a support conversation.
+        const promote = (worker: ServiceWorker | null) => {
+          if (!worker) return;
+          worker.addEventListener("statechange", () => {
+            if (worker.state !== "installed" || !navigator.serviceWorker.controller) return;
+            worker.postMessage("SKIP_WAITING");
+          });
+        };
+        promote(registration.installing);
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          registration.waiting.postMessage("SKIP_WAITING");
+        }
+        registration.addEventListener("updatefound", () => promote(registration.installing));
+      })
+      .catch((error) => {
+        console.warn("[Offline] Service Worker registration failed", error);
+      });
+
+    // Reload once, and only once, when a new worker actually takes control.
+    // The guard matters: without it a worker that claims clients on every
+    // activation puts the page in a reload loop.
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
     });
   });
 }
