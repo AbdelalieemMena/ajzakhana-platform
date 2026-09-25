@@ -14,6 +14,11 @@ import { brandLogos } from "@/lib/brandAssets";
 
 const wordmarkOnDarkSurface = brandLogos.wordmarkDark;
 const wordmarkOnLightSurface = brandLogos.wordmarkLight;
+// The square app mark, 192x192. Paired light/dark like the wordmark: the
+// "light" file is the one drawn FOR a light ground, so it would disappear
+// against the plum splash at night.
+const markOnLightSurface = brandLogos.faviconLight;
+const markOnDarkSurface = brandLogos.faviconDark;
 
 export type SplashPhase = "enter" | "hold" | "exit";
 
@@ -37,7 +42,33 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
       aria-label="جاري تجهيز أجزخانة"
     >
       <div className="flex w-full max-w-sm flex-col items-center justify-center gap-5 px-6 text-center">
+        {/* The app mark, above the wordmark. Both files ship, and the pair is
+            swapped by theme rather than by filter, so neither is tinted. */}
         <div className="splash-rise" data-phase={current} data-delay="0">
+          <img
+            src={markOnLightSurface}
+            alt=""
+            width={192}
+            height={192}
+            className="site-logo logo-light splash-mark h-16 w-16 object-contain drop-shadow-sm"
+            aria-hidden="true"
+            // Decoded eagerly: this is the first thing on screen, and a mark
+            // that decoded late would pop in after the reveal had finished.
+            decoding="sync"
+            fetchPriority="high"
+          />
+          <img
+            src={markOnDarkSurface}
+            alt=""
+            width={192}
+            height={192}
+            className="site-logo logo-dark splash-mark hidden h-16 w-16 object-contain drop-shadow-sm"
+            aria-hidden="true"
+            decoding="sync"
+          />
+        </div>
+
+        <div className="splash-rise" data-phase={current} data-delay="1">
           <div className="logo-assembly" aria-hidden="true">
             <img
               src={wordmarkOnLightSurface}
@@ -62,7 +93,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
         <h1
           className="splash-rise font-display text-3xl tracking-wide text-[#371931] dark:text-[#fff3e5]"
           data-phase={current}
-          data-delay="1"
+          data-delay="2"
         >
           أجزخانة
         </h1>
@@ -70,7 +101,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
         <p
           className="splash-rise text-sm leading-6 text-[#5b334f] dark:text-[#ead9dd]"
           data-phase={current}
-          data-delay="2"
+          data-delay="3"
         >
           منظّم يوم طالب الجامعة
         </p>
