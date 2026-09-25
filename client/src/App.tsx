@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -106,32 +106,50 @@ function HashScrollManager() {
   return null;
 }
 
+type BootPhase = "loading" | "entered" | "exiting" | "ready";
+
+// Shown once per tab session. sessionStorage is wrapped because it throws in a
+// private window and where site data is blocked, and a splash that crashed the
+// app would be a spectacular way to fail at saying hello.
+function readInitialBootPhase(): BootPhase {
+  if (typeof window === "undefined") return "ready";
+  if (isOperatorPath(window.location.pathname)) return "ready";
+  try {
+    if (window.sessionStorage.getItem(SPLASH_SESSION_KEY) === "true") return "ready";
+  } catch {
+    /* storage unavailable: show the splash, which is the harmless branch */
+  }
+  return "loading";
+}
+
 function AppShell() {
   const [location] = useLocation();
   const operator = isOperatorPath(location);
   // Shown once per tab session. sessionStorage is wrapped because it throws in
   // a private window and on a machine with site data blocked — and a splash
   // that crashed the app would be a spectacular way to fail at saying hello.
-  const [bootPhase, setBootPhase] = useState<"loading" | "entered" | "exiting" | "ready">(() => {
-    if (typeof window === "undefined") return "ready";
-    if (isOperatorPath(window.location.pathname)) return "ready";
-    try {
-      if (window.sessionStorage.getItem(SPLASH_SESSION_KEY) === "true") return "ready";
-    } catch {
-      /* storage unavailable: show the splash, which is the harmless branch */
-    }
-    return "loading";
-  });
+  const [initialBootPhase] = useState<BootPhase>(readInitialBootPhase);
+  const [bootPhase, setBootPhase] = useState<BootPhase>(initialBootPhase);
 
+  // Scheduled exactly once, and deliberately NOT keyed on bootPhase.
+  //
+  // It used to depend on it, and that deadlocked the app: the first timer set
+  // the phase, the phase change re-ran the effect, the cleanup cancelled the
+  // two timers that had not fired yet, and the `!== "loading"` guard then
+  // returned before scheduling replacements. The splash sat at full opacity
+  // over the app forever. A sequence of timers must not live in an effect that
+  // re-runs on the state those timers set.
+  const bootScheduled = useRef(false);
   useEffect(() => {
     if (operator) {
       setBootPhase("ready");
       return;
     }
-    if (bootPhase !== "loading") return;
-    // enter -> hold -> exit -> unmount. The "entered" tick is what the staggered
-    // reveal transitions toward; without it every line would already be in
-    // place on the first paint and nothing would appear to arrive.
+    if (bootScheduled.current) return;
+    bootScheduled.current = true;
+    // Already satisfied by the session guard: nothing to play.
+    if (initialBootPhase !== "loading") return;
+
     const enterTimer = window.setTimeout(() => setBootPhase("entered"), BOOT_ENTER_MS);
     const exitTimer = window.setTimeout(() => setBootPhase("exiting"), BOOT_HOLD_MS);
     const readyTimer = window.setTimeout(() => {
@@ -147,7 +165,7 @@ function AppShell() {
       window.clearTimeout(exitTimer);
       window.clearTimeout(readyTimer);
     };
-  }, [operator, bootPhase]);
+  }, [operator]);
 
   const appContent = (
     <TooltipProvider>

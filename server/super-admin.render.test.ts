@@ -77,12 +77,15 @@ describe("super admin control center", () => {
     expect(html).not.toContain("٦٤٢");
   });
 
-  it("holds the boot mark in the page center for five seconds", () => {
-    // Retimed from five seconds to three, and the splash now shows once per
-    // tab session instead of on every load.
-    expect(BOOT_HOLD_MS).toBe(2_200);
-    expect(BOOT_READY_MS).toBe(3_000);
-    expect(BOOT_FADE_MS).toBe(800);
+  it("holds the boot mark in the page center, then releases the app", () => {
+    // Two seconds end to end, down from five: the splash shows once per tab
+    // session, so it is a greeting rather than a toll on every reload.
+    expect(BOOT_HOLD_MS).toBe(1_400);
+    expect(BOOT_READY_MS).toBe(2_000);
+    expect(BOOT_FADE_MS).toBe(600);
+    // The app must be reachable. This is the assertion that would have caught
+    // the deadlock: the sequence has to end, and it has to end at "ready".
+    expect(BOOT_READY_MS).toBeGreaterThan(BOOT_HOLD_MS);
     // The fragment assembly must finish before the fade starts, so its cycle
     // tracks the total rather than being set independently.
     expect(LOGO_CYCLE_MS).toBe(BOOT_READY_MS);

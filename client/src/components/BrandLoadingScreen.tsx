@@ -34,14 +34,22 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
 
   return (
     <div
-      className={`brand-loading-screen fixed inset-0 z-[100] flex min-h-[100dvh] w-full items-center justify-center text-[#371931] transition-opacity duration-700 ease-in-out dark:text-[#fff3e5] ${
+      className={`brand-loading-screen fixed inset-0 z-[100] flex min-h-[100dvh] w-full items-center justify-center overflow-hidden transition-opacity duration-500 ease-in-out ${
         current === "exit" ? "pointer-events-none opacity-0" : "opacity-100"
       } ${isExiting ? "is-exiting" : ""}`}
       role="status"
       aria-live="polite"
       aria-label="جاري تجهيز أجزخانة"
     >
-      <div className="flex w-full max-w-sm flex-col items-center justify-center gap-5 px-6 text-center">
+      {/* The photo, and the scrim that makes text legible over it. Separate
+          layers because the scrim has to stay opaque while the photo is
+          dimmed — filtering the two together would wash out the overlay and
+          the contrast would depend on which part of the image sat behind a
+          given word. */}
+      <div className="splash-photo" aria-hidden="true" />
+      <div className="splash-scrim" aria-hidden="true" />
+
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
         {/* The app mark, above the wordmark. Both files ship, and the pair is
             swapped by theme rather than by filter, so neither is tinted. */}
         <div className="splash-rise" data-phase={current} data-delay="0">
@@ -50,7 +58,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
             alt=""
             width={192}
             height={192}
-            className="site-logo logo-light splash-mark h-16 w-16 object-contain drop-shadow-sm"
+            className="site-logo logo-light splash-mark h-28 w-28 object-contain"
             aria-hidden="true"
             // Decoded eagerly: this is the first thing on screen, and a mark
             // that decoded late would pop in after the reveal had finished.
@@ -62,36 +70,18 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
             alt=""
             width={192}
             height={192}
-            className="site-logo logo-dark splash-mark hidden h-16 w-16 object-contain drop-shadow-sm"
+            className="site-logo logo-dark splash-mark hidden h-28 w-28 object-contain"
             aria-hidden="true"
             decoding="sync"
           />
         </div>
 
-        <div className="splash-rise" data-phase={current} data-delay="1">
-          <div className="logo-assembly" aria-hidden="true">
-            <img
-              src={wordmarkOnLightSurface}
-              alt="أجزخانة"
-              className="site-logo logo-light logo-assembly-core block h-auto max-h-24 w-full object-contain"
-            />
-            <img
-              src={wordmarkOnDarkSurface}
-              alt=""
-              className="site-logo logo-dark logo-assembly-core hidden h-auto max-h-24 w-full object-contain"
-            />
-            <span className="logo-fragment logo-fragment-top" />
-            <span className="logo-fragment logo-fragment-left" />
-            <span className="logo-fragment logo-fragment-right" />
-            <span className="logo-fragment logo-fragment-base" />
-          </div>
-        </div>
         <span className="sr-only">شعار أجزخانة</span>
 
         {/* The wordmark is an image, so the name is also set in text — for a
             screen reader, and for the seconds before the PNG has decoded. */}
         <h1
-          className="splash-rise font-display text-3xl tracking-wide text-[#371931] dark:text-[#fff3e5]"
+          className="splash-rise font-display text-4xl tracking-wide text-[#fff3e5]"
           data-phase={current}
           data-delay="2"
         >
@@ -99,7 +89,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
         </h1>
 
         <p
-          className="splash-rise text-sm leading-6 text-[#5b334f] dark:text-[#ead9dd]"
+          className="splash-rise text-base leading-7 text-[#ead9dd]"
           data-phase={current}
           data-delay="3"
         >
@@ -107,13 +97,13 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
         </p>
 
         <span
-          className="splash-rule h-0.5 rounded-full bg-ajzakhana-teal dark:bg-ajzakhana-teal-dark"
+          className="splash-rule h-0.5 rounded-full bg-ajzakhana-teal-dark"
           data-phase={current}
           aria-hidden="true"
         />
 
         <p
-          className="splash-rise text-xs text-[#705466] dark:text-[#ead9dd]"
+          className="splash-rise text-xs text-[#ead9dd]/80"
           data-phase={current}
           data-delay="3"
         >

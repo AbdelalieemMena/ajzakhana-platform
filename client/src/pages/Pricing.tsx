@@ -192,13 +192,13 @@ export default function Pricing() {
 
           <aside className="space-y-5">
             <div className="rounded-[2.2rem] bg-[#ead9dd] p-6">
-              <h3 className="flex items-center gap-2 font-display text-2xl"><HeartHandshake className="h-5 w-5" /> {cms.t("grant.title", "منحة أجزخانة")}</h3>
+              <h3 className="flex items-center gap-2 text-2xl"><HeartHandshake className="h-5 w-5" /> {cms.t("grant.title", "منحة أجزخانة")}</h3>
               <p className="mt-3 text-sm leading-7 text-[#705466]">
                 {cms.t("grant.text", "لو الظروف مش مناسبة للاشتراك دلوقتي، راسلنا. نفتح الغرف بمنحة أجزخانة — بهدوء، ومن غير ما نسمّي الظرف على الملأ.")}
               </p>
             </div>
             <div className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-6">
-              <h3 className="font-display text-2xl">طلباتك</h3>
+              <h3 className="text-2xl">طلباتك</h3>
               <div className="mt-3 space-y-2">
                 {(mine.data ?? []).map((order) => (
                   <p key={order.id} className="rounded-xl bg-[#ead9dd] px-3 py-2 text-sm">
@@ -210,7 +210,7 @@ export default function Pricing() {
             </div>
             {org.data ? (
               <div className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-6">
-                <h3 className="flex items-center gap-2 font-display text-2xl"><Users className="h-5 w-5" /> {org.data.name}</h3>
+                <h3 className="flex items-center gap-2 text-2xl"><Users className="h-5 w-5" /> {org.data.name}</h3>
                 <p className="mt-2 text-sm text-[#705466]">{org.data.members.length} / {org.data.seatLimit} مقاعد</p>
                 <ul className="mt-3 space-y-1 text-sm">
                   {org.data.members.map((member) => (

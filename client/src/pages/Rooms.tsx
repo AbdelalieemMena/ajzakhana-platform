@@ -27,7 +27,7 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
               <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] font-bold text-[#9b7b3d]">{roomTypeLabels[room.roomType]}</span>
               <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] text-[#371931]">{room.myRole === "owner" ? "مالك" : room.myRole === "leader" ? "قائد" : "عضو"}</span>
             </div>
-            <h3 className="truncate font-display text-xl font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
+            <h3 className="truncate text-xl font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
             <p className="mt-1 flex items-center gap-2 text-sm text-[#705466]"><BookOpen className="h-4 w-4" />{room.subjectTitle}</p>
             <div className="mt-2"><RoomLabelChips labels={room.labels} /></div>
           </div>
@@ -65,7 +65,7 @@ function SuggestedRoomCard({ room }: { room: SuggestedRoom }) {
           <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] font-bold text-[#9b7b3d]">{roomTypeLabels[room.roomType]}</span>
           <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] text-[#371931]">{room.academicYear}</span>
         </div>
-        <h3 className="truncate font-display text-lg font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
+        <h3 className="truncate text-lg font-bold text-[#371931] dark:text-[#fff3e5]">{room.title}</h3>
         {room.subjectTitle ? <p className="flex items-center gap-2 text-sm text-[#705466]"><BookOpen className="h-4 w-4" />{room.subjectTitle}</p> : null}
         <RoomLabelChips labels={room.labels} />
         <div className="flex items-center justify-between text-xs text-[#705466]">

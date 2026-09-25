@@ -875,34 +875,43 @@ describe("live product UI for an authenticated learner", () => {
   it("renders the branded initial loading screen", async () => {
     const html = renderToStaticMarkup(createElement(BrandLoadingScreen));
     expect(html).toContain("جاري تجهيز أجزخانة");
-    expect(html).toContain("/logos/wordmark-plum.png");
-    expect(html).toContain("/logos/wordmark-teal.png");
-    expect(html).toContain('alt="أجزخانة"');
-    expect(html).toContain("logo-assembly");
-    expect(html).toContain("logo-fragment-top");
-    expect(html).toContain("logo-fragment-base");
-    expect(html).toContain("جاري تجهيز أجزخانة");
+
+    // The composition changed: a large app mark on a photo, with the name set
+    // in text, replacing the wordmark and its fragment assembly. The wordmark
+    // was tuned for a flat cream ground and fought the photograph.
+    expect(html).toContain("/logos/favicon-dark.png");
+    expect(html).toContain("splash-mark");
+    expect(html).toContain("أجزخانة");
+    expect(html).toContain("منظّم يوم طالب الجامعة");
+
+    // The photo and its scrim are separate layers so the scrim stays opaque
+    // while the photo is dimmed.
+    expect(html).toContain("splash-photo");
+    expect(html).toContain("splash-scrim");
+
     expect(html).toContain("loading-dots");
     expect(html).toContain("items-center");
     expect(html).toContain("justify-center");
     expect(html).toContain("min-h-[100dvh]");
-    const exitingHtml = renderToStaticMarkup(
-      createElement(BrandLoadingScreen, { isExiting: true })
-    );
-    expect(exitingHtml).toContain("is-exiting");
+
+    // The exit phase must actually let clicks through, not merely look faded.
+    const exiting = renderToStaticMarkup(createElement(BrandLoadingScreen, { phase: "exit" }));
+    expect(exiting).toContain("opacity-0");
+    expect(exiting).toContain("pointer-events-none");
+
     const skeleton = renderToStaticMarkup(createElement(DashboardLayoutSkeleton));
     expect(skeleton).toContain("dashboard-loading-shell");
     expect(skeleton).toContain("items-center");
     expect(skeleton).toContain("justify-center");
     expect(skeleton).not.toContain("sidebar");
+
     const css = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
     );
     expect(css).toContain("brand-loading-fade-out");
     expect(css).toContain("app-content-fade-in");
-    // Retimed with the splash: the fragments must finish assembling inside the
-    // 3s boot rather than looping on a 5s cycle that never completes. Derived
-    // from the constant so the CSS and the timing cannot drift apart again.
+    // The photo ships from the repo, so there is no stock licence and no CDN.
+    expect(css).toContain("/images/ajzakhana-study.jpg");
     expect(css).toContain(
       `animation: logo-assembly-core ${LOGO_CYCLE_MS / 1000}s ease-in-out infinite`
     );

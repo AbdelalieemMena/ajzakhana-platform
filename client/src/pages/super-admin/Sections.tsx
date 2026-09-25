@@ -131,7 +131,7 @@ function PlansSection({ plans }: { plans: SuperAdminSectionsProps["livePlans"] }
           {plans.map((plan) => (
             <AdminCard key={plan.id}>
               <p className="text-xs font-bold text-[#9b7b3d]">{plan.slug}</p>
-              <h3 className="mt-1 font-display text-2xl">{plan.name}</h3>
+              <h3 className="mt-1 text-2xl">{plan.name}</h3>
               <p className="mt-2 text-sm text-[#705466]">{formatEgp(plan.priceCents / 100)} · {plan.durationDays} يومًا</p>
               <div className="mt-4"><StatusBadge label={plan.isActive ? "مفعّلة" : "متوقفة"} tone={plan.isActive ? "success" : "neutral"} /></div>
             </AdminCard>

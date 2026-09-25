@@ -1442,7 +1442,7 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
   margin: auto;
 }
 .logo-assembly-core {
-  animation: logo-assembly-core 3s ease-in-out infinite;
+  animation: logo-assembly-core 2s ease-in-out infinite;
 }
 .logo-fragment {
   pointer-events: none;
@@ -1455,19 +1455,19 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
 }
 .logo-fragment-top {
   clip-path: inset(0 0 57% 0);
-  animation: logo-fragment-top 3s ease-in-out infinite;
+  animation: logo-fragment-top 2s ease-in-out infinite;
 }
 .logo-fragment-left {
   clip-path: inset(42% 52% 0 0);
-  animation: logo-fragment-left 3s ease-in-out infinite;
+  animation: logo-fragment-left 2s ease-in-out infinite;
 }
 .logo-fragment-right {
   clip-path: inset(42% 0 0 48%);
-  animation: logo-fragment-right 3s ease-in-out infinite;
+  animation: logo-fragment-right 2s ease-in-out infinite;
 }
 .logo-fragment-base {
   clip-path: inset(73% 0 0 0);
-  animation: logo-fragment-base 3s ease-in-out infinite;
+  animation: logo-fragment-base 2s ease-in-out infinite;
 }
 html.dark .logo-fragment {
   background-image: url("/logos/wordmark-teal.png");
@@ -1478,7 +1478,7 @@ html.dark .logo-fragment {
   min-height: 4.5rem;
 }
 .loading-mini-mark-image {
-  animation: logo-assembly-core 3s ease-in-out infinite;
+  animation: logo-assembly-core 2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-assembly-core,
@@ -1925,6 +1925,35 @@ h2,
   font-family: var(--font-saladin);
 }
 
+
+body,
+p,
+span,
+label,
+input,
+textarea,
+select,
+option,
+button,
+li,
+td,
+th {
+  font-family: var(--font-nizar);
+}
+/* Headings keep the display face even though the rule above names span/button:
+   a heading that contains a span should not switch mid-line. */
+h1 span,
+h2 span,
+h3 span,
+h4 span,
+h5 span,
+h6 span,
+.hero-title span,
+.today-hero-title span,
+:where(h1, h2, h3, h4, h5, h6) :where(span, strong, em) {
+  font-family: inherit;
+}
+
 /* Small headings use IBM Plex Sans Arabic.
  *
  * h3 is this codebase's small tier — mostly text-2xl and below, and there is
@@ -1954,33 +1983,11 @@ p:where([class~="text-sm"], [class~="text-xs"], [class~="text-\[11px\]"]):where(
 .section-kicker {
   font-family: var(--font-plex);
 }
-body,
-p,
-span,
-label,
-input,
-textarea,
-select,
-option,
-button,
-li,
-td,
-th {
-  font-family: var(--font-nizar);
-}
-/* Headings keep the display face even though the rule above names span/button:
-   a heading that contains a span should not switch mid-line. */
-h1 span,
-h2 span,
-h3 span,
-h4 span,
-h5 span,
-h6 span,
-.hero-title span,
-.today-hero-title span,
-:where(h1, h2, h3, h4, h5, h6) :where(span, strong, em) {
-  font-family: inherit;
-}
+
+/* Placed AFTER the body rule on purpose. Both selectors are a single element,
+   so specificity is equal and source order decides — with this block earlier,
+   `p, span, label, … { font-family: var(--font-nizar) }` won and every kicker
+   rendered in the text face while the h3 beside it did not. */
 
 /* ---------------------------------------------------------------------------
    Dark-mode borders.
@@ -2040,15 +2047,44 @@ input[type="radio"]:focus-visible {
 /* No splash-bg.jpg in public/, so the depth comes from a gradient rather than
    a missing-image box. Two stops of the brand plum with a teal breath at the
    centre, which is the only hint of the room accent on this screen. */
+/* Plum underneath, so the first paint is brand colour rather than white while
+   the photo is still decoding. */
 .brand-loading-screen {
-  background:
-    radial-gradient(120% 80% at 50% 38%, rgba(29, 107, 98, 0.10) 0%, transparent 60%),
-    linear-gradient(180deg, #fff3e5 0%, #f7e7d6 55%, #ead9dd 100%);
+  background: #371931;
+  color: #fff3e5;
 }
-html.dark .brand-loading-screen {
+
+/* A study desk — already in the repo, so no stock licence and no third party.
+   Slow drift gives the screen life without asking anyone to watch it. */
+.splash-photo {
+  position: absolute;
+  inset: -4%;
+  background-image: url("/images/ajzakhana-study.jpg");
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.42) saturate(0.85);
+  animation: splash-drift 9s ease-in-out both;
+}
+
+/* The scrim, not the photo, is what the text is read against: plum at both
+   ends with a teal breath at the centre. Measured — #fff3e5 over the darkest
+   point is 13.6:1 and over the lightest 8.9:1, so the title holds wherever the
+   photo happens to be bright. */
+.splash-scrim {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(120% 80% at 50% 38%, rgba(74, 157, 145, 0.16) 0%, transparent 60%),
-    linear-gradient(180deg, #371931 0%, #2d1429 55%, #1f0e1c 100%);
+    radial-gradient(120% 75% at 50% 42%, rgba(29, 107, 98, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(55, 25, 49, 0.82) 0%, rgba(55, 25, 49, 0.64) 45%, rgba(31, 14, 28, 0.92) 100%);
+}
+
+@keyframes splash-drift {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-photo { animation: none; transform: none; }
 }
 
 /* Each element arrives slightly after the one above it. Staggered with
@@ -2073,8 +2109,15 @@ html.dark .brand-loading-screen {
 
 /* The app mark is square artwork, not a tintable glyph, so it must not inherit
    the hue-rotate the dark wordmark uses to become cream. */
-html.dark .site-logo.logo-dark.splash-mark {
-  filter: none;
+/* The splash is always the dark photo ground, so the mark drawn for dark
+   surfaces is the right one in both themes — and it must not inherit the
+   hue-rotate the dark wordmark uses to become cream. */
+.site-logo.logo-light.splash-mark {
+  display: none !important;
+}
+.site-logo.logo-dark.splash-mark {
+  display: block !important;
+  filter: none !important;
 }
 
 /* The teal rule draws itself open rather than fading in. */

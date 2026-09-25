@@ -306,7 +306,7 @@ export default function QuranWird() {
           <div className="flex flex-col gap-3 rounded-2xl bg-[#ead9dd] p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-white/10">
             <div>
               <p className="text-xs font-bold text-[#9b7b3d]">ورد اليوم</p>
-              <h3 className="mt-1 font-display text-2xl text-[#371931] dark:text-[#fff3e5]">
+              <h3 className="mt-1 text-2xl text-[#371931] dark:text-[#fff3e5]">
                 {displayWird.title}
               </h3>
               <p className="mt-1 text-xs text-[#705466] dark:text-[#fff3e5]">

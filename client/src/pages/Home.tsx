@@ -580,7 +580,7 @@ export default function Home() {
                 >
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="mt-7 font-display text-3xl">{title}</h3>
+                <h3 className="mt-7 text-3xl">{title}</h3>
                 <p className="mt-3 leading-7 text-[#705466]">{text}</p>
                 <a
                   href={path}
@@ -655,7 +655,7 @@ export default function Home() {
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-sm text-[#705466]">لوحة اليوم</p>
-                    <h3 className="font-display text-4xl">الخميس، على مهلك</h3>
+                    <h3 className="text-4xl">الخميس، على مهلك</h3>
                   </div>
                   <div className="rounded-full bg-[#ead9dd] px-4 py-2 text-sm font-bold text-[#705466]">
                     <Compass className="ml-1 inline-block h-4 w-4" /> القاهرة
@@ -787,7 +787,7 @@ export default function Home() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#371931]/90 via-[#371931]/30 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-6 text-[#fff3e5]">
                   <p className="text-sm text-[#9b7b3d]">{section.subtitle}</p>
-                  <h3 className="mt-1 font-display text-4xl">
+                  <h3 className="mt-1 text-4xl">
                     {section.title}
                   </h3>
                   <span className="mt-4 inline-block rounded-full border border-white/35 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur">
@@ -851,7 +851,7 @@ export default function Home() {
               </div>
               <div className="rounded-[1.8rem] border border-white/55 bg-white/48 p-6 backdrop-blur-xl">
                 <BellRing className="h-7 w-7 text-[#705466]" />
-                <h3 className="mt-5 font-display text-3xl">
+                <h3 className="mt-5 text-3xl">
                   إعداداتك هي القرار
                 </h3>
                 <div className="mt-5 space-y-3 text-sm text-[#705466]">
@@ -917,7 +917,7 @@ export default function Home() {
             </p>
             </div>
             <div>
-              <h3 className="font-display text-2xl">المساحات</h3>
+              <h3 className="text-2xl">المساحات</h3>
               <ul className="mt-4 space-y-3 text-sm text-[#9b7b3d]">
                 <li>مذاكرتي</li>
                 <li>راحتي</li>
@@ -926,7 +926,7 @@ export default function Home() {
               </ul>
             </div>
             <div>
-              <h3 className="font-display text-2xl">تجربتك</h3>
+              <h3 className="text-2xl">تجربتك</h3>
               <ul className="mt-4 space-y-3 text-sm text-[#9b7b3d]">
                 <li>التايمر</li>
                 <li>لوحة اليوم</li>
@@ -936,7 +936,7 @@ export default function Home() {
               </ul>
             </div>
             <div>
-              <h3 className="font-display text-2xl">تواصل معنا</h3>
+              <h3 className="text-2xl">تواصل معنا</h3>
               <p className="mt-4 text-sm leading-7 text-[#9b7b3d]">
                 {cms.t("footer.contact", "نسعد بتواصلك إلى أن تكتمل حسابات أجزخانة الرسمية.")}
               </p>
@@ -1203,7 +1203,7 @@ function PersonalSettingsDialog({
             <section>
               <div className="mb-4 flex items-center gap-2">
                 <Brain className="h-4 w-4 text-[#705466]" />
-                <h3 className="font-display text-2xl">ملفك الأكاديمي</h3>
+                <h3 className="text-2xl">ملفك الأكاديمي</h3>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field
@@ -1235,7 +1235,7 @@ function PersonalSettingsDialog({
             <section className="border-t border-[#371931]/10 pt-6">
               <div className="mb-4 flex items-center gap-2">
                 <BellRing className="h-4 w-4 text-[#705466]" />
-                <h3 className="font-display text-2xl">تنبيهاتك الخاصة</h3>
+                <h3 className="text-2xl">تنبيهاتك الخاصة</h3>
               </div>
               {/* FR-NTF-03. Preferences save, but /api/scheduled/reminders
                   returns 501 and no delivery mechanism exists inside
