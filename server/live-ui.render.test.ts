@@ -643,6 +643,15 @@ vi.mock("@/lib/trpc", () => ({
       markSeen: { useMutation: () => mutation },
     },
     business: {
+      // Telegram linking on the settings screen. Unlinked and well-formed:
+      // what matters here is that the card mounts without throwing.
+      telegram: {
+        status: {
+          useQuery: () => ({ data: { linked: false, linkedAt: null }, isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        createLink: { useMutation: () => mutation },
+        unlink: { useMutation: () => mutation },
+      },
       catalog: {
         useQuery: () => ({
           data: {
@@ -835,6 +844,7 @@ vi.mock("@/lib/trpc", () => ({
         getAcademic: { invalidate: vi.fn() },
       },
       business: {
+        telegram: { status: { invalidate: vi.fn() } },
         admin: { overview: { invalidate: vi.fn() } },
         checkout: { mine: { invalidate: vi.fn() } },
         organization: { mine: { invalidate: vi.fn() } },

@@ -8,5 +8,15 @@
       "maxDuration": 30,
       "includeFiles": "public/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/scheduled/telegram/daily",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/scheduled/telegram/weekly",
+      "schedule": "0 17 * * 5"
+    }
+  ]
 }

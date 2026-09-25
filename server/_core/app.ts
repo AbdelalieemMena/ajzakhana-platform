@@ -13,6 +13,7 @@ import { appRouter } from "../routers.js";
 import { createContext } from "./context.js";
 import { serveStatic } from "./static.js";
 import { processScheduledReminder } from "../reminders.js";
+import { registerTelegramRoutes } from "../telegram/routes.js";
 import {
   createObservabilityMiddleware,
   registerHealthRoute,
@@ -121,6 +122,9 @@ export function createApp() {
   registerAuthRoutes(app);
   registerLocalOwnerLogin(app);
   app.post("/api/scheduled/reminders", processScheduledReminder);
+  // Webhook + the two Vercel Cron targets. No timer is started here:
+  // this process does not outlive the request (see server.ts).
+  registerTelegramRoutes(app);
   app.use(
     "/api/trpc",
     createExpressMiddleware({

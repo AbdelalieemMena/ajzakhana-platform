@@ -47,6 +47,9 @@ import {
   supportTicketResolveInput,
 } from "./product.validation.js";
 import { loadOperatorMetrics } from "./metrics.js";
+import { randomBytes } from "node:crypto";
+import { createLinkToken, getTelegramStatus, unlinkTelegram } from "./telegram/bot.js";
+import { TELEGRAM_LINK_TOKEN_BYTES, telegramDeepLink } from "../shared/telegram.js";
 import {
   getActivityLog,
   getAnalytics,
@@ -147,6 +150,30 @@ export const businessRouter = router({
         }
       }),
   }),
+  telegram: router({
+    status: protectedProcedure.query(({ ctx }) => getTelegramStatus(ctx.user.id)),
+    // A mutation, not a query: it mints a credential and retires the previous
+    // one, so it must not be re-run by a cache refetch.
+    createLink: protectedProcedure.mutation(async ({ ctx }) => {
+      try {
+        // base64url of 24 random bytes: inside Telegram's deep-link alphabet
+        // and its 64-character payload limit.
+        const token = randomBytes(TELEGRAM_LINK_TOKEN_BYTES).toString("base64url");
+        const created = await createLinkToken(ctx.user.id, token);
+        return { url: telegramDeepLink(token), expiresAt: created.expiresAt };
+      } catch (error) {
+        asTrpc(error);
+      }
+    }),
+    unlink: protectedProcedure.mutation(async ({ ctx }) => {
+      try {
+        return await unlinkTelegram(ctx.user.id);
+      } catch (error) {
+        asTrpc(error);
+      }
+    }),
+  }),
+
   // Student side of the ticket box. Creating a ticket is not an admin action.
   support: router({
     createTicket: protectedProcedure

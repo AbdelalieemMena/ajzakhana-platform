@@ -258,6 +258,10 @@ export const supportTicketResolveInput = z.object({
   adminNote: z.string().trim().max(2000).nullable().optional(),
 });
 
+// Telegram linking. No input on purpose: the token is minted server-side from
+// the session, never supplied by the caller.
+export const telegramUnlinkInput = z.object({}).optional();
+
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),
 });

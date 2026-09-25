@@ -30,11 +30,17 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
   referredByShareToken: varchar("referredByShareToken", { length: 64 }),
+  /** Telegram numeric id, as text: it exceeds 2^31 and must not become a number. */
+  telegramUserId: text("telegramUserId"),
+  telegramLinkedAt: timestamp("telegramLinkedAt"),
 }, (table) => [
   index("users_createdAt_idx").on(table.createdAt),
   index("users_lastSignedIn_idx").on(table.lastSignedIn),
   index("users_referredByShareToken_idx").on(table.referredByShareToken),
   uniqueIndex("users_email_unique").on(table.email),
+  // Partial unique in SQL (WHERE telegramUserId IS NOT NULL) so the many
+  // unlinked accounts keep their NULLs; drizzle records the column here.
+  index("users_telegram_user_id_idx").on(table.telegramUserId),
 ]);
 
 export type User = typeof users.$inferSelect;
@@ -482,6 +488,22 @@ export const supportTickets = pgTable("support_tickets", {
   index("support_tickets_user_idx").on(table.userId, table.createdAt),
 ]);
 
+// Single-use credentials for linking a Telegram account.
+//
+// A table rather than a value derived from the user id: a derived token is
+// guessable, and whoever guessed it would own that student's Telegram link.
+export const telegramLinkTokens = pgTable("telegram_link_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: varchar("token", { length: 64 }).notNull().unique(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  usedAt: timestamp("usedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("telegram_link_tokens_user_idx").on(table.userId, table.createdAt),
+  index("telegram_link_tokens_expiry_idx").on(table.expiresAt),
+]);
+
 export const businessAuditLogs = pgTable("business_audit_logs", {
   id: serial("id").primaryKey(),
   actorUserId: integer("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -580,6 +602,7 @@ export type BusinessDiscount = typeof businessDiscounts.$inferSelect;
 export type BusinessPaymentMethod = typeof businessPaymentMethods.$inferSelect;
 export type BusinessAuditLog = typeof businessAuditLogs.$inferSelect;
 export type SupportTicket = typeof supportTickets.$inferSelect;
+export type TelegramLinkToken = typeof telegramLinkTokens.$inferSelect;
 export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
 export type AcademicProfile = typeof academicProfiles.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
