@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
+import { StatusPill } from "@/components/ui/surface";
 
 export function AdminCard({
   children,
@@ -29,15 +30,18 @@ export function SectionTitle({ kicker, title, action }: { kicker?: string; title
   );
 }
 
+/**
+ * The operator panel's badge, now a thin wrapper over the shared StatusPill so
+ * there is one badge in the app rather than two that drift.
+ *
+ * The palette it carried was measured and one tone failed: #B86A1E on #FFF1DE
+ * is 3.69:1 — and that was the "قيد المراجعة" pill on the payments queue, the
+ * badge an operator looks at more than any other. The shared tones sit between
+ * 5.29 and 8.44 on this panel's white cards, and carry dark variants the old
+ * map did not have.
+ */
 export function StatusBadge({ label, tone }: { label: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }) {
-  const map = {
-    success: "bg-[#E7F3EC] text-[#2F6B4F]",
-    warning: "bg-[#FFF1DE] text-[#B86A1E]",
-    danger: "bg-[#F8E8EA] text-[#A33B45]",
-    info: "bg-[#E8EEF5] text-[#3D5A80]",
-    neutral: "bg-[#F3EEF1] text-[#705466]",
-  };
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${map[tone]}`}>{label}</span>;
+  return <StatusPill tone={tone}>{label}</StatusPill>;
 }
 
 export function KpiCard({
