@@ -26,6 +26,7 @@ import {
   type RoomBoardTemplateId,
 } from "@shared/roomBoard";
 import { pageKindLabels } from "./roomTypes";
+import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 
 const blockButtons: Array<[RoomBoardBlockType, string]> = [
   ["heading", "عنوان"],
@@ -62,6 +63,14 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
   const history = trpc.product.rooms.history.useQuery({ roomId });
   const presence = trpc.product.rooms.presence.useQuery({ roomId }, { refetchInterval: 10_000 });
   const roster = trpc.product.rooms.roster.useQuery({ roomId });
+  // FR-ROM-11. The server refuses every board mutation while a silent
+  // session is open; this is only so the room can see why, instead of
+  // typing into a page that will not save.
+  const silent = trpc.product.rooms.silentMode.useQuery(
+    { roomId },
+    { refetchInterval: ALERT_POLL_INTERVAL_MS, refetchOnWindowFocus: true }
+  );
+  const locked = silent.data?.active === true;
   const pages = board.data?.pages ?? [];
   const members = roster.data ?? [];
   const [pageId, setPageId] = useState<number | null>(pages[0]?.id ?? null);
@@ -120,12 +129,15 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
 
   useEffect(() => {
     if (!dirty.current || !pageId) return;
+    // Held, not dropped: the edit stays dirty and saves once the board unlocks,
+    // rather than firing into a refusal and losing what was typed.
+    if (locked) return;
     const timer = window.setTimeout(() => {
       save.mutate({ roomId, pageId, blocks });
       dirty.current = false;
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [blocks, pageId, roomId]);
+  }, [blocks, pageId, roomId, locked]);
 
   const updateBlocks = (next: RoomBoardBlock[]) => {
     dirty.current = true;
@@ -162,6 +174,15 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
           </Button>
         </div>
       </div>
+
+      {locked ? (
+        <div role="status" className="mb-4 rounded-2xl border border-[#371931]/15 bg-[#371931] px-4 py-3 text-sm text-[#ead9dd]">
+          <p className="font-bold">🔇 الغرفة في مود صامت</p>
+          <p className="mt-1 text-xs leading-5 text-[#9b7b3d]">
+            البورد مقروء فقط الآن. يُفتح للتحرير بعد انتهاء المؤقت وإجابة الجميع.
+          </p>
+        </div>
+      ) : null}
 
       <label className="relative mb-4 block">
         <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#705466]" />

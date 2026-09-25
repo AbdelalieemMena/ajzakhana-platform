@@ -6,6 +6,7 @@ import { RoomBoard } from "./rooms/RoomBoard";
 import { RoomWorkspace } from "./rooms/RoomWorkspace";
 import { roomTypeLabels, type RoomSummary } from "./rooms/roomTypes";
 import { RoomLabelChips } from "./rooms/RoomLabels";
+import { CohortRhythmStat, RoomScheduleBanner } from "./rooms/RoomCohort";
 import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 import { trpc } from "@/lib/trpc";
 
@@ -53,7 +54,9 @@ function RoomDetailBody({ room }: { room: RoomSummary }) {
         <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-[#705466]">
           <span className="flex items-center gap-2"><BookOpen className="h-4 w-4" />{room.subjectTitle}</span>
           <span className="flex items-center gap-2"><Users className="h-4 w-4" />{room.memberCount} أعضاء في الغرفة</span>
+          <CohortRhythmStat roomId={room.id} />
         </div>
+        <div className="mt-3 max-w-md"><RoomScheduleBanner roomId={room.id} /></div>
         <div className="mt-3"><RoomLabelChips labels={room.labels} /></div>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-[#705466]">{room.goal}</p>
       </header>

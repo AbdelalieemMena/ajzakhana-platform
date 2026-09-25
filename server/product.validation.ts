@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROOM_LABEL_MAX_COUNT, ROOM_LABEL_MAX_LENGTH } from "../shared/roomLabels.js";
+import { CHALLENGE_STATUSES, CHALLENGE_TEXT_MAX_LENGTH, REFLECTION_MAX_LENGTH } from "../shared/roomCohort.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -198,6 +199,37 @@ export const studyRoomBoardPresenceInput = z.object({
   pageId: z.number().int().positive().nullable().optional(),
 });
 
+
+// FR-ROM-11..17 — the cohort layer. Inputs stay minimal on purpose: the day,
+// the week and the room's membership all come from the server, so a client
+// cannot record yesterday's status or another room's absence by asking.
+export const roomSilentModeInput = z.object({
+  roomId: z.number().int().positive(),
+  sessionId: z.number().int().positive(),
+});
+
+export const roomReflectionInput = z.object({
+  roomId: z.number().int().positive(),
+  sessionId: z.number().int().positive(),
+  reflectionText: z.string().trim().min(1).max(REFLECTION_MAX_LENGTH),
+});
+
+export const roomWeeklyChallengeInput = z.object({
+  roomId: z.number().int().positive(),
+  challengeText: z.string().trim().min(2).max(CHALLENGE_TEXT_MAX_LENGTH),
+});
+
+export const roomChallengeStatusInput = z.object({
+  roomId: z.number().int().positive(),
+  // FR-ROM-12: an icon, never free text. The date is today's in Cairo and is
+  // not accepted from the client.
+  status: z.enum(CHALLENGE_STATUSES),
+});
+
+export const roomScheduleInput = z.object({
+  roomId: z.number().int().positive(),
+  scheduledAt: z.coerce.date(),
+});
 
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),

@@ -114,9 +114,36 @@ import {
   studyRoomBoardSaveInput,
   studyRoomBoardAppendInput,
   studyRoomBoardPresenceInput,
+  roomSilentModeInput,
+  roomReflectionInput,
+  roomWeeklyChallengeInput,
+  roomChallengeStatusInput,
+  roomScheduleInput,
   taskIdInput,
   worshipInput,
 } from "./product.validation.js";
+
+import {
+  assertBoardEditable,
+  cancelAbsence,
+  cancelScheduledSession,
+  endSilentMode,
+  ensureSessionSummary,
+  getCohortRhythmScore,
+  getMemberStatuses,
+  getScheduledSession,
+  getSilentModeState,
+  getWeeklyChallenge,
+  listCohortRhythmScores,
+  listSessionReflections,
+  listUpcomingRoomSessions,
+  markAbsent,
+  recordChallengeStatus,
+  scheduleSession,
+  setWeeklyChallenge,
+  startSilentMode,
+  submitReflection,
+} from "./rooms.cohort.db.js";
 
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
   // FR-ROM-07: the list stays open to everyone; only entry is gated, and the
@@ -343,9 +370,19 @@ export const productRouter = router({
       ),
     completeSession: requireRoomAccess
       .input(studyRoomSessionActionInput)
-      .mutation(({ ctx, input }) =>
-        completeRoomSession(ctx.user.id, input.roomId, input.sessionId)
-      ),
+      .mutation(async ({ ctx, input }) => {
+        const session = await completeRoomSession(ctx.user.id, input.roomId, input.sessionId);
+        // FR-ROM-14 stub: the record FR-ROM-11's reflections append to has to
+        // exist by the time the timer stops, or the first reflection has
+        // nowhere to go. Best-effort — a summary that failed to write must not
+        // cost the room the completed session it already earned.
+        try {
+          await ensureSessionSummary({ userId: ctx.user.id, roomId: input.roomId, sessionId: input.sessionId });
+        } catch (error) {
+          console.error("[Rooms] Session summary failed", error);
+        }
+        return session;
+      }),
     get: protectedProcedure
       .input(studyRoomIdInput)
       .query(({ ctx, input }) => getStudyRoom(ctx.user.id, input.roomId)),
@@ -354,29 +391,39 @@ export const productRouter = router({
       .query(({ ctx, input }) => listRoomBoardPages(ctx.user.id, input.roomId)),
     addPage: requireRoomAccess
       .input(studyRoomBoardPageInput)
-      .mutation(({ ctx, input }) =>
-        createRoomBoardPage({ userId: ctx.user.id, ...input })
-      ),
+      .mutation(async ({ ctx, input }) => {
+        // FR-ROM-11: the lock is enforced here, not only in the UI.
+        await assertBoardEditable(ctx.user.id, input.roomId);
+        return createRoomBoardPage({ userId: ctx.user.id, ...input });
+      }),
     renamePage: requireRoomAccess
       .input(studyRoomBoardRenameInput)
-      .mutation(({ ctx, input }) =>
-        renameRoomBoardPage({ userId: ctx.user.id, ...input })
-      ),
+      .mutation(async ({ ctx, input }) => {
+        // FR-ROM-11: the lock is enforced here, not only in the UI.
+        await assertBoardEditable(ctx.user.id, input.roomId);
+        return renameRoomBoardPage({ userId: ctx.user.id, ...input });
+      }),
     deletePage: requireRoomAccess
       .input(studyRoomBoardPageIdInput)
-      .mutation(({ ctx, input }) =>
-        deleteRoomBoardPage({ userId: ctx.user.id, ...input })
-      ),
+      .mutation(async ({ ctx, input }) => {
+        // FR-ROM-11: the lock is enforced here, not only in the UI.
+        await assertBoardEditable(ctx.user.id, input.roomId);
+        return deleteRoomBoardPage({ userId: ctx.user.id, ...input });
+      }),
     savePage: requireRoomAccess
       .input(studyRoomBoardSaveInput)
-      .mutation(({ ctx, input }) =>
-        saveRoomBoardPage({ userId: ctx.user.id, ...input })
-      ),
+      .mutation(async ({ ctx, input }) => {
+        // FR-ROM-11: the lock is enforced here, not only in the UI.
+        await assertBoardEditable(ctx.user.id, input.roomId);
+        return saveRoomBoardPage({ userId: ctx.user.id, ...input });
+      }),
     appendSession: requireRoomAccess
       .input(studyRoomBoardAppendInput)
-      .mutation(({ ctx, input }) =>
-        appendRoomSessionToBoard({ userId: ctx.user.id, ...input })
-      ),
+      .mutation(async ({ ctx, input }) => {
+        // FR-ROM-11: the lock is enforced here, not only in the UI.
+        await assertBoardEditable(ctx.user.id, input.roomId);
+        return appendRoomSessionToBoard({ userId: ctx.user.id, ...input });
+      }),
     subjectPins: protectedProcedure
       .input(studyRoomIdInput)
       .query(({ ctx, input }) => listRoomSubjectPins(ctx.user.id, input.roomId)),
@@ -391,6 +438,63 @@ export const productRouter = router({
       .mutation(({ ctx, input }) =>
         touchRoomBoardPresence({ userId: ctx.user.id, roomId: input.roomId, pageId: input.pageId })
       ),
+
+    // FR-ROM-11..17. Reads stay on protectedProcedure and writes on
+    // requireRoomAccess, matching FR-ROM-07: a student without entitlement can
+    // still see what their room is doing, and still cannot change it.
+    silentMode: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getSilentModeState(ctx.user.id, input.roomId)),
+    startSilentMode: requireRoomAccess
+      .input(roomSilentModeInput)
+      .mutation(({ ctx, input }) => startSilentMode({ userId: ctx.user.id, ...input })),
+    endSilentMode: requireRoomAccess
+      .input(roomSilentModeInput)
+      .mutation(({ ctx, input }) => endSilentMode({ userId: ctx.user.id, ...input })),
+    submitReflection: requireRoomAccess
+      .input(roomReflectionInput)
+      .mutation(({ ctx, input }) =>
+        submitReflection({ userId: ctx.user.id, roomId: input.roomId, sessionId: input.sessionId, text: input.reflectionText })
+      ),
+    sessionReflections: protectedProcedure
+      .input(roomSilentModeInput)
+      .query(({ ctx, input }) => listSessionReflections(ctx.user.id, input.roomId, input.sessionId)),
+
+    weeklyChallenge: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getWeeklyChallenge(ctx.user.id, input.roomId)),
+    setWeeklyChallenge: requireRoomAccess
+      .input(roomWeeklyChallengeInput)
+      .mutation(({ ctx, input }) => setWeeklyChallenge({ userId: ctx.user.id, ...input })),
+    recordChallengeStatus: requireRoomAccess
+      .input(roomChallengeStatusInput)
+      .mutation(({ ctx, input }) => recordChallengeStatus({ userId: ctx.user.id, ...input })),
+
+    scheduledSession: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getScheduledSession(ctx.user.id, input.roomId)),
+    upcomingSessions: protectedProcedure.query(({ ctx }) => listUpcomingRoomSessions(ctx.user.id)),
+    scheduleSession: requireRoomAccess
+      .input(roomScheduleInput)
+      .mutation(({ ctx, input }) => scheduleSession({ userId: ctx.user.id, ...input })),
+    cancelScheduledSession: requireRoomAccess
+      .input(studyRoomIdInput)
+      .mutation(({ ctx, input }) => cancelScheduledSession({ userId: ctx.user.id, roomId: input.roomId })),
+
+    memberStatuses: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getMemberStatuses(ctx.user.id, input.roomId)),
+    markAbsent: requireRoomAccess
+      .input(studyRoomIdInput)
+      .mutation(({ ctx, input }) => markAbsent({ userId: ctx.user.id, roomId: input.roomId })),
+    cancelAbsence: requireRoomAccess
+      .input(studyRoomIdInput)
+      .mutation(({ ctx, input }) => cancelAbsence({ userId: ctx.user.id, roomId: input.roomId })),
+
+    cohortRhythm: protectedProcedure
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getCohortRhythmScore(ctx.user.id, input.roomId)),
+    cohortRhythmAll: protectedProcedure.query(({ ctx }) => listCohortRhythmScores(ctx.user.id)),
   }),
   profile: router({
     summary: protectedProcedure.query(({ ctx }) =>

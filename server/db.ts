@@ -6,6 +6,7 @@ import { achievementShares, academicExams, academicProfiles, dailyTasks, favorit
 import { ENV } from './_core/env.js';
 import { getAchievementDefinition, toPublicAchievementShare } from "../shared/achievements.js";
 import { resolvePersistedRole } from "../shared/rootAdmin.js";
+import { sanitizeShareToken } from "../shared/referrals.js";
 
 // Neon over WebSockets rather than its HTTP driver: this codebase runs real
 // transactions in business.db.ts and product.db.ts, and the HTTP driver cannot.
@@ -130,6 +131,9 @@ export async function createPasswordUser(input: {
   email: string;
   name: string;
   passwordHash: string;
+  // C-08: set from the ajzakhana_ref cookie when the visitor arrived through a
+  // share link. Optional, and never a reason to fail a sign-up.
+  referredByShareToken?: string | null;
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -143,6 +147,7 @@ export async function createPasswordUser(input: {
     // An owner email is an operator from the first sign-in, exactly as it was
     // under the previous provider.
     role: resolvePersistedRole({ requestedRole: "user", email: input.email }),
+    referredByShareToken: sanitizeShareToken(input.referredByShareToken),
     lastSignedIn: now,
   });
 }

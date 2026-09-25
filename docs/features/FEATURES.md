@@ -1,3 +1,8 @@
+<!-- Last agent run: 2026-09-25 — Tasks completed: C-08 fix, FR-NTF-03, FR-ROM-11..17.
+     Migration 0005_add_room_cohort_features is registered in drizzle/ but NOT yet
+     applied to the database: run `pnpm db:migrate`, then `pnpm db:check`. Seven
+     room-session tests fail until it is applied (missing column "silentModeActive"). -->
+
 # جرد فيتشرز أجزخانة — مرجع مدير المنتج
 
 هذا الملف هو **مصدر الحقيقة للمنتج المنفَّذ الآن**، لا لما خُطّط في المسودة.

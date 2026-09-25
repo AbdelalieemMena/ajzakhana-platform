@@ -191,6 +191,10 @@ export const studyRoomSessions = pgTable("study_room_sessions", {
   durationSeconds: integer("durationSeconds").notNull(),
   elapsedSeconds: integer("elapsedSeconds").default(0).notNull(),
   status: varchar("status", { length: 13 }).$type<"running" | "paused" | "completed">().default("paused").notNull(),
+  // FR-ROM-11. Belongs to the session rather than the room: a room outlives its
+  // sessions, so a lock stored on the room would survive the timer that set it
+  // and leave the board frozen with nothing running.
+  silentModeActive: boolean("silentModeActive").default(false).notNull(),
   startedAt: timestamp("startedAt"),
   completedAt: timestamp("completedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -239,6 +243,88 @@ export const roomNotificationEvents = pgTable("room_notification_events", {
 }, (table) => [
   index("room_notification_recipient_seen_idx").on(table.recipientId, table.seenAt),
   index("room_notification_room_idx").on(table.roomId),
+]);
+
+// FR-ROM-11. One reflection per member per session, which is what lets the room
+// tell "everyone has answered" from "still waiting" without a second counter.
+export const roomSessionReflections = pgTable("room_session_reflections", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  sessionId: integer("sessionId").notNull().references(() => studyRoomSessions.id, { onDelete: "cascade" }),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sessionDate: varchar("sessionDate", { length: 10 }).notNull(),
+  reflectionText: varchar("reflectionText", { length: 140 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("room_session_reflections_session_user_unique").on(table.sessionId, table.userId),
+  index("room_session_reflections_room_idx").on(table.roomId, table.sessionDate),
+]);
+
+// FR-ROM-14 stub. FR-ROM-11 promises the reflections are appended to a session
+// summary, so the record it appends to has to exist even though the archived
+// board page FR-ROM-14 describes is not built yet. Stored as JSON so filling in
+// the rest of FR-ROM-14 does not need another migration.
+export const roomSessionSummaries = pgTable("room_session_summaries", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  sessionId: integer("sessionId").notNull().references(() => studyRoomSessions.id, { onDelete: "cascade" }).unique(),
+  sessionDate: varchar("sessionDate", { length: 10 }).notNull(),
+  summaryJson: text("summaryJson").notNull(),
+  boardPageId: integer("boardPageId").references(() => studyRoomBoardPages.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [index("room_session_summaries_room_idx").on(table.roomId, table.sessionDate)]);
+
+// FR-ROM-12. weekStart is the Monday of the ISO week in Africa/Cairo, so the
+// weekly reset is a date comparison rather than a scheduled job — there is no
+// cron on this project and NFR-CST-01 will not buy one.
+export const roomWeeklyChallenges = pgTable("room_weekly_challenges", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  challengeText: varchar("challengeText", { length: 220 }).notNull(),
+  weekStart: varchar("weekStart", { length: 10 }).notNull(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+  uniqueIndex("room_weekly_challenges_room_week_unique").on(table.roomId, table.weekStart),
+]);
+
+export const roomChallengeStatuses = pgTable("room_challenge_statuses", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challengeId").notNull().references(() => roomWeeklyChallenges.id, { onDelete: "cascade" }),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: varchar("status", { length: 11 }).$type<"done" | "in_progress" | "missed">().notNull(),
+  recordedDate: varchar("recordedDate", { length: 10 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+  uniqueIndex("room_challenge_statuses_challenge_user_date_unique").on(table.challengeId, table.userId, table.recordedDate),
+  index("room_challenge_statuses_challenge_date_idx").on(table.challengeId, table.recordedDate),
+]);
+
+// FR-ROM-15. One active future session per room, enforced by upsert on roomId:
+// a room with two "next" sessions has no next session.
+export const roomScheduledSessions = pgTable("room_scheduled_sessions", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }).unique(),
+  scheduledAt: timestamp("scheduledAt", { withTimezone: true }).notNull(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [index("room_scheduled_sessions_at_idx").on(table.scheduledAt)]);
+
+// FR-ROM-16. A row means absent; its absence means present. Midnight reset is
+// then a date comparison, with nothing to run and nothing to clean up.
+export const roomAbsences = pgTable("room_absences", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  absenceDate: varchar("absenceDate", { length: 10 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("room_absences_room_user_date_unique").on(table.roomId, table.userId, table.absenceDate),
+  index("room_absences_room_date_idx").on(table.roomId, table.absenceDate),
 ]);
 
 export const achievementShares = pgTable("achievement_shares", {
@@ -491,6 +577,12 @@ export type StudyRoomMember = typeof studyRoomMembers.$inferSelect;
 export type StudyRoomSession = typeof studyRoomSessions.$inferSelect;
 export type StudyRoomBoardPage = typeof studyRoomBoardPages.$inferSelect;
 export type StudyRoomBoardPresence = typeof studyRoomBoardPresence.$inferSelect;
+export type RoomSessionReflection = typeof roomSessionReflections.$inferSelect;
+export type RoomSessionSummary = typeof roomSessionSummaries.$inferSelect;
+export type RoomWeeklyChallenge = typeof roomWeeklyChallenges.$inferSelect;
+export type RoomChallengeStatus = typeof roomChallengeStatuses.$inferSelect;
+export type RoomScheduledSession = typeof roomScheduledSessions.$inferSelect;
+export type RoomAbsence = typeof roomAbsences.$inferSelect;
 export type QuranWirdPreference = typeof quranWirdPreferences.$inferSelect;
 export type DailyTask = typeof dailyTasks.$inferSelect;
 export type DailyWorship = typeof dailyWorship.$inferSelect;

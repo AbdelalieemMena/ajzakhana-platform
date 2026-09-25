@@ -1237,7 +1237,24 @@ function PersonalSettingsDialog({
                 <BellRing className="h-4 w-4 text-[#705466]" />
                 <h3 className="font-display text-2xl">تنبيهاتك الخاصة</h3>
               </div>
+              {/* FR-NTF-03. Preferences save, but /api/scheduled/reminders
+                  returns 501 and no delivery mechanism exists inside
+                  NFR-CST-01, so nothing fires. Saying so here is the whole
+                  fix: a toggle that looks live and silently does nothing is
+                  worse than no toggle at all. */}
+              <div
+                role="note"
+                className="mb-4 rounded-2xl border border-amber-400/60 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-900 dark:border-amber-300/30 dark:bg-amber-400/10 dark:text-amber-100"
+              >
+                <p className="font-bold">⏳ التنبيهات قيد التطوير — لن تتلقى إشعارات حتى إشعار آخر.</p>
+                <p className="mt-1 text-xs leading-6">
+                  اضبط تفضيلاتك الآن؛ تُحفظ على حسابك وتعمل فور تفعيل التنبيهات.
+                </p>
+              </div>
               <div className="space-y-3">
+                {/* Still visible and still saved, so a student can set a
+                    preference today — dimmed so it does not read as live. */}
+                <div className="pointer-events-none space-y-3 opacity-60" aria-disabled="true">
                 <ToggleRow
                   checked={focusEnabled}
                   onChange={setFocusEnabled}
@@ -1295,6 +1312,10 @@ function PersonalSettingsDialog({
                     </label>
                   </div>
                 )}
+                </div>
+                {/* Outside the dimmed block on purpose: the timezone sets
+                    the day boundary for the streak, the weekly report and
+                    prayer times, so it is live whatever reminders do. */}
                 <label className="block text-sm font-semibold">
                   المنطقة الزمنية
                   <input
@@ -1305,8 +1326,8 @@ function PersonalSettingsDialog({
                 </label>
               </div>
               <p className="mt-3 text-xs leading-6 text-[#705466]">
-                عند تفعيل التنبيهات، سيطلب المتصفح إذنك. أما التذكيرات التي تعمل
-                خارج فتح الصفحة فتُفعَّل بعد نشر المنصة وربطها بخدمة التنبيهات.
+                التذكيرات التي تعمل خارج فتح الصفحة تحتاج خدمة إشعارات مدفوعة،
+                وهي خارج نطاقنا حاليًا. ما تضبطه هنا محفوظ وجاهز.
               </p>
             </section>
           </div>

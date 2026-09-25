@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { COOKIE_NAME, ONE_YEAR_MS } from "../shared/const.js";
 import { normalizeEmail } from "../shared/rootAdmin.js";
+import { CLEARED_REFERRAL_COOKIE, readReferralCookie } from "../shared/referrals.js";
 import * as db from "./db.js";
 import { getSessionCookieOptions } from "./_core/cookies.js";
 import { createSessionToken } from "./_core/session.js";
@@ -62,11 +63,16 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const openId = `aj_${nanoid(24)}`;
+      // C-08: the share page has written this cookie since launch and nothing
+      // read it, so every signup recorded a null token and the referral row of
+      // the funnel read zero without ever looking broken.
+      const referredByShareToken = readReferralCookie(req.headers.cookie);
       await db.createPasswordUser({
         openId,
         email,
         name: parsed.data.name,
         passwordHash: await hash(parsed.data.password, BCRYPT_ROUNDS),
+        referredByShareToken,
       });
 
       // upsertUser returns quietly when the database is unavailable, so confirm
@@ -77,6 +83,9 @@ export function registerAuthRoutes(app: Express) {
         return;
       }
 
+      // Spent once the account carries it. Otherwise one share would be
+      // credited with every later signup from the same browser.
+      if (referredByShareToken) res.append("set-cookie", CLEARED_REFERRAL_COOKIE);
       issueSession(res, req, await createSessionToken(openId, { name: parsed.data.name }));
       res.status(201).json({ ok: true });
     } catch (error) {

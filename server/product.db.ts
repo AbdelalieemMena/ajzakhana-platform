@@ -855,7 +855,9 @@ export async function listRoomBoardPresence(userId: number, roomId: number) {
   }));
 }
 
-async function assertRoomMembership(userId: number, roomId: number) {
+// Exported for rooms.cohort.db.ts (FR-ROM-11..17), which gates every cohort
+// read and write on the same membership check the rest of the room surface uses.
+export async function assertRoomMembership(userId: number, roomId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const membership = (await db.select().from(studyRoomMembers).where(and(eq(studyRoomMembers.roomId, roomId), eq(studyRoomMembers.userId, userId))).limit(1))[0];

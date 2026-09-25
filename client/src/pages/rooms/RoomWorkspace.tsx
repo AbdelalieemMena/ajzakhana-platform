@@ -8,6 +8,7 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { activityLabels, copyInviteCode, formatRoomTime, type RoomSummary } from "./roomTypes";
 import { RoomLabelChips } from "./RoomLabels";
+import { RoomRoster, RoomSchedule, RoomWeeklyChallenge, SilentSession } from "./RoomCohort";
 import { formatRoomLabelInput, parseRoomLabelInput, ROOM_LABEL_MAX_COUNT } from "@shared/roomLabels";
 
 export function RoomWorkspace({ room }: { room: RoomSummary }) {
@@ -203,6 +204,20 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           </Button>
         </div>
       )}
+
+      {/* FR-ROM-11. The switch sits with the timer it silences; the banner
+          and the "أنهيت إيه؟" modal are part of the same component so the
+          room never shows one without the other. */}
+      <SilentSession
+        roomId={room.id}
+        role={room.myRole}
+        sessionId={session?.id ?? null}
+        sessionStatus={session?.status ?? null}
+      />
+
+      <RoomWeeklyChallenge roomId={room.id} role={room.myRole} />
+      <RoomSchedule roomId={room.id} role={room.myRole} />
+      <RoomRoster roomId={room.id} />
 
       {(room.myRole === "owner" || room.myRole === "leader") && (
         <div className="rounded-2xl border border-[#9b7b3d]/20 bg-white/80 p-3 dark:border-white/10 dark:bg-white/5">

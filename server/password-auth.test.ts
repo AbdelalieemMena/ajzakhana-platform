@@ -11,6 +11,8 @@ import { createApp } from "./_core/app.js";
 import { hasPostgresDatabase } from "./test-db.js";
 import { COOKIE_NAME } from "../shared/const.js";
 import { ownerAdminEmail } from "../shared/rootAdmin.js";
+import { REFERRAL_COOKIE } from "../shared/referrals.js";
+import { getUserByEmail } from "./db.js";
 
 let baseUrl: string;
 let close: () => Promise<void>;
@@ -125,5 +127,55 @@ describe.skipIf(!hasPostgresDatabase())("password sign-in", () => {
     // The roster decides the role at sign-up, exactly as it did before.
     const { resolvePersistedRole } = await import("../shared/rootAdmin.js");
     expect(resolvePersistedRole({ requestedRole: "user", email: owner })).toBe("admin");
+  });
+});
+
+// C-08. The unit tests in referrals.test.ts prove the header is parsed; this
+// proves the parsed value reaches the row that metrics.ts counts, which is the
+// step that was missing and the reason the funnel's referral row read zero.
+describe.skipIf(!hasPostgresDatabase())("referral attribution on signup (C-08)", () => {
+  const token = "b".repeat(64);
+
+  it("records the share token from the ajzakhana_ref cookie against the new user", async () => {
+    const email = `${unique()}@ajzakhana.test`;
+    const created = await post(
+      "/api/auth/register",
+      { email, password: "correct horse battery", name: "طالب محال" },
+      `${REFERRAL_COOKIE}=${token}`
+    );
+    expect(created.status).toBe(201);
+
+    const stored = await getUserByEmail(email);
+    expect(stored?.referredByShareToken).toBe(token);
+  });
+
+  it("clears the cookie afterwards so one share is not credited twice", async () => {
+    const email = `${unique()}@ajzakhana.test`;
+    const created = await post(
+      "/api/auth/register",
+      { email, password: "correct horse battery", name: "طالب محال" },
+      `${REFERRAL_COOKIE}=${token}`
+    );
+    const cookies = created.headers.getSetCookie?.() ?? [created.headers.get("set-cookie") ?? ""];
+    const cleared = cookies.find((value) => value.startsWith(`${REFERRAL_COOKIE}=`));
+    expect(cleared).toBeDefined();
+    expect(cleared).toContain("Max-Age=0");
+  });
+
+  it("leaves the token null for a signup that arrived without a share link", async () => {
+    const email = `${unique()}@ajzakhana.test`;
+    expect((await post("/api/auth/register", { email, password: "correct horse battery", name: "طالب" })).status).toBe(201);
+    expect((await getUserByEmail(email))?.referredByShareToken ?? null).toBeNull();
+  });
+
+  it("does not store a malformed token, and does not refuse the signup over one", async () => {
+    const email = `${unique()}@ajzakhana.test`;
+    const created = await post(
+      "/api/auth/register",
+      { email, password: "correct horse battery", name: "طالب" },
+      `${REFERRAL_COOKIE}=TESTTOKEN123`
+    );
+    expect(created.status).toBe(201);
+    expect((await getUserByEmail(email))?.referredByShareToken ?? null).toBeNull();
   });
 });

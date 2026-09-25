@@ -12,6 +12,7 @@ import { useCmsPage } from "@/hooks/useCmsPage";
 import { useSupportContact } from "@/hooks/useSupportContact";
 import { copyInviteCode, roomTypeLabels, type RoomSummary, type SuggestedRoom } from "./rooms/roomTypes";
 import { RoomLabelChips } from "./rooms/RoomLabels";
+import { CohortRhythmStat, RoomScheduleBanner } from "./rooms/RoomCohort";
 import { parseRoomLabelInput, ROOM_LABEL_SUGGESTIONS } from "@shared/roomLabels";
 import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 
@@ -42,8 +43,12 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
             <div className="h-full rounded-full bg-[#5b334f]" style={{ width: `${room.completionPercent}%` }} />
           </div>
         </div>
-        <div className="flex items-center justify-between text-xs text-[#705466]">
+        {/* FR-ROM-15 and FR-ROM-17 on the card, where a student decides which
+            room to open. */}
+        <RoomScheduleBanner roomId={room.id} />
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#705466]">
           <span className="flex items-center gap-1"><Users className="h-4 w-4" />{room.memberCount} أعضاء</span>
+          <CohortRhythmStat roomId={room.id} />
           <button type="button" onClick={() => copyInviteCode(room.inviteCode, toast)} className="rounded-full bg-white px-3 py-1 font-bold text-[#371931]" dir="ltr">{room.inviteCode} · نسخ</button>
         </div>
         <Button onClick={() => setLocation(`/rooms/${room.id}`)} className="w-full bg-[#371931] hover:bg-[#5b334f]">ادخل الغرفة</Button>
