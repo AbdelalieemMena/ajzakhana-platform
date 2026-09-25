@@ -2055,6 +2055,31 @@ input[type="radio"]:focus-visible {
 }
 
 /* ---------------------------------------------------------------------------
+   Sign-in, on the same photograph as the splash.
+   --------------------------------------------------------------------------- */
+.auth-shell {
+  background: #371931;
+  color: #fff3e5;
+}
+.auth-photo {
+  position: absolute;
+  inset: 0;
+  background-image: url("/images/splash-books.jpg");
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.38) saturate(0.8);
+}
+/* Darker at the centre than the splash scrim: a form sits here, and the card
+   has to read as raised off the picture rather than floating in it. */
+.auth-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 70% at 50% 45%, rgba(29, 107, 98, 0.18) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(55, 25, 49, 0.86) 0%, rgba(55, 25, 49, 0.72) 40%, rgba(31, 14, 28, 0.94) 100%);
+}
+
+/* ---------------------------------------------------------------------------
    Splash screen.
    --------------------------------------------------------------------------- */
 

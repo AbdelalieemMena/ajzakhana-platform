@@ -6,7 +6,13 @@
 // three looked fine and none of them announced itself.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Login reaches for wouter's router, which wants a browser location. Stubbed
+// rather than rendered inside a router: what this asserts is the composition,
+// not the navigation.
+vi.mock("wouter", () => ({ useLocation: () => ["/login", vi.fn()] }));
+vi.mock("@/lib/trpc", () => ({ trpc: { useUtils: () => ({ auth: { me: { invalidate: vi.fn() } } }) } }));
 
 import {
   IconTile,
@@ -17,6 +23,7 @@ import {
   surfaceCard,
 } from "../client/src/components/ui/surface";
 import { StatusBadge } from "../client/src/pages/super-admin/widgets";
+import Login from "../client/src/pages/Login";
 
 describe("card surface", () => {
   it("is lighter than the page rather than the same colour as it", () => {
@@ -112,5 +119,26 @@ describe("grouping", () => {
   it("tints the icon tile rather than filling it, so one tile suits any ground", () => {
     const html = renderToStaticMarkup(createElement(IconTile, { tone: "teal" }, "i"));
     expect(html).toMatch(/bg-ajzakhana-teal\/\d+/);
+  });
+});
+
+describe("sign-in screen", () => {
+  it("stands on the same photograph as the splash, with the app mark", async () => {
+    const html = renderToStaticMarkup(createElement(Login));
+    expect(html).toContain("auth-photo");
+    expect(html).toContain("auth-scrim");
+    expect(html).toContain("/logos/favicon-dark.png");
+
+    // The header sits on the photo, so it is cream — not the plum it used to
+    // be on a cream page. Cream over the scrim is 9.19:1 at its worst, where
+    // the photo is brightest.
+    expect(html).toContain("text-[#fff3e5]");
+
+    const css = await import("node:fs/promises").then(fs =>
+      fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
+    );
+    // Same file as the splash, served from this repo rather than hotlinked.
+    expect(css).toContain("/images/splash-books.jpg");
+    expect(css).not.toContain("images.pexels.com/photos/31679271");
   });
 });
