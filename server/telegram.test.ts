@@ -19,6 +19,7 @@ import {
   secretMatches,
   streakFromActiveDays,
   TELEGRAM_BOT_COMMANDS,
+  TELEGRAM_BOT_USERNAME,
   telegramDeepLink,
   weeklyLeaderboardMessage,
 } from "../shared/telegram";
@@ -32,10 +33,10 @@ describe("command parsing", () => {
   });
 
   it("strips the @mention a group adds", () => {
-    // In a group Telegram delivers "/start@Ajzak7hana_bot token". Splitting on
-    // whitespace alone leaves "start@Ajzak7hana_bot", which matches nothing.
-    expect(parseCommand("/start@Ajzak7hana_bot tok")).toEqual({ command: "start", payload: "tok" });
-    expect(parseCommand("/me@Ajzak7hana_bot")).toEqual({ command: "me", payload: null });
+    // In a group Telegram delivers "/start@ajzakhana_bot token". Splitting on
+    // whitespace alone leaves "start@ajzakhana_bot", which matches nothing.
+    expect(parseCommand("/start@ajzakhana_bot tok")).toEqual({ command: "start", payload: "tok" });
+    expect(parseCommand("/me@ajzakhana_bot")).toEqual({ command: "me", payload: null });
   });
 
   it("is case-insensitive and tolerates extra whitespace", () => {
@@ -80,7 +81,11 @@ describe("link tokens", () => {
   });
 
   it("builds a deep link the bot can actually receive", () => {
-    expect(telegramDeepLink(valid)).toBe(`https://t.me/Ajzak7hana_bot?start=${valid}`);
+    // The username is the one getMe reported for this token. A deep link to
+    // the wrong bot fails silently: Telegram opens something that is not ours
+    // and the student never links.
+    expect(telegramDeepLink(valid)).toBe(`https://t.me/ajzakhana_bot?start=${valid}`);
+    expect(TELEGRAM_BOT_USERNAME).toBe("ajzakhana_bot");
   });
 });
 

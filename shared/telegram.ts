@@ -5,7 +5,18 @@
 // anyway, a streak that disagrees with the number the app shows. All of that is
 // decided here, where a test can reach it without a network or a database.
 
-export const TELEGRAM_BOT_USERNAME = "Ajzak7hana_bot";
+// Confirmed against getMe on 25 Sep 2026: the bot behind this token is
+// @ajzakhana_bot. An earlier plan assumed @Ajzak7hana_bot; a deep link built
+// from a wrong username does not fail loudly — it opens Telegram on a bot that
+// is not ours, or on nothing, and the student simply cannot link.
+//
+// Overridable so a second bot (staging, a rename) needs no redeploy of this
+// constant, and so the value can be corrected without another code change.
+// Guarded: this module lives in shared/ and is client-aliased. No browser file
+// imports it today, but a bare process.env at module scope would throw
+// "process is not defined" the moment one did, taking the page with it.
+export const TELEGRAM_BOT_USERNAME =
+  (typeof process !== "undefined" ? process.env?.TELEGRAM_BOT_USERNAME?.trim() : "") || "ajzakhana_bot";
 export const TELEGRAM_API_BASE = "https://api.telegram.org";
 
 /** Webhook path. Also the value registered with setWebhook. */
@@ -82,7 +93,7 @@ export type ParsedCommand = { command: string; payload: string | null };
 
 /**
  * Telegram delivers commands as plain text, and in a group they arrive
- * addressed: "/start@Ajzak7hana_bot payload". Splitting on whitespace alone
+ * addressed: "/start@ajzakhana_bot payload". Splitting on whitespace alone
  * leaves the @mention glued to the verb and the command never matches.
  */
 export function parseCommand(text: string | undefined | null): ParsedCommand | null {
