@@ -7,7 +7,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import BrandLoadingScreen from "@/components/BrandLoadingScreen";
 import { brandLogos } from "@/lib/brandAssets";
-import { BOOT_HOLD_MS, BOOT_READY_MS } from "@shared/brandMotion";
+import { BOOT_HOLD_MS, BOOT_READY_MS, BOOT_ENTER_MS, SPLASH_SESSION_KEY } from "@shared/brandMotion";
 import { isOperatorPath } from "@shared/operator";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -109,9 +109,19 @@ function HashScrollManager() {
 function AppShell() {
   const [location] = useLocation();
   const operator = isOperatorPath(location);
-  const [bootPhase, setBootPhase] = useState<"loading" | "exiting" | "ready">(
-    () => (typeof window !== "undefined" && isOperatorPath(window.location.pathname) ? "ready" : "loading")
-  );
+  // Shown once per tab session. sessionStorage is wrapped because it throws in
+  // a private window and on a machine with site data blocked — and a splash
+  // that crashed the app would be a spectacular way to fail at saying hello.
+  const [bootPhase, setBootPhase] = useState<"loading" | "entered" | "exiting" | "ready">(() => {
+    if (typeof window === "undefined") return "ready";
+    if (isOperatorPath(window.location.pathname)) return "ready";
+    try {
+      if (window.sessionStorage.getItem(SPLASH_SESSION_KEY) === "true") return "ready";
+    } catch {
+      /* storage unavailable: show the splash, which is the harmless branch */
+    }
+    return "loading";
+  });
 
   useEffect(() => {
     if (operator) {
@@ -119,9 +129,21 @@ function AppShell() {
       return;
     }
     if (bootPhase !== "loading") return;
+    // enter -> hold -> exit -> unmount. The "entered" tick is what the staggered
+    // reveal transitions toward; without it every line would already be in
+    // place on the first paint and nothing would appear to arrive.
+    const enterTimer = window.setTimeout(() => setBootPhase("entered"), BOOT_ENTER_MS);
     const exitTimer = window.setTimeout(() => setBootPhase("exiting"), BOOT_HOLD_MS);
-    const readyTimer = window.setTimeout(() => setBootPhase("ready"), BOOT_READY_MS);
+    const readyTimer = window.setTimeout(() => {
+      setBootPhase("ready");
+      try {
+        window.sessionStorage.setItem(SPLASH_SESSION_KEY, "true");
+      } catch {
+        /* nothing to do: the splash simply shows again next reload */
+      }
+    }, BOOT_READY_MS);
     return () => {
+      window.clearTimeout(enterTimer);
       window.clearTimeout(exitTimer);
       window.clearTimeout(readyTimer);
     };
@@ -166,7 +188,10 @@ function AppShell() {
         <div className="app-content-enter">{appContent}</div>
       ) : null}
       {bootPhase !== "ready" ? (
-        <BrandLoadingScreen isExiting={bootPhase === "exiting"} />
+        <BrandLoadingScreen
+          phase={bootPhase === "loading" ? "enter" : bootPhase === "exiting" ? "exit" : "hold"}
+          isExiting={bootPhase === "exiting"}
+        />
       ) : null}
     </div>
   );

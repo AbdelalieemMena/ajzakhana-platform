@@ -78,10 +78,14 @@ describe("super admin control center", () => {
   });
 
   it("holds the boot mark in the page center for five seconds", () => {
-    expect(BOOT_HOLD_MS).toBe(4_680);
-    expect(BOOT_READY_MS).toBe(5_000);
-    expect(BOOT_FADE_MS).toBe(320);
-    expect(LOGO_CYCLE_MS).toBe(5_000);
+    // Retimed from five seconds to three, and the splash now shows once per
+    // tab session instead of on every load.
+    expect(BOOT_HOLD_MS).toBe(2_200);
+    expect(BOOT_READY_MS).toBe(3_000);
+    expect(BOOT_FADE_MS).toBe(800);
+    // The fragment assembly must finish before the fade starts, so its cycle
+    // tracks the total rather than being set independently.
+    expect(LOGO_CYCLE_MS).toBe(BOOT_READY_MS);
   });
 
   it("keeps operator routes independent from the student chrome", () => {

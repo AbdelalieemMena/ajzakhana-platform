@@ -1442,7 +1442,7 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
   margin: auto;
 }
 .logo-assembly-core {
-  animation: logo-assembly-core 5s ease-in-out infinite;
+  animation: logo-assembly-core 3s ease-in-out infinite;
 }
 .logo-fragment {
   pointer-events: none;
@@ -1455,19 +1455,19 @@ html.dark .page-motion :where([class~="bg-[#5b334f]"]) svg {
 }
 .logo-fragment-top {
   clip-path: inset(0 0 57% 0);
-  animation: logo-fragment-top 5s ease-in-out infinite;
+  animation: logo-fragment-top 3s ease-in-out infinite;
 }
 .logo-fragment-left {
   clip-path: inset(42% 52% 0 0);
-  animation: logo-fragment-left 5s ease-in-out infinite;
+  animation: logo-fragment-left 3s ease-in-out infinite;
 }
 .logo-fragment-right {
   clip-path: inset(42% 0 0 48%);
-  animation: logo-fragment-right 5s ease-in-out infinite;
+  animation: logo-fragment-right 3s ease-in-out infinite;
 }
 .logo-fragment-base {
   clip-path: inset(73% 0 0 0);
-  animation: logo-fragment-base 5s ease-in-out infinite;
+  animation: logo-fragment-base 3s ease-in-out infinite;
 }
 html.dark .logo-fragment {
   background-image: url("/logos/wordmark-teal.png");
@@ -1478,7 +1478,7 @@ html.dark .logo-fragment {
   min-height: 4.5rem;
 }
 .loading-mini-mark-image {
-  animation: logo-assembly-core 5s ease-in-out infinite;
+  animation: logo-assembly-core 3s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-assembly-core,
@@ -1965,4 +1965,116 @@ h6 span,
 .today-hero-title span,
 :where(h1, h2, h3, h4, h5, h6) :where(span, strong, em) {
   font-family: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+   Dark-mode borders.
+
+   96 class strings carry a bare border-[#371931]/… or border-[#ead9dd] with no
+   dark: variant. In dark mode a 10%-opacity plum border sits on a plum surface
+   and disappears, so every card loses its edge. Handled here for the same
+   reason the muted-text repair is: 96 per-element edits across 40 files would
+   be 96 chances to typo a colour, and would not cover the 97th written next
+   week.
+   --------------------------------------------------------------------------- */
+html.dark :where(
+  [class~="border-[#371931]"],
+  [class*="border-[#371931]/"],
+  [class~="border-[#ead9dd]"]
+) {
+  border-color: rgba(255, 243, 229, 0.16);
+}
+
+/* A border meant to be read, not merely sensed, gets more presence. */
+html.dark :where([class~="border-[#9b7b3d]"], [class*="border-[#9b7b3d]/"]) {
+  border-color: rgba(212, 175, 90, 0.34);
+}
+
+/* ---------------------------------------------------------------------------
+   Form controls: one teal focus ring everywhere.
+
+   Applied by element rather than by utility so a field added later is covered
+   without anyone remembering to add the class. Teal is the study-room accent,
+   and focus is the one place it is allowed outside room context: it marks
+   where you are, not what kind of thing you are looking at.
+   --------------------------------------------------------------------------- */
+input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--ajzakhana-teal);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ajzakhana-teal) 35%, transparent);
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+html.dark textarea:focus-visible,
+html.dark select:focus-visible {
+  /* #1d6b62 against the plum ground is too dark to read as a focus cue. */
+  border-color: var(--ajzakhana-teal-dark);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ajzakhana-teal-dark) 45%, transparent);
+}
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--ajzakhana-teal);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Splash screen.
+   --------------------------------------------------------------------------- */
+
+/* No splash-bg.jpg in public/, so the depth comes from a gradient rather than
+   a missing-image box. Two stops of the brand plum with a teal breath at the
+   centre, which is the only hint of the room accent on this screen. */
+.brand-loading-screen {
+  background:
+    radial-gradient(120% 80% at 50% 38%, rgba(29, 107, 98, 0.10) 0%, transparent 60%),
+    linear-gradient(180deg, #fff3e5 0%, #f7e7d6 55%, #ead9dd 100%);
+}
+html.dark .brand-loading-screen {
+  background:
+    radial-gradient(120% 80% at 50% 38%, rgba(74, 157, 145, 0.16) 0%, transparent 60%),
+    linear-gradient(180deg, #371931 0%, #2d1429 55%, #1f0e1c 100%);
+}
+
+/* Each element arrives slightly after the one above it. Staggered with
+   transition-delay rather than keyframes so the exit is a plain reversal and
+   nothing has to be re-choreographed backwards. */
+.splash-rise {
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.splash-rise[data-phase="hold"],
+.splash-rise[data-phase="exit"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.splash-rise[data-delay="1"] { transition-delay: 120ms; }
+.splash-rise[data-delay="2"] { transition-delay: 240ms; }
+.splash-rise[data-delay="3"] { transition-delay: 380ms; }
+
+/* The teal rule draws itself open rather than fading in. */
+.splash-rule {
+  width: 0;
+  opacity: 0;
+  transition:
+    width 620ms cubic-bezier(0.22, 1, 0.36, 1) 420ms,
+    opacity 400ms ease 420ms;
+}
+.splash-rule[data-phase="hold"],
+.splash-rule[data-phase="exit"] {
+  width: 4rem;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-rise,
+  .splash-rule {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .splash-rule { width: 4rem !important; }
 }

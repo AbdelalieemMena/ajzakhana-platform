@@ -857,6 +857,7 @@ import { LandingAppPreview } from "../client/src/components/LandingAppPreview";
 import SupportHub from "../client/src/components/SupportHub";
 import BrandLoadingScreen from "../client/src/components/BrandLoadingScreen";
 import { DashboardLayoutSkeleton } from "../client/src/components/DashboardLayoutSkeleton";
+import { LOGO_CYCLE_MS } from "../shared/brandMotion";
 import { buildSupportLinks } from "../client/src/lib/supportLinks";
 import Home from "../client/src/pages/Home";
 import Today from "../client/src/pages/Today";
@@ -899,7 +900,12 @@ describe("live product UI for an authenticated learner", () => {
     );
     expect(css).toContain("brand-loading-fade-out");
     expect(css).toContain("app-content-fade-in");
-    expect(css).toContain("animation: logo-assembly-core 5s ease-in-out infinite");
+    // Retimed with the splash: the fragments must finish assembling inside the
+    // 3s boot rather than looping on a 5s cycle that never completes. Derived
+    // from the constant so the CSS and the timing cannot drift apart again.
+    expect(css).toContain(
+      `animation: logo-assembly-core ${LOGO_CYCLE_MS / 1000}s ease-in-out infinite`
+    );
     expect(css).not.toContain("translate3d(-18px");
   });
 
