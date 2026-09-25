@@ -4,6 +4,7 @@
 //   node scripts/telegram/setup.mjs
 //   node scripts/telegram/setup.mjs --status     (read current registration)
 //   node scripts/telegram/setup.mjs --delete     (unregister)
+//   node scripts/telegram/setup.mjs --find-group (discover a chat id)
 //
 // Deliberately NOT called from the server on boot. On Vercel every cold start
 // is a fresh boot, so a setWebhook there would fire a Telegram API call on an
@@ -42,7 +43,7 @@ async function call(method, body = {}) {
 
 const webhookUrl = `${appUrl()}/api/telegram/webhook`;
 
-try {
+async function main() {
   const me = await call("getMe");
   console.log(`✓ البوت: @${me.username} (${me.first_name})`);
 
@@ -51,13 +52,79 @@ try {
     console.log(`  url: ${info.url || "(غير مسجّل)"}`);
     console.log(`  pending: ${info.pending_update_count}`);
     if (info.last_error_message) console.log(`  آخر خطأ: ${info.last_error_message}`);
-    process.exit(0);
+    return;
+  }
+
+  if (process.argv.includes("--find-group")) {
+    // getUpdates and a registered webhook are mutually exclusive: Telegram
+    // answers 409 while a webhook is set. So the webhook comes off, we listen,
+    // and it goes back on — including when this throws or is interrupted, or a
+    // Ctrl-C here would leave production deaf to every update.
+    const seconds = Number(process.argv[process.argv.indexOf("--find-group") + 1]) || 90;
+    let restored = false;
+    const restore = async () => {
+      if (restored) return;
+      restored = true;
+      if (!secret) return;
+      try {
+        await call("setWebhook", {
+          url: webhookUrl,
+          secret_token: secret,
+          allowed_updates: ["message"],
+          drop_pending_updates: true,
+        });
+        console.log("\n✓ أُعيد تسجيل الويب هوك.");
+      } catch (error) {
+        console.error(`\n✗ تعذّر إرجاع الويب هوك: ${error.message}`);
+        console.error("  شغّل: node scripts/telegram/setup.mjs");
+      }
+    };
+    process.on("SIGINT", async () => { await restore(); process.exit(130); });
+
+    try {
+      await call("deleteWebhook", { drop_pending_updates: false });
+      console.log(`\n⏳ الويب هوك متوقف مؤقتًا لمدة ${seconds} ثانية.`);
+      console.log("   ابعت أي رسالة في الجروب دلوقتي (البوت لازم يكون عضو فيه).\n");
+
+      const seen = new Map();
+      const deadline = Date.now() + seconds * 1000;
+      let offset = 0;
+      while (Date.now() < deadline) {
+        // Long-poll: one request parked for 10s beats ten requests a second.
+        const updates = await call("getUpdates", { offset, timeout: 10, allowed_updates: ["message"] });
+        for (const update of updates) {
+          offset = update.update_id + 1;
+          const chat = update.message?.chat;
+          if (!chat || seen.has(chat.id)) continue;
+          seen.set(chat.id, chat);
+          const label = chat.title || chat.first_name || chat.username || "—";
+          const isGroup = chat.type === "group" || chat.type === "supergroup";
+          console.log(`  ${isGroup ? "✓" : "·"} ${String(chat.id).padEnd(16)} ${chat.type.padEnd(11)} ${label}`);
+        }
+      }
+
+      const groups = [...seen.values()].filter((c) => c.type === "group" || c.type === "supergroup");
+      console.log("");
+      if (groups.length === 1) {
+        console.log(`✓ حطّ ده في TELEGRAM_GROUP_CHAT_ID (محليًا وفي Vercel):\n\n    ${groups[0].id}\n`);
+      } else if (groups.length > 1) {
+        console.log("⚠ أكثر من جروب. اختر الصحيح:");
+        for (const chat of groups) console.log(`    ${chat.id}  ${chat.title}`);
+      } else {
+        console.log("✗ لم تصل رسالة من أي جروب.");
+        console.log("  تأكد إن البوت عضو في الجروب، وإن Privacy Mode مقفول");
+        console.log("  (@BotFather -> /setprivacy -> Disable) وإلا لن يرى رسائل الجروب.");
+      }
+    } finally {
+      await restore();
+    }
+    return;
   }
 
   if (process.argv.includes("--delete")) {
     await call("deleteWebhook", { drop_pending_updates: true });
     console.log("✓ أُلغي تسجيل الويب هوك.");
-    process.exit(0);
+    return;
   }
 
   if (!secret) {
@@ -85,7 +152,9 @@ try {
 
   const info = await call("getWebhookInfo");
   console.log(`✓ التحقق: ${info.url}`);
-} catch (error) {
-  console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
 }
+
+await main().catch((error) => {
+  console.error(`✗ ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});
