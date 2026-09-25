@@ -84,17 +84,24 @@ async function main() {
     try {
       await call("deleteWebhook", { drop_pending_updates: false });
       console.log(`\n⏳ الويب هوك متوقف مؤقتًا لمدة ${seconds} ثانية.`);
-      console.log("   ابعت أي رسالة في الجروب دلوقتي (البوت لازم يكون عضو فيه).\n");
+      console.log("   ضيف البوت للجروب دلوقتي — أو ابعت فيه /start@" + me.username + "\n");
 
       const seen = new Map();
       const deadline = Date.now() + seconds * 1000;
       let offset = 0;
       while (Date.now() < deadline) {
         // Long-poll: one request parked for 10s beats ten requests a second.
-        const updates = await call("getUpdates", { offset, timeout: 10, allowed_updates: ["message"] });
+        const updates = await call("getUpdates", {
+          offset,
+          timeout: 10,
+          // my_chat_member arrives even with Privacy Mode on, so simply
+          // adding the bot to the group is enough — no message needed and
+          // no BotFather round trip.
+          allowed_updates: ["message", "my_chat_member"],
+        });
         for (const update of updates) {
           offset = update.update_id + 1;
-          const chat = update.message?.chat;
+          const chat = update.message?.chat ?? update.my_chat_member?.chat;
           if (!chat || seen.has(chat.id)) continue;
           seen.set(chat.id, chat);
           const label = chat.title || chat.first_name || chat.username || "—";
@@ -111,9 +118,12 @@ async function main() {
         console.log("⚠ أكثر من جروب. اختر الصحيح:");
         for (const chat of groups) console.log(`    ${chat.id}  ${chat.title}`);
       } else {
-        console.log("✗ لم تصل رسالة من أي جروب.");
-        console.log("  تأكد إن البوت عضو في الجروب، وإن Privacy Mode مقفول");
-        console.log("  (@BotFather -> /setprivacy -> Disable) وإلا لن يرى رسائل الجروب.");
+        console.log("✗ لم يصل شيء من أي جروب. جرّب أيًّا من دول أثناء تشغيل الأمر:");
+        console.log("  • ضيف البوت للجروب (أو اطرده وضيفه تاني لو عضو بالفعل)");
+        console.log("  • أو ابعت في الجروب: /start@" + me.username);
+        console.log("");
+        console.log("  رسالة عادية في الجروب لن تكفي ما دام Privacy Mode شغّالًا.");
+        console.log("  لإطفائه: @BotFather -> /setprivacy -> اختر البوت -> Disable");
       }
     } finally {
       await restore();
