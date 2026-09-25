@@ -3,6 +3,8 @@ import { ROOM_LABEL_MAX_COUNT, ROOM_LABEL_MAX_LENGTH } from "../shared/roomLabel
 import { CHALLENGE_STATUSES, CHALLENGE_TEXT_MAX_LENGTH, REFLECTION_MAX_LENGTH } from "../shared/roomCohort.js";
 import { SUPPORT_BODY_MAX, SUPPORT_SUBJECT_MAX, SUPPORT_TICKET_STATUSES } from "./support.db.js";
 import { SM2_MAX_QUALITY, SM2_MIN_QUALITY } from "../shared/sm2.js";
+import { GRADE_ORDER } from "../shared/gpa.js";
+import { isInvalidRange, SLOT_TYPES, TIME_PATTERN } from "../shared/schedule.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -301,6 +303,44 @@ export const planDayInput = z.object({
   planDayId: z.number().int().positive(),
   completed: z.boolean().default(true),
 });
+
+// Feature 4: GPA.
+export const gpaSemesterInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  year: z.number().int().min(1900).max(2200),
+});
+
+export const gpaSemesterIdInput = z.object({ semesterId: z.number().int().positive() });
+
+export const gpaCourseInput = z.object({
+  semesterId: z.number().int().positive(),
+  name: z.string().trim().min(1).max(160),
+  creditHours: z.number().int().min(1).max(12),
+  grade: z.enum(GRADE_ORDER).nullable().optional(),
+});
+
+export const gpaCourseUpdateInput = z.object({
+  courseId: z.number().int().positive(),
+  grade: z.enum(GRADE_ORDER).nullable(),
+});
+
+export const gpaCourseIdInput = z.object({ courseId: z.number().int().positive() });
+
+// Feature 5: weekly schedule. Times are validated as wall clock, and the range
+// is checked here so an end before its start never reaches the database.
+export const scheduleSlotInput = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  startTime: z.string().regex(TIME_PATTERN),
+  endTime: z.string().regex(TIME_PATTERN),
+  subject: z.string().trim().min(1).max(160),
+  location: z.string().trim().max(160).nullable().optional(),
+  type: z.enum(SLOT_TYPES).default("lecture"),
+}).refine((value) => !isInvalidRange(value.startTime, value.endTime), {
+  path: ["endTime"],
+  message: "وقت النهاية لازم يكون بعد وقت البداية",
+});
+
+export const scheduleSlotIdInput = z.object({ slotId: z.number().int().positive() });
 
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),

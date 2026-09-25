@@ -233,3 +233,88 @@ describe.skipIf(!hasDatabase)("the sprint procedures require a session", () => {
     await expect(anon.product.exams.listExams()).rejects.toThrow();
   });
 });
+
+describe.skipIf(!hasDatabase)("GPA, end to end", () => {
+  it("weights the cumulative GPA by credits across semesters", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    const first = await student.product.gpa.addSemester({ name: "الأول", year: 2026 });
+    const second = await student.product.gpa.addSemester({ name: "الثاني", year: 2026 });
+    // 12 is the per-course cap, and rightly so — 21 credits is a semester,
+    // not a course.
+    await student.product.gpa.addCourse({ semesterId: first.id!, name: "تشريح", creditHours: 12, grade: "A+" });
+    await student.product.gpa.addCourse({ semesterId: second.id!, name: "إحصاء", creditHours: 3, grade: "F" });
+
+    const data = await student.product.gpa.getSemesters();
+    // 4.0*12 / 15 = 3.2, not the 2.0 an average-of-averages would give.
+    expect(data.cumulativeGpa).toBeCloseTo(3.2, 2);
+    expect(data.cumulativeGpa).not.toBeCloseTo(2.0, 1);
+    expect(data.totalCredits).toBe(15);
+    expect(data.earnedCredits).toBe(12);
+  });
+
+  it("leaves an ungraded course out rather than scoring it zero", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    const term = await student.product.gpa.addSemester({ name: "الأول", year: 2026 });
+    await student.product.gpa.addCourse({ semesterId: term.id!, name: "أ", creditHours: 3, grade: "A" });
+    await student.product.gpa.addCourse({ semesterId: term.id!, name: "ب", creditHours: 3 });
+    const data = await student.product.gpa.getSemesters();
+    expect(data.semesters[0].gpa).toBe(3.7);
+  });
+
+  it("recomputes when a grade is entered later", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    const term = await student.product.gpa.addSemester({ name: "الأول", year: 2026 });
+    const course = await student.product.gpa.addCourse({ semesterId: term.id!, name: "أ", creditHours: 3 });
+    expect((await student.product.gpa.getSemesters()).cumulativeGpa).toBeNull();
+    await student.product.gpa.updateCourse({ courseId: course.id!, grade: "B+" });
+    expect((await student.product.gpa.getSemesters()).cumulativeGpa).toBe(3.3);
+  });
+
+  it("does not expose another student's semesters or courses", async () => {
+    const a = await callerFor(OPEN_IDS[0]);
+    const b = await callerFor(OPEN_IDS[1]);
+    const term = await a.product.gpa.addSemester({ name: "سري", year: 2026 });
+    const course = await a.product.gpa.addCourse({ semesterId: term.id!, name: "أ", creditHours: 3, grade: "A" });
+
+    expect((await b.product.gpa.getSemesters()).semesters).toHaveLength(0);
+    await expect(b.product.gpa.addCourse({ semesterId: term.id!, name: "x", creditHours: 3 })).rejects.toThrow();
+    await expect(b.product.gpa.updateCourse({ courseId: course.id!, grade: "F" })).rejects.toThrow();
+    await expect(b.product.gpa.deleteCourse({ courseId: course.id! })).rejects.toThrow();
+    await expect(b.product.gpa.deleteSemester({ semesterId: term.id! })).rejects.toThrow();
+  });
+});
+
+describe.skipIf(!hasDatabase)("schedule, end to end", () => {
+  it("returns all seven days with slots in time order", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    await student.product.schedule.addSlot({ dayOfWeek: 1, startTime: "13:00", endTime: "14:30", subject: "متأخرة", type: "lecture" });
+    await student.product.schedule.addSlot({ dayOfWeek: 1, startTime: "09:00", endTime: "10:30", subject: "مبكرة", type: "lab" });
+
+    const week = await student.product.schedule.getWeek();
+    expect(week).toHaveLength(7);
+    const monday = week.find((day) => day.dayOfWeek === 1)!;
+    expect(monday.slots.map((slot) => slot.subject)).toEqual(["مبكرة", "متأخرة"]);
+  });
+
+  it("refuses an end time at or before its start", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    await expect(student.product.schedule.addSlot({
+      dayOfWeek: 1, startTime: "10:00", endTime: "09:00", subject: "مقلوبة",
+    })).rejects.toThrow();
+  });
+
+  it("refuses a malformed time", async () => {
+    const student = await callerFor(OPEN_IDS[0]);
+    await expect(student.product.schedule.addSlot({
+      dayOfWeek: 1, startTime: "9:00", endTime: "10:00", subject: "س",
+    })).rejects.toThrow();
+  });
+
+  it("does not let one student delete another's slot", async () => {
+    const a = await callerFor(OPEN_IDS[0]);
+    const b = await callerFor(OPEN_IDS[1]);
+    const slot = await a.product.schedule.addSlot({ dayOfWeek: 2, startTime: "09:00", endTime: "10:00", subject: "سرية" });
+    await expect(b.product.schedule.deleteSlot({ slotId: slot.id! })).rejects.toThrow();
+    expect((await b.product.schedule.getWeek()).every((day) => day.slots.length === 0)).toBe(true);
+  });
+});

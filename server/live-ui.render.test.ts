@@ -354,6 +354,17 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
       },
+      // Feature 5: today's lectures sit at the top of the day now.
+      schedule: {
+        getTodayClasses: {
+          useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        getWeek: {
+          useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        addSlot: { useMutation: () => mutation },
+        deleteSlot: { useMutation: () => mutation },
+      },
       rooms: {
         list: {
           useQuery: () => ({

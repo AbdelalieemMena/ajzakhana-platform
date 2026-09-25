@@ -163,6 +163,18 @@ import {
   markDayDone,
 } from "./exams.db.js";
 import {
+  addCourse,
+  addSemester,
+  addSlot,
+  deleteCourse,
+  deleteSemester,
+  deleteSlot,
+  getSemesters,
+  getTodayClasses,
+  getWeek,
+  updateCourse,
+} from "./academics.db.js";
+import {
   flashcardCardInput,
   flashcardDeckIdInput,
   flashcardDeckInput,
@@ -170,6 +182,13 @@ import {
   examInput,
   examIdInput,
   planDayInput,
+  gpaSemesterInput,
+  gpaSemesterIdInput,
+  gpaCourseInput,
+  gpaCourseUpdateInput,
+  gpaCourseIdInput,
+  scheduleSlotInput,
+  scheduleSlotIdInput,
 } from "./product.validation.js";
 
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
@@ -564,6 +583,38 @@ export const productRouter = router({
       .mutation(({ ctx, input }) => deleteExam(ctx.user.id, input.examId)),
     // Used by the Today surface to show what is planned for the day.
     todayPlan: protectedProcedure.query(({ ctx }) => getTodayPlan(ctx.user.id)),
+  }),
+
+  // Feature 4: GPA. Every figure is recomputed from the courses on read.
+  gpa: router({
+    addSemester: protectedProcedure
+      .input(gpaSemesterInput)
+      .mutation(({ ctx, input }) => addSemester({ userId: ctx.user.id, ...input })),
+    deleteSemester: protectedProcedure
+      .input(gpaSemesterIdInput)
+      .mutation(({ ctx, input }) => deleteSemester(ctx.user.id, input.semesterId)),
+    addCourse: protectedProcedure
+      .input(gpaCourseInput)
+      .mutation(({ ctx, input }) => addCourse({ userId: ctx.user.id, ...input })),
+    updateCourse: protectedProcedure
+      .input(gpaCourseUpdateInput)
+      .mutation(({ ctx, input }) => updateCourse({ userId: ctx.user.id, ...input })),
+    deleteCourse: protectedProcedure
+      .input(gpaCourseIdInput)
+      .mutation(({ ctx, input }) => deleteCourse(ctx.user.id, input.courseId)),
+    getSemesters: protectedProcedure.query(({ ctx }) => getSemesters(ctx.user.id)),
+  }),
+
+  // Feature 5: the weekly timetable.
+  schedule: router({
+    addSlot: protectedProcedure
+      .input(scheduleSlotInput)
+      .mutation(({ ctx, input }) => addSlot({ userId: ctx.user.id, ...input })),
+    deleteSlot: protectedProcedure
+      .input(scheduleSlotIdInput)
+      .mutation(({ ctx, input }) => deleteSlot(ctx.user.id, input.slotId)),
+    getWeek: protectedProcedure.query(({ ctx }) => getWeek(ctx.user.id)),
+    getTodayClasses: protectedProcedure.query(({ ctx }) => getTodayClasses(ctx.user.id)),
   }),
 
   profile: router({

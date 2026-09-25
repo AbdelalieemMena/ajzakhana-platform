@@ -553,6 +553,41 @@ export const studyPlanDays = pgTable("study_plan_days", {
   uniqueIndex("study_plan_days_exam_date_unique").on(table.examId, table.date),
 ]);
 
+// Feature 4: GPA. semesterGpa is cached for display, but every figure the UI
+// shows is recomputed from the courses — averaging stored averages ignores
+// that a 21-credit semester should outweigh a 9-credit one.
+export const gpaSemesters = pgTable("gpa_semesters", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  year: integer("year").notNull(),
+  semesterGpa: real("semesterGpa"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("gpa_semesters_user_idx").on(table.userId, table.year)]);
+
+export const gpaCourses = pgTable("gpa_courses", {
+  id: serial("id").primaryKey(),
+  semesterId: integer("semesterId").notNull().references(() => gpaSemesters.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  creditHours: integer("creditHours").notNull(),
+  grade: text("grade"),
+  gradePoints: real("gradePoints"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("gpa_courses_semester_idx").on(table.semesterId)]);
+
+// Feature 5: the weekly timetable. Times are "HH:MM" wall clock, not instants.
+export const universitySchedule = pgTable("university_schedule", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  dayOfWeek: integer("dayOfWeek").notNull(),
+  startTime: text("startTime").notNull(),
+  endTime: text("endTime").notNull(),
+  subject: text("subject").notNull(),
+  location: text("location"),
+  type: text("type").default("lecture").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("university_schedule_user_day_idx").on(table.userId, table.dayOfWeek, table.startTime)]);
+
 export const businessAuditLogs = pgTable("business_audit_logs", {
   id: serial("id").primaryKey(),
   actorUserId: integer("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -656,6 +691,9 @@ export type FlashcardDeck = typeof flashcardDecks.$inferSelect;
 export type FlashcardCard = typeof flashcardCards.$inferSelect;
 export type ExamEntry = typeof examEntries.$inferSelect;
 export type StudyPlanDay = typeof studyPlanDays.$inferSelect;
+export type GpaSemester = typeof gpaSemesters.$inferSelect;
+export type GpaCourse = typeof gpaCourses.$inferSelect;
+export type UniversityScheduleSlot = typeof universitySchedule.$inferSelect;
 export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
 export type AcademicProfile = typeof academicProfiles.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
