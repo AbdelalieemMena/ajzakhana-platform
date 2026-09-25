@@ -1939,6 +1939,21 @@ h5,
 h6 {
   font-family: var(--font-plex);
 }
+
+/* Small headings that are not heading tags.
+ *
+ * 71 of them: the bold eyebrow labels above section titles — "مذاكرتي",
+ * "رفقٌ بيومك", "طابور التحصيل". They read as headings and sit in the same
+ * tier as h3, but they are marked up as <p>, so the body rule was giving them
+ * the text face while the h3 beside them used Plex.
+ *
+ * Scoped to <p> rather than to any small bold element on purpose: a button, a
+ * badge and a counter are also small and bold, and they are not headings. A
+ * paragraph that is small and bold is a label. */
+p:where([class~="text-sm"], [class~="text-xs"], [class~="text-\[11px\]"]):where([class~="font-bold"]),
+.section-kicker {
+  font-family: var(--font-plex);
+}
 body,
 p,
 span,

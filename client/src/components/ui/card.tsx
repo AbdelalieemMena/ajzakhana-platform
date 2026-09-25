@@ -37,7 +37,9 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold", className)}
+      // A heading by role even though it renders as a div, so it takes the
+      // small-heading face rather than the body one.
+      className={cn("font-plex leading-none font-semibold", className)}
       {...props}
     />
   );

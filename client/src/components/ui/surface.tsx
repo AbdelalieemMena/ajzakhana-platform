@@ -135,7 +135,7 @@ export function SectionGroup({
       {label || title ? (
         <header className="px-1">
           {label ? (
-            <p className="text-[11px] font-bold tracking-[0.14em] text-[#9b7b3d] dark:text-[#d4af5a]">{label}</p>
+            <p className="section-kicker text-[11px] font-bold tracking-[0.14em] text-[#9b7b3d] dark:text-[#d4af5a]">{label}</p>
           ) : null}
           {title ? (
             <h2 className="mt-1 font-display text-2xl text-[#371931] dark:text-[#fff3e5]">{title}</h2>

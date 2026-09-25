@@ -21,7 +21,7 @@ export function SectionTitle({ kicker, title, action }: { kicker?: string; title
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div>
-        {kicker ? <p className="text-xs font-bold tracking-wide text-[#9b7b3d]">{kicker}</p> : null}
+        {kicker ? <p className="section-kicker text-xs font-bold tracking-wide text-[#9b7b3d]">{kicker}</p> : null}
         <h2 className="mt-1 font-display text-2xl text-[#371931]">{title}</h2>
       </div>
       {action}
