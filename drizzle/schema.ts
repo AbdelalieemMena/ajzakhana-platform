@@ -588,6 +588,29 @@ export const universitySchedule = pgTable("university_schedule", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("university_schedule_user_day_idx").on(table.userId, table.dayOfWeek, table.startTime)]);
 
+// Feature 7: links shared inside a room.
+export const roomResources = pgTable("room_resources", {
+  id: serial("id").primaryKey(),
+  roomId: integer("roomId").notNull().references(() => studyRooms.id, { onDelete: "cascade" }),
+  addedByUserId: integer("addedByUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  type: text("type").default("link").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("room_resources_room_idx").on(table.roomId, table.createdAt)]);
+
+// Feature 9: read-only parent links. The token IS the credential — whoever
+// holds the link sees the page — so revoking deletes the row rather than
+// flagging it: a revoked link has to stop working, not merely be marked.
+export const parentViewTokens = pgTable("parent_view_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  label: text("label").default("ولي الأمر").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastViewedAt: timestamp("lastViewedAt"),
+}, (table) => [index("parent_view_tokens_user_idx").on(table.userId, table.createdAt)]);
+
 export const businessAuditLogs = pgTable("business_audit_logs", {
   id: serial("id").primaryKey(),
   actorUserId: integer("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -694,6 +717,8 @@ export type StudyPlanDay = typeof studyPlanDays.$inferSelect;
 export type GpaSemester = typeof gpaSemesters.$inferSelect;
 export type GpaCourse = typeof gpaCourses.$inferSelect;
 export type UniversityScheduleSlot = typeof universitySchedule.$inferSelect;
+export type RoomResource = typeof roomResources.$inferSelect;
+export type ParentViewToken = typeof parentViewTokens.$inferSelect;
 export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
 export type AcademicProfile = typeof academicProfiles.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;

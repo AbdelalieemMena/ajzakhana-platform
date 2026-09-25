@@ -174,6 +174,15 @@ import {
   getWeek,
   updateCourse,
 } from "./academics.db.js";
+import { randomBytes } from "node:crypto";
+import {
+  addResource,
+  createParentToken,
+  deleteResource,
+  listParentTokens,
+  listResources,
+  revokeParentToken,
+} from "./parentView.db.js";
 import {
   flashcardCardInput,
   flashcardDeckIdInput,
@@ -189,6 +198,10 @@ import {
   gpaCourseIdInput,
   scheduleSlotInput,
   scheduleSlotIdInput,
+  roomResourceInput,
+  roomResourceIdInput,
+  parentTokenInput,
+  parentTokenIdInput,
 } from "./product.validation.js";
 
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
@@ -537,6 +550,20 @@ export const productRouter = router({
       .input(studyRoomIdInput)
       .mutation(({ ctx, input }) => cancelAbsence({ userId: ctx.user.id, roomId: input.roomId })),
 
+    // Feature 7: shared resources. Reads are open to members like the rest of
+    // the room reads; adding is a mutation behind room entitlement.
+    resources: router({
+      list: protectedProcedure
+        .input(studyRoomIdInput)
+        .query(({ ctx, input }) => listResources(ctx.user.id, input.roomId)),
+      add: requireRoomAccess
+        .input(roomResourceInput)
+        .mutation(({ ctx, input }) => addResource({ userId: ctx.user.id, ...input })),
+      remove: requireRoomAccess
+        .input(roomResourceIdInput)
+        .mutation(({ ctx, input }) => deleteResource(ctx.user.id, input.resourceId)),
+    }),
+
     cohortRhythm: protectedProcedure
       .input(studyRoomIdInput)
       .query(({ ctx, input }) => getCohortRhythmScore(ctx.user.id, input.roomId)),
@@ -615,6 +642,20 @@ export const productRouter = router({
       .mutation(({ ctx, input }) => deleteSlot(ctx.user.id, input.slotId)),
     getWeek: protectedProcedure.query(({ ctx }) => getWeek(ctx.user.id)),
     getTodayClasses: protectedProcedure.query(({ ctx }) => getTodayClasses(ctx.user.id)),
+  }),
+
+  // Feature 9: read-only parent links. The token is a credential, so it is 32
+  // random bytes and revoking deletes the row.
+  parentView: router({
+    generateToken: protectedProcedure
+      .input(parentTokenInput)
+      .mutation(({ ctx, input }) =>
+        createParentToken(ctx.user.id, randomBytes(32).toString("base64url"), input.label ?? null)
+      ),
+    listTokens: protectedProcedure.query(({ ctx }) => listParentTokens(ctx.user.id)),
+    revokeToken: protectedProcedure
+      .input(parentTokenIdInput)
+      .mutation(({ ctx, input }) => revokeParentToken(ctx.user.id, input.tokenId)),
   }),
 
   profile: router({

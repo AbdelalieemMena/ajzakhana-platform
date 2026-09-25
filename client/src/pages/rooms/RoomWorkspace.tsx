@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc";
 import { activityLabels, copyInviteCode, formatRoomTime, type RoomSummary } from "./roomTypes";
 import { RoomLabelChips } from "./RoomLabels";
 import { RoomRoster, RoomSchedule, RoomWeeklyChallenge, SilentSession } from "./RoomCohort";
+import { RoomResources } from "./RoomResources";
 import { formatRoomLabelInput, parseRoomLabelInput, ROOM_LABEL_MAX_COUNT } from "@shared/roomLabels";
 
 export function RoomWorkspace({ room }: { room: RoomSummary }) {
@@ -168,7 +169,34 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           </div>
           <p className="mt-2 font-medium text-[#9b7b3d]">{session.goal}</p>
           {session.meetingNotes ? <p className="mt-2 flex gap-2 text-xs leading-5 text-[#fff3e5]"><FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />{session.meetingNotes}</p> : null}
-          <p className="mt-3 text-center font-mono text-4xl font-bold">{formatRoomTime(session.remainingSeconds)}</p>
+          {/* Feature 3: the shared countdown, drawn as a ring.
+              Built on the session row already in the database rather than an
+              in-memory timer — this deploys as a serverless function, so a
+              Map on the server would read differently for every member
+              depending on which instance answered them. Everyone here is
+              reading the same row. */}
+          <div className="relative mx-auto mt-3 grid h-40 w-40 place-items-center">
+            <svg width="160" height="160" className="-rotate-90" aria-hidden="true">
+              <circle cx="80" cy="80" r="70" fill="none" stroke="rgba(255,243,229,.14)" strokeWidth="10" />
+              <circle
+                cx="80" cy="80" r="70" fill="none"
+                stroke="#4a9d91" strokeLinecap="round" strokeWidth="10"
+                strokeDasharray={2 * Math.PI * 70}
+                strokeDashoffset={
+                  2 * Math.PI * 70 * (session.durationSeconds > 0
+                    ? Math.min(1, Math.max(0, session.elapsedSeconds / session.durationSeconds))
+                    : 0)
+                }
+                className="transition-[stroke-dashoffset] duration-500"
+              />
+            </svg>
+            <span className="absolute text-center font-mono text-3xl font-bold tabular-nums">
+              {formatRoomTime(session.remainingSeconds)}
+            </span>
+          </div>
+          <p className="mt-2 text-center text-[11px] text-[#9b7b3d]">
+            {session.status === "running" ? "المؤقت ماشي للجميع 🎯" : "متوقف مؤقتًا"}
+          </p>
           <div className="mt-3 flex gap-2">
             {session.status !== "running" && (
               <Button size="sm" onClick={() => (session.status === "paused" ? resume.mutate({ roomId: room.id, sessionId: session.id }) : start.mutate({ roomId: room.id, sessionId: session.id }))} className="flex-1 bg-[#9b7b3d] text-[#371931] hover:bg-[#ead9dd]">
@@ -218,6 +246,7 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
       <RoomWeeklyChallenge roomId={room.id} role={room.myRole} />
       <RoomSchedule roomId={room.id} role={room.myRole} />
       <RoomRoster roomId={room.id} />
+      <RoomResources roomId={room.id} />
 
       {(room.myRole === "owner" || room.myRole === "leader") && (
         <div className="rounded-2xl border border-[#9b7b3d]/20 bg-white/80 p-3 dark:border-white/10 dark:bg-white/5">

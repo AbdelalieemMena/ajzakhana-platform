@@ -5,6 +5,7 @@ import { SUPPORT_BODY_MAX, SUPPORT_SUBJECT_MAX, SUPPORT_TICKET_STATUSES } from "
 import { SM2_MAX_QUALITY, SM2_MIN_QUALITY } from "../shared/sm2.js";
 import { GRADE_ORDER } from "../shared/gpa.js";
 import { isInvalidRange, SLOT_TYPES, TIME_PATTERN } from "../shared/schedule.js";
+import { isSafeResourceUrl, RESOURCE_TYPES } from "../shared/resources.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -341,6 +342,26 @@ export const scheduleSlotInput = z.object({
 });
 
 export const scheduleSlotIdInput = z.object({ slotId: z.number().int().positive() });
+
+// Feature 7: room resources. The URL check is duplicated from the client on
+// purpose — a resource is a link other members click.
+export const roomResourceInput = z.object({
+  roomId: z.number().int().positive(),
+  title: z.string().trim().min(1).max(160),
+  url: z.string().trim().min(4).max(2000).refine(isSafeResourceUrl, {
+    message: "الرابط لازم يبدأ بـ http أو https",
+  }),
+  type: z.enum(RESOURCE_TYPES).default("link"),
+});
+
+export const roomResourceIdInput = z.object({ resourceId: z.number().int().positive() });
+
+// Feature 9: parent links.
+export const parentTokenInput = z.object({
+  label: z.string().trim().max(60).nullable().optional(),
+});
+
+export const parentTokenIdInput = z.object({ tokenId: z.number().int().positive() });
 
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),

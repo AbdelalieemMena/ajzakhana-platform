@@ -18,6 +18,8 @@ import { createSessionToken } from "./_core/session";
 import { COOKIE_NAME } from "@shared/const";
 import { getDb, getUserByOpenId, upsertUser } from "./db";
 import { users } from "../drizzle/schema";
+import { cairoDateKey } from "../shared/roomCohort";
+import { addDays } from "../shared/studyPlan";
 
 const OPEN_IDS = ["e2e-sprint-a", "e2e-sprint-b"] as const;
 const hasDatabase = hasPostgresDatabase();
@@ -46,10 +48,22 @@ afterEach(async () => {
   for (const openId of OPEN_IDS) await cleanup(openId);
 });
 
-/** A date far enough out that a plan always has days in it. */
+/**
+ * A date N days from today, counted the way the server counts.
+ *
+ * Built from the Cairo date key, not from toISOString: the server computes
+ * daysRemaining against cairoDateKey(), so a helper using the UTC date is off
+ * by one for the three hours after 21:00 UTC, when Cairo is already tomorrow.
+ * That is a real property of this app's date handling, and a test that only
+ * passed before 9pm would be worse than no test.
+ */
 function futureDate(days: number) {
-  const d = new Date(Date.now() + days * 86_400_000);
-  return d.toISOString().slice(0, 10);
+  return addDays(cairoDateKey(), days);
+}
+
+/** Today, in the same terms. */
+function todayKey() {
+  return cairoDateKey();
 }
 
 describe.skipIf(!hasDatabase)("flashcards, end to end", () => {
@@ -213,8 +227,7 @@ describe.skipIf(!hasDatabase)("exams and study plans, end to end", () => {
 
   it("accepts an exam with no days left without producing a plan", async () => {
     const student = await callerFor(OPEN_IDS[0]);
-    const today = new Date().toISOString().slice(0, 10);
-    const exam = await student.product.exams.addExam({ subject: "النهارده", examDate: today });
+    const exam = await student.product.exams.addExam({ subject: "النهارده", examDate: todayKey() });
     expect(await student.product.exams.getPlan({ examId: exam.id })).toHaveLength(0);
     expect((await student.product.exams.listExams())[0].daysRemaining).toBe(0);
   });

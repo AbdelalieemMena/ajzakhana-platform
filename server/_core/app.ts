@@ -14,6 +14,7 @@ import { createContext } from "./context.js";
 import { serveStatic } from "./static.js";
 import { processScheduledReminder } from "../reminders.js";
 import { registerTelegramRoutes } from "../telegram/routes.js";
+import { registerParentViewRoutes } from "../parentView.routes.js";
 import {
   createObservabilityMiddleware,
   registerHealthRoute,
@@ -125,6 +126,9 @@ export function createApp() {
   // Webhook + the two Vercel Cron targets. No timer is started here:
   // this process does not outlive the request (see server.ts).
   registerTelegramRoutes(app);
+  // Feature 9. Registered before the SPA fallback, which would otherwise
+  // swallow /parent/* and serve the app shell to a parent with no session.
+  registerParentViewRoutes(app);
   app.use(
     "/api/trpc",
     createExpressMiddleware({

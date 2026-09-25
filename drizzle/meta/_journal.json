@@ -78,6 +78,13 @@
       "when": 1789750643127,
       "tag": "0010_gpa_and_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789750643128,
+      "tag": "0011_resources_and_parent_view",
+      "breakpoints": true
     }
   ]
 }

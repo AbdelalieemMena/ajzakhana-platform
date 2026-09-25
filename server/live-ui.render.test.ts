@@ -354,6 +354,12 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
       },
+      // Feature 9: the parent-link card on the settings page.
+      parentView: {
+        listTokens: { useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) },
+        generateToken: { useMutation: () => mutation },
+        revokeToken: { useMutation: () => mutation },
+      },
       // Feature 5: today's lectures sit at the top of the day now.
       schedule: {
         getTodayClasses: {
@@ -400,6 +406,13 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
         setLabels: { useMutation: () => mutation },
+
+        // Feature 7: shared room resources.
+        resources: {
+          list: { useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) },
+          add: { useMutation: () => mutation },
+          remove: { useMutation: () => mutation },
+        },
 
         // FR-ROM-11..17. Empty but well-formed: these screens are asserted on
         // elsewhere, and what matters here is that mounting them does not throw.
