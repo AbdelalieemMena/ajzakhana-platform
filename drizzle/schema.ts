@@ -1,6 +1,6 @@
 // Postgres (Neon). Converted from MySQL: see docs/features/FEATURES.md for the
 // notes on enums, identity columns and updatedAt.
-import { boolean, foreignKey, index, integer, pgTable, serial, text, timestamp, unique, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, date, foreignKey, index, integer, pgTable, real, serial, text, timestamp, unique, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 /**
  * Core user table backing auth flow.
@@ -504,6 +504,55 @@ export const telegramLinkTokens = pgTable("telegram_link_tokens", {
   index("telegram_link_tokens_expiry_idx").on(table.expiresAt),
 ]);
 
+// Feature 1: flashcards. SM-2 scheduling state lives on the card — the
+// algorithm needs only the last interval, ease and repetition count, so a
+// per-review history table would grow for data nothing reads.
+export const flashcardDecks = pgTable("flashcard_decks", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  subject: text("subject"),
+  cardCount: integer("cardCount").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("flashcard_decks_user_idx").on(table.userId, table.createdAt)]);
+
+export const flashcardCards = pgTable("flashcard_cards", {
+  id: serial("id").primaryKey(),
+  deckId: integer("deckId").notNull().references(() => flashcardDecks.id, { onDelete: "cascade" }),
+  front: text("front").notNull(),
+  back: text("back").notNull(),
+  interval: integer("interval").default(1).notNull(),
+  easeFactor: real("easeFactor").default(2.5).notNull(),
+  repetitions: integer("repetitions").default(0).notNull(),
+  nextReviewAt: timestamp("nextReviewAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("flashcard_cards_due_idx").on(table.deckId, table.nextReviewAt)]);
+
+// Feature 2: exams and their generated study plans. The plan is materialised
+// rather than derived on read, because a student ticks days off and a derived
+// plan would lose every tick the moment the date or the daily hours changed.
+export const examEntries = pgTable("exam_entries", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  examDate: date("examDate").notNull(),
+  hoursPerDay: real("hoursPerDay").default(2).notNull(),
+  totalHours: integer("totalHours"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("exam_entries_user_date_idx").on(table.userId, table.examDate)]);
+
+export const studyPlanDays = pgTable("study_plan_days", {
+  id: serial("id").primaryKey(),
+  examId: integer("examId").notNull().references(() => examEntries.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  hoursPlanned: real("hoursPlanned").notNull(),
+  topic: text("topic"),
+  completed: boolean("completed").default(false).notNull(),
+}, (table) => [
+  index("study_plan_days_exam_idx").on(table.examId, table.date),
+  uniqueIndex("study_plan_days_exam_date_unique").on(table.examId, table.date),
+]);
+
 export const businessAuditLogs = pgTable("business_audit_logs", {
   id: serial("id").primaryKey(),
   actorUserId: integer("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -603,6 +652,10 @@ export type BusinessPaymentMethod = typeof businessPaymentMethods.$inferSelect;
 export type BusinessAuditLog = typeof businessAuditLogs.$inferSelect;
 export type SupportTicket = typeof supportTickets.$inferSelect;
 export type TelegramLinkToken = typeof telegramLinkTokens.$inferSelect;
+export type FlashcardDeck = typeof flashcardDecks.$inferSelect;
+export type FlashcardCard = typeof flashcardCards.$inferSelect;
+export type ExamEntry = typeof examEntries.$inferSelect;
+export type StudyPlanDay = typeof studyPlanDays.$inferSelect;
 export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
 export type AcademicProfile = typeof academicProfiles.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;

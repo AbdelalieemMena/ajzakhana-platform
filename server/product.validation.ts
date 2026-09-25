@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ROOM_LABEL_MAX_COUNT, ROOM_LABEL_MAX_LENGTH } from "../shared/roomLabels.js";
 import { CHALLENGE_STATUSES, CHALLENGE_TEXT_MAX_LENGTH, REFLECTION_MAX_LENGTH } from "../shared/roomCohort.js";
 import { SUPPORT_BODY_MAX, SUPPORT_SUBJECT_MAX, SUPPORT_TICKET_STATUSES } from "./support.db.js";
+import { SM2_MAX_QUALITY, SM2_MIN_QUALITY } from "../shared/sm2.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -261,6 +262,45 @@ export const supportTicketResolveInput = z.object({
 // Telegram linking. No input on purpose: the token is minted server-side from
 // the session, never supplied by the caller.
 export const telegramUnlinkInput = z.object({}).optional();
+
+// Feature 1: flashcards.
+export const flashcardDeckInput = z.object({
+  title: z.string().trim().min(1).max(160),
+  subject: z.string().trim().max(120).nullable().optional(),
+});
+
+export const flashcardDeckIdInput = z.object({
+  deckId: z.number().int().positive(),
+});
+
+export const flashcardCardInput = z.object({
+  deckId: z.number().int().positive(),
+  front: z.string().trim().min(1).max(2000),
+  back: z.string().trim().min(1).max(2000),
+});
+
+export const flashcardReviewInput = z.object({
+  cardId: z.number().int().positive(),
+  // SM-2 grades a recall 0-5; anything outside that is not a rating.
+  quality: z.number().int().min(SM2_MIN_QUALITY).max(SM2_MAX_QUALITY),
+});
+
+// Feature 2: exams.
+export const examInput = z.object({
+  subject: z.string().trim().min(1).max(160),
+  // A plain YYYY-MM-DD: the exam is a calendar day, not an instant, so a
+  // timestamp would drift across timezones for no benefit.
+  examDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  hoursPerDay: z.number().min(0.25).max(16).default(2),
+  totalHours: z.number().int().min(1).max(2000).nullable().optional(),
+});
+
+export const examIdInput = z.object({ examId: z.number().int().positive() });
+
+export const planDayInput = z.object({
+  planDayId: z.number().int().positive(),
+  completed: z.boolean().default(true),
+});
 
 export const roomNotificationEventIdInput = z.object({
   id: z.number().int().positive(),

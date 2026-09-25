@@ -2231,3 +2231,62 @@ input[type="radio"]:focus-visible {
   }
   .splash-rule { width: 4rem !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   Flashcards.
+   --------------------------------------------------------------------------- */
+
+/* Both faces stay mounted and the card rotates in 3D, so the answer is never
+   briefly visible behind the question the way a crossfade would allow. */
+.flashcard-scene {
+  perspective: 1400px;
+}
+.flashcard {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 14rem;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+.flashcard.is-flipped {
+  transform: rotateY(180deg);
+}
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.75rem;
+  border-radius: 1rem;
+  font-size: 1.125rem;
+  line-height: 2;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flashcard-front {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid #ead9dd;
+  color: #371931;
+  box-shadow: 0 8px 24px rgba(55, 25, 49, 0.06);
+}
+.flashcard-back {
+  transform: rotateY(180deg);
+  background: var(--ajzakhana-teal);
+  color: #fff3e5;
+}
+html.dark .flashcard-front {
+  background: #2a1525;
+  border-color: #5b334f;
+  color: #fff3e5;
+}
+html.dark .flashcard-back {
+  background: var(--ajzakhana-teal-dark);
+  color: #10231f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard { transition-duration: 1ms; }
+}

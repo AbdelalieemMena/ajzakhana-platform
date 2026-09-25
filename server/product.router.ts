@@ -145,6 +145,33 @@ import {
   submitReflection,
 } from "./rooms.cohort.db.js";
 
+import {
+  createCard,
+  createDeck,
+  deleteDeck,
+  getDueCards,
+  listDecks,
+  listDeckCards,
+  reviewFlashcard,
+} from "./flashcards.db.js";
+import {
+  addExam,
+  deleteExam,
+  getPlan,
+  getTodayPlan,
+  listExams,
+  markDayDone,
+} from "./exams.db.js";
+import {
+  flashcardCardInput,
+  flashcardDeckIdInput,
+  flashcardDeckInput,
+  flashcardReviewInput,
+  examInput,
+  examIdInput,
+  planDayInput,
+} from "./product.validation.js";
+
 const requireRoomAccess = protectedProcedure.use(async ({ ctx, next }) => {
   // FR-ROM-07: the list stays open to everyone; only entry is gated, and the
   // refusal carries its own destination — the plans page, or a contact route
@@ -496,6 +523,49 @@ export const productRouter = router({
       .query(({ ctx, input }) => getCohortRhythmScore(ctx.user.id, input.roomId)),
     cohortRhythmAll: protectedProcedure.query(({ ctx }) => listCohortRhythmScores(ctx.user.id)),
   }),
+  // Feature 1: flashcards with SM-2. Every procedure is scoped to the caller
+  // inside flashcards.db.ts — a deck id is a guessable integer.
+  flashcards: router({
+    createDeck: protectedProcedure
+      .input(flashcardDeckInput)
+      .mutation(({ ctx, input }) => createDeck({ userId: ctx.user.id, ...input })),
+    listDecks: protectedProcedure.query(({ ctx }) => listDecks(ctx.user.id)),
+    deleteDeck: protectedProcedure
+      .input(flashcardDeckIdInput)
+      .mutation(({ ctx, input }) => deleteDeck(ctx.user.id, input.deckId)),
+    createCard: protectedProcedure
+      .input(flashcardCardInput)
+      .mutation(({ ctx, input }) => createCard({ userId: ctx.user.id, ...input })),
+    listCards: protectedProcedure
+      .input(flashcardDeckIdInput)
+      .query(({ ctx, input }) => listDeckCards(ctx.user.id, input.deckId)),
+    getDueCards: protectedProcedure
+      .input(flashcardDeckIdInput)
+      .query(({ ctx, input }) => getDueCards(ctx.user.id, input.deckId)),
+    reviewCard: protectedProcedure
+      .input(flashcardReviewInput)
+      .mutation(({ ctx, input }) => reviewFlashcard({ userId: ctx.user.id, ...input })),
+  }),
+
+  // Feature 2: exam countdown and the plan it generates.
+  exams: router({
+    addExam: protectedProcedure
+      .input(examInput)
+      .mutation(({ ctx, input }) => addExam({ userId: ctx.user.id, ...input })),
+    listExams: protectedProcedure.query(({ ctx }) => listExams(ctx.user.id)),
+    getPlan: protectedProcedure
+      .input(examIdInput)
+      .query(({ ctx, input }) => getPlan(ctx.user.id, input.examId)),
+    markDayDone: protectedProcedure
+      .input(planDayInput)
+      .mutation(({ ctx, input }) => markDayDone(ctx.user.id, input.planDayId, input.completed)),
+    deleteExam: protectedProcedure
+      .input(examIdInput)
+      .mutation(({ ctx, input }) => deleteExam(ctx.user.id, input.examId)),
+    // Used by the Today surface to show what is planned for the day.
+    todayPlan: protectedProcedure.query(({ ctx }) => getTodayPlan(ctx.user.id)),
+  }),
+
   profile: router({
     summary: protectedProcedure.query(({ ctx }) =>
       getProfileSummary(ctx.user.id)

@@ -15,6 +15,8 @@ const InstallPrompt = lazy(() => import("@/components/InstallPrompt"));
 const NovemberBanner = lazy(() => import("@/components/NovemberBanner"));
 const SupportHub = lazy(() => import("@/components/SupportHub"));
 const Today = lazy(() => import("./pages/Today"));
+const Flashcards = lazy(() => import("./pages/Flashcards"));
+const Exams = lazy(() => import("./pages/Exams"));
 const Subjects = lazy(() => import("./pages/Subjects"));
 const SubjectDetail = lazy(() => import("./pages/SubjectDetail"));
 const Space = lazy(() => import("./pages/Space"));
@@ -233,6 +235,8 @@ function Router() {
         <Route path={"/studio/:pageKey"} component={Studio} />
         <Route path={"/"} component={Home} />
         <Route path={"/today"} component={Today} />
+        <Route path={"/flashcards"} component={Flashcards} />
+        <Route path={"/exams"} component={Exams} />
         <Route path={"/subjects"} component={Subjects} />
         <Route path={"/subjects/:subjectId"} component={SubjectDetail} />
         <Route path={"/calendar"} component={Calendar} />
