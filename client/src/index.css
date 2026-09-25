@@ -13,6 +13,41 @@
  * browser synthesise a fake bold over an already-decorative Arabic face, which
  * smears the letterforms; a range lets one file serve the whole span with no
  * synthesis. */
+/* IBM Plex Sans Arabic (SIL OFL) — small headings.
+ *
+ * Self-hosted like every other face here rather than pulled from the Google
+ * Fonts CDN: one less third party in the critical path, and no request that
+ * fails differently for a student on a restricted network.
+ *
+ * Three real weights instead of one synthesised one, and no unicode-range:
+ * these are the full files, and each was checked to carry 252 Arabic
+ * codepoints plus presentation forms A and B and GSUB init/medi/fina/rlig
+ * under the `arab` script.
+ */
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("/fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @font-face {
   font-family: "SF Saladin";
   src: url("/fonts/sf-saladin.otf") format("opentype");
@@ -52,6 +87,7 @@
      `text-ajzakhana-teal`, `border-ajzakhana-teal` and so on. */
   --font-saladin: "SF Saladin", "Ajzakhana Zain", ui-serif, serif;
   --font-nizar: "SF Nizar", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
+  --font-plex: "IBM Plex Sans Arabic", "SF Nizar", ui-sans-serif, sans-serif;
   --font-display: "SF Saladin", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
   --font-arabic: "SF Nizar", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
   --font-reading: "SF Nizar", "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
@@ -1881,15 +1917,27 @@ html,
 body {
   font-family: var(--font-nizar);
 }
+/* Large display headings keep SF Saladin. */
 h1,
 h2,
-h3,
-h4,
-h5,
-h6,
 .hero-title,
 .today-hero-title {
   font-family: var(--font-saladin);
+}
+
+/* Small headings use IBM Plex Sans Arabic.
+ *
+ * h3 is this codebase's small tier — mostly text-2xl and below, and there is
+ * no h4/h5/h6 anywhere — while h1/h2 carry the page and section titles. The
+ * split is also a legibility one: SF Saladin is a display face with 96 Arabic
+ * codepoints and no presentation forms, which reads well large and poorly
+ * small; Plex is a UI sans with 252 and full shaping. h4-h6 are included so a
+ * heading added later lands in the right tier by default. */
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-plex);
 }
 body,
 p,

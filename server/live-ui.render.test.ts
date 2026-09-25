@@ -982,6 +982,12 @@ describe("live product UI for an authenticated learner", () => {
     expect(css).toContain('--font-saladin: "SF Saladin"');
     expect(css).toContain('--font-nizar: "SF Nizar"');
     expect(css).toContain('--font-display: "SF Saladin"');
+
+    // Small headings (h3 and below) use IBM Plex Sans Arabic; the large tier
+    // stays SF Saladin.
+    expect(css).toContain('font-family: "IBM Plex Sans Arabic"');
+    expect(css).toContain('--font-plex: "IBM Plex Sans Arabic"');
+    expect(css).toMatch(/h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-family:\s*var\(--font-plex\);/);
     expect(css).toContain('--font-reading: "SF Nizar"');
 
     // The older faces are still declared and still in every fallback chain.
