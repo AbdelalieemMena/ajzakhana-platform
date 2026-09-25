@@ -7,7 +7,12 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
+        // Light cards sit ON the cream page instead of matching it: #fff3e5 on
+        // a #fff3e5 canvas is 1.00:1, the same colour, leaving only a border
+        // to separate card from page. bg-white/70 is 1.09:1, which is what
+        // lets the radius and the shadow read as a raised edge.
+        "flex flex-col gap-6 rounded-2xl border border-[#ead9dd] bg-white/70 py-6 text-card-foreground shadow-sm",
+        "dark:border-[#5b334f] dark:bg-[#2a1525] dark:shadow-none dark:ring-1 dark:ring-[#5b334f]/60",
         className
       )}
       {...props}
