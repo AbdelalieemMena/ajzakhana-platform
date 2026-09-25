@@ -42,7 +42,6 @@ export async function createDeck(input: { userId: number; title: string; subject
  */
 export async function listDecks(userId: number) {
   const db = await requireDb();
-  const now = new Date();
   const decks = await db.select().from(flashcardDecks)
     .where(eq(flashcardDecks.userId, userId))
     .orderBy(asc(flashcardDecks.createdAt));
@@ -51,7 +50,8 @@ export async function listDecks(userId: number) {
   const counts = await db.select({
     deckId: flashcardCards.deckId,
     total: sql<number>`count(*)::int`,
-    due: sql<number>`count(*) filter (where ${flashcardCards.nextReviewAt} <= ${now})::int`,
+    // Same clock as getDueCards, or the badge and the session disagree.
+    due: sql<number>`count(*) filter (where ${flashcardCards.nextReviewAt} <= now())::int`,
   })
     .from(flashcardCards)
     .where(inArray(flashcardCards.deckId, decks.map((deck) => deck.id)))
@@ -94,8 +94,14 @@ export async function listDeckCards(userId: number, deckId: number) {
 export async function getDueCards(userId: number, deckId: number, limit = 50) {
   await assertDeckOwner(userId, deckId);
   const db = await requireDb();
+  // Compared against the database's clock, not this process's.
+  //
+  // nextReviewAt defaults to the DB now(), so comparing it to a JS Date makes
+  // "is this due" depend on the skew between two machines. Measured here at
+  // 0.7s with Node behind, which was enough to hide a card a student had just
+  // created and immediately tried to study.
   return db.select().from(flashcardCards)
-    .where(and(eq(flashcardCards.deckId, deckId), lte(flashcardCards.nextReviewAt, new Date())))
+    .where(and(eq(flashcardCards.deckId, deckId), lte(flashcardCards.nextReviewAt, sql`now()`)))
     .orderBy(asc(flashcardCards.nextReviewAt))
     .limit(Math.min(Math.max(limit, 1), 200));
 }
