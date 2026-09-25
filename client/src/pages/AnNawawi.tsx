@@ -16,7 +16,7 @@ export default function AnNawawi() {
 
   return (
     <DashboardLayout>
-      <main className="page-motion mx-auto max-w-6xl space-y-7" dir="rtl">
+      <main className="page-motion reading-surface mx-auto max-w-6xl space-y-7" dir="rtl">
         <header className="relative overflow-hidden rounded-[2rem] bg-[#371931] p-7 text-[#fff3e5] shadow-[0_24px_70px_rgba(55,25,49,.2)] sm:p-10">
           <div className="absolute -left-16 -top-20 h-56 w-56 rounded-full border border-[#9b7b3d]/25" aria-hidden="true" />
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">

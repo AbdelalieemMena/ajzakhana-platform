@@ -222,6 +222,50 @@ export function weeklyLeaderboardMessage(input: {
   };
 }
 
+export type WeeklyStats = {
+  name: string | null;
+  tasksCompleted: number;
+  studyHours: number;
+  streak: number;
+  rhythmDays: number;
+  topRoom: string | null;
+};
+
+/**
+ * The personal weekly report.
+ *
+ * Addressed to one student in their own chat, not posted to the group: this
+ * replaces an email, and an email was personal. The group already gets the
+ * leaderboard, and that one names only people who opted in.
+ *
+ * Returns null for a week with nothing in it. A report saying "0 tasks, 0
+ * hours" to someone who had a hard week is worse than silence.
+ */
+export function weeklyReportMessage(input: { stats: WeeklyStats; appUrl: string }): TelegramMessage | null {
+  const { stats } = input;
+  const didSomething = stats.tasksCompleted > 0 || stats.studyHours > 0 || stats.rhythmDays > 0;
+  if (!didSomething) return null;
+
+  const name = escapeMarkdown(stats.name?.trim().split(/\s+/)[0] || "يا بطل");
+  const lines = [
+    `\u2728 *\u062a\u0642\u0631\u064a\u0631\u0643 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064a* \u2014 ${name}`,
+    "",
+    `\u2705 ${stats.tasksCompleted} \u0645\u0647\u0645\u0629 \u062e\u0644\u0651\u0635\u062a\u0647\u0627`,
+    `\u23f1 ${stats.studyHours} \u0633\u0627\u0639\u0629 \u0645\u0630\u0627\u0643\u0631\u0629`,
+    `\ud83d\udd25 ${stats.streak} \u064a\u0648\u0645 \u0645\u062a\u0648\u0627\u0635\u0644`,
+    `\ud83c\udf19 ${stats.rhythmDays} \u064a\u0648\u0645 \u0627\u0643\u062a\u0645\u0644 \u0625\u064a\u0642\u0627\u0639\u0647`,
+  ];
+  if (stats.topRoom) {
+    lines.push(`\ud83d\udc65 \u0623\u0643\u062a\u0631 \u063a\u0631\u0641\u0629: ${escapeMarkdown(stats.topRoom)}`);
+  }
+  lines.push("", "_\u0627\u0644\u0623\u0633\u0628\u0648\u0639 \u0627\u0644\u062c\u0627\u064a \u0635\u0641\u062d\u0629 \u0628\u064a\u0636\u0627. \u0627\u0628\u062f\u0623\u0647\u0627 \u0628\u062e\u0637\u0648\u0629 \u0648\u0627\u062d\u062f\u0629._");
+
+  return {
+    text: lines.join("\n"),
+    buttons: [[{ text: "\ud83d\udcc5 \u0627\u0641\u062a\u062d \u0623\u062c\u0632\u062e\u0627\u0646\u0629", url: `${input.appUrl}/today` }]],
+  };
+}
+
 export function linkPromptMessage(appUrl: string): TelegramMessage {
   return {
     text: [

@@ -33,6 +33,8 @@ export const users = pgTable("users", {
   /** Telegram numeric id, as text: it exceeds 2^31 and must not become a number. */
   telegramUserId: text("telegramUserId"),
   telegramLinkedAt: timestamp("telegramLinkedAt"),
+  /** Feature 8: the weekly report, delivered over Telegram rather than mail. */
+  weeklyReportEnabled: boolean("weeklyReportEnabled").default(true).notNull(),
 }, (table) => [
   index("users_createdAt_idx").on(table.createdAt),
   index("users_lastSignedIn_idx").on(table.lastSignedIn),

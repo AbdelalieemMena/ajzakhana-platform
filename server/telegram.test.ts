@@ -22,6 +22,7 @@ import {
   TELEGRAM_BOT_USERNAME,
   telegramDeepLink,
   weeklyLeaderboardMessage,
+  weeklyReportMessage,
 } from "../shared/telegram";
 
 const APP = "https://example.test";
@@ -207,5 +208,54 @@ describe("BotFather command list", () => {
     for (const entry of TELEGRAM_BOT_COMMANDS) {
       expect(entry.description).toMatch(/[؀-ۿ]/);
     }
+  });
+});
+
+describe("weekly report (feature 8)", () => {
+  const base = { name: "سارة عبد اللطيف", tasksCompleted: 12, studyHours: 9.5, streak: 6, rhythmDays: 4, topRoom: "مراجعة الفارماكولوجي" };
+
+  it("addresses the student by first name and lists the four counts", () => {
+    const message = weeklyReportMessage({ stats: base, appUrl: APP });
+    expect(message).not.toBeNull();
+    expect(message!.text).toContain("سارة");
+    // First name only, as everywhere else this app names someone.
+    expect(message!.text).not.toContain("عبد اللطيف");
+    expect(message!.text).toContain("12");
+    expect(message!.text).toContain("9.5");
+    expect(message!.text).toContain("6");
+    expect(message!.text).toContain("مراجعة الفارماكولوجي");
+    expect(message!.buttons[0][0].url).toBe(APP + "/today");
+  });
+
+  it("stays silent on a week with nothing in it", () => {
+    // A report of zeroes to someone who had a hard week is worse than silence.
+    expect(weeklyReportMessage({
+      stats: { ...base, tasksCompleted: 0, studyHours: 0, rhythmDays: 0, streak: 0, topRoom: null },
+      appUrl: APP,
+    })).toBeNull();
+  });
+
+  it("sends when any one of the three shows effort", () => {
+    const only = { ...base, tasksCompleted: 0, studyHours: 0, rhythmDays: 1, topRoom: null };
+    expect(weeklyReportMessage({ stats: only, appUrl: APP })).not.toBeNull();
+  });
+
+  it("escapes a name and a room that would break the Markdown", () => {
+    const message = weeklyReportMessage({
+      stats: { ...base, name: "عمر_", topRoom: "*نهائي*" },
+      appUrl: APP,
+    });
+    expect(message!.text).toMatch(/عمر\\_/);
+    expect(message!.text).toMatch(/\\\*نهائي\\\*/);
+  });
+
+  it("omits the room line when there is no room", () => {
+    const message = weeklyReportMessage({ stats: { ...base, topRoom: null }, appUrl: APP });
+    expect(message!.text).not.toContain("أكتر غرفة");
+  });
+
+  it("falls back to a warm address when there is no name", () => {
+    const message = weeklyReportMessage({ stats: { ...base, name: null }, appUrl: APP });
+    expect(message!.text).toContain("يا بطل");
   });
 });

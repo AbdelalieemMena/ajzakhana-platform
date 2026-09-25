@@ -13,6 +13,8 @@ import {
   dailyTasks,
   dailyWorship,
   focusSessions,
+  studyRoomMembers,
+  studyRooms,
   telegramLinkTokens,
   users,
 } from "../../drizzle/schema.js";
@@ -29,7 +31,9 @@ import {
   TELEGRAM_LINK_TOKEN_TTL_MS,
   TELEGRAM_REPLIES,
   weeklyLeaderboardMessage,
+  weeklyReportMessage,
   type LeaderboardEntry,
+  type WeeklyStats,
 } from "../../shared/telegram.js";
 import { appUrl, sendMessage, telegramGroupChatId } from "./api.js";
 
@@ -151,12 +155,23 @@ export async function createLinkToken(userId: number, token: string) {
 
 export async function getTelegramStatus(userId: number) {
   const db = await getDb();
-  if (!db) return { linked: false, linkedAt: null as Date | null };
+  if (!db) return { linked: false, linkedAt: null as Date | null, weeklyReport: true };
   const row = (await db.select({
     telegramUserId: users.telegramUserId,
     telegramLinkedAt: users.telegramLinkedAt,
+    weeklyReportEnabled: users.weeklyReportEnabled,
   }).from(users).where(eq(users.id, userId)).limit(1))[0];
-  return { linked: Boolean(row?.telegramUserId), linkedAt: row?.telegramLinkedAt ?? null };
+  return {
+    linked: Boolean(row?.telegramUserId),
+    linkedAt: row?.telegramLinkedAt ?? null,
+    weeklyReport: row?.weeklyReportEnabled ?? true,
+  };
+}
+
+export async function setWeeklyReportEnabled(userId: number, enabled: boolean) {
+  const db = await requireDb();
+  await db.update(users).set({ weeklyReportEnabled: enabled }).where(eq(users.id, userId));
+  return { weeklyReport: enabled };
 }
 
 export async function unlinkTelegram(userId: number) {
@@ -281,3 +296,77 @@ export async function sendWeeklyLeaderboard() {
   return { sent: true as const, ranked: Math.min(entries.filter((e) => e.streak > 0).length, 5) };
 }
 
+/**
+ * Feature 8: the personal weekly report, one direct message per student.
+ *
+ * Over Telegram rather than SMTP. FEATURES.md lists SMTP as out of operational
+ * scope, and registration here never verifies an address — mailing unverified
+ * addresses is the documented reason FR-NTF-03 was deferred. The bot is a free
+ * channel the student explicitly linked.
+ *
+ * Sent sequentially and never in parallel: Telegram rate-limits a bot at about
+ * 30 messages a second, and a Promise.all over a cohort would trip it and lose
+ * the tail of the list silently.
+ */
+export async function sendWeeklyReports() {
+  const db = await requireDb();
+  const recipients = await db.select({ id: users.id, name: users.name, chatId: users.telegramUserId })
+    .from(users)
+    .where(and(isNotNull(users.telegramUserId), eq(users.weeklyReportEnabled, true)));
+  if (!recipients.length) return { sent: 0, skipped: 0, reason: "no_recipients" as const };
+
+  const ids = recipients.map((row) => row.id);
+  const byUser = await activeDaysByUser(ids);
+  const since = new Date(Date.now() - 7 * 86_400_000);
+  const sinceKey = cairoDateKey(since);
+  const todayKey = cairoDateKey();
+
+  const [tasks, focus, worship, memberships] = await Promise.all([
+    db.select({ userId: dailyTasks.userId }).from(dailyTasks)
+      .where(and(inArray(dailyTasks.userId, ids), eq(dailyTasks.isDone, true), gte(dailyTasks.dateKey, sinceKey))),
+    db.select({ userId: focusSessions.userId, minutes: focusSessions.durationMinutes, completedAt: focusSessions.completedAt })
+      .from(focusSessions)
+      .where(and(inArray(focusSessions.userId, ids), gte(focusSessions.completedAt, since))),
+    db.select({ userId: dailyWorship.userId, dateKey: dailyWorship.dateKey }).from(dailyWorship)
+      .where(and(inArray(dailyWorship.userId, ids), gte(dailyWorship.dateKey, sinceKey))),
+    db.select({ userId: studyRoomMembers.userId, title: studyRooms.title })
+      .from(studyRoomMembers)
+      .innerJoin(studyRooms, eq(studyRoomMembers.roomId, studyRooms.id))
+      .where(inArray(studyRoomMembers.userId, ids)),
+  ]);
+
+  const url = appUrl();
+  let sent = 0;
+  let skipped = 0;
+
+  for (const person of recipients) {
+    const focusThisWeek = focus.filter((row) => row.userId === person.id && cairoDateKey(row.completedAt) >= sinceKey);
+    const worshipDays = new Set(worship.filter((row) => row.userId === person.id).map((row) => row.dateKey));
+    const focusDays = new Set(focusThisWeek.map((row) => cairoDateKey(row.completedAt)));
+    // A rhythm day is both, same as the north star — not a second definition.
+    let rhythmDays = 0;
+    focusDays.forEach((day) => { if (worshipDays.has(day)) rhythmDays += 1; });
+
+    const stats: WeeklyStats = {
+      name: person.name,
+      tasksCompleted: tasks.filter((row) => row.userId === person.id).length,
+      studyHours: Math.round((focusThisWeek.reduce((sum, row) => sum + row.minutes, 0) / 60) * 10) / 10,
+      streak: streakFromActiveDays(byUser.get(person.id) ?? [], todayKey),
+      rhythmDays,
+      topRoom: memberships.find((row) => row.userId === person.id)?.title ?? null,
+    };
+
+    const message = weeklyReportMessage({ stats, appUrl: url });
+    // A quiet week gets silence, not a report of zeroes.
+    if (!message || !person.chatId) { skipped += 1; continue; }
+    try {
+      await sendMessage({ chatId: person.chatId, text: message.text, buttons: message.buttons });
+      sent += 1;
+    } catch (error) {
+      // One blocked chat must not stop the rest of the cohort.
+      console.error("[Telegram] weekly report failed for a recipient", error);
+      skipped += 1;
+    }
+  }
+  return { sent, skipped };
+}

@@ -14,7 +14,7 @@ import {
   TELEGRAM_WEEKLY_PATH,
 } from "../../shared/telegram.js";
 import { telegramWebhookSecret } from "./api.js";
-import { handleUpdate, sendDailyMessage, sendWeeklyLeaderboard, type TelegramUpdate } from "./bot.js";
+import { handleUpdate, sendDailyMessage, sendWeeklyLeaderboard, sendWeeklyReports, type TelegramUpdate } from "./bot.js";
 
 /**
  * Vercel Cron authenticates with `Authorization: Bearer $CRON_SECRET`. Accept
@@ -76,7 +76,16 @@ export function registerTelegramRoutes(app: Express) {
   };
 
   const daily = scheduled(sendDailyMessage, "daily");
-  const weekly = scheduled(sendWeeklyLeaderboard, "weekly");
+  // The Friday cron does both: the group leaderboard and one personal report
+  // per linked student. Reports run even if the leaderboard throws — a failure
+  // to post to the group is not a reason to withhold everyone's own week.
+  const weekly = scheduled(async () => {
+    const results = await Promise.allSettled([sendWeeklyLeaderboard(), sendWeeklyReports()]);
+    return {
+      leaderboard: results[0].status === "fulfilled" ? results[0].value : { sent: false, reason: "failed" },
+      reports: results[1].status === "fulfilled" ? results[1].value : { sent: 0, reason: "failed" },
+    };
+  }, "weekly");
 
   app.get(TELEGRAM_DAILY_PATH, daily);
   app.post(TELEGRAM_DAILY_PATH, daily);

@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { Send } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { SettingToggle } from "@/components/ui/surface";
 
 export function TelegramLinkCard() {
   const utils = trpc.useUtils();
@@ -22,6 +23,11 @@ export function TelegramLinkCard() {
       // user-initiated rather than a popup.
       window.open(data.url, "_blank", "noopener,noreferrer");
     },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const setWeekly = trpc.business.telegram.setWeeklyReport.useMutation({
+    onSuccess: () => void utils.business.telegram.status.invalidate(),
     onError: (error) => toast.error(error.message),
   });
 
@@ -49,7 +55,7 @@ export function TelegramLinkCard() {
           <p className="text-sm font-bold text-[#9b7b3d]">تذكير يومي</p>
           <h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ربط Telegram</h2>
           <p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">
-            اربط حسابك تستقبل رسالة الصباح في جروب أجزخانة، وتقدر تسأل البوت عن سلسلتك بأمر /me.
+            اربط حسابك تستقبل رسالة الصباح في جروب أجزخانة وتقريرًا أسبوعيًا خاصًا كل جمعة، وتقدر تسأل البوت عن سلسلتك بأمر /me.
           </p>
         </div>
       </div>
@@ -68,7 +74,20 @@ export function TelegramLinkCard() {
             {unlink.isPending ? "جارٍ الفك…" : "فك الربط"}
           </button>
         </div>
-      ) : (
+      ) : null}
+
+      {linked ? (
+        <div className="mt-3">
+          <SettingToggle
+            checked={status.data?.weeklyReport !== false}
+            onChange={(next) => setWeekly.mutate({ enabled: next })}
+            title="تقرير أسبوعي"
+            description="كل جمعة، رسالة خاصة بإحصائيات أسبوعك. تقدر توقّفها من هنا."
+          />
+        </div>
+      ) : null}
+
+      {status.isLoading || linked ? null : (
         <div className="mt-5 space-y-3">
           <button
             type="button"

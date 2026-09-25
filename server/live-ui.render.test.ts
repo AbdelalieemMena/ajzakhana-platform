@@ -671,9 +671,10 @@ vi.mock("@/lib/trpc", () => ({
       // what matters here is that the card mounts without throwing.
       telegram: {
         status: {
-          useQuery: () => ({ data: { linked: false, linkedAt: null }, isLoading: false, isError: false, refetch: vi.fn() }),
+          useQuery: () => ({ data: { linked: false, linkedAt: null, weeklyReport: true }, isLoading: false, isError: false, refetch: vi.fn() }),
         },
         createLink: { useMutation: () => mutation },
+        setWeeklyReport: { useMutation: () => mutation },
         unlink: { useMutation: () => mutation },
       },
       catalog: {

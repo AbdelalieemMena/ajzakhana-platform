@@ -2290,3 +2290,35 @@ html.dark .flashcard-back {
 @media (prefers-reduced-motion: reduce) {
   .flashcard { transition-duration: 1ms; }
 }
+
+/* ---------------------------------------------------------------------------
+   Long-form reading.
+
+   The Year of The Camel is the text face everywhere by request, but the file
+   reports usWeightClass 800 and ships no lighter weight, so every glyph in the
+   app renders extra-bold. That is fine for a label and wrong for a page of
+   Quran: sustained Arabic reading at 800 is tiring, and the diacritics crowd.
+
+   These four surfaces — the wird, Hisn al-Muslim, the Nawawi forty and any
+   long prose — get IBM Plex Sans Arabic at 400 instead. It is already loaded
+   for the small headings, so this costs no new request, and it is a text face
+   designed to be read rather than a display face.
+   --------------------------------------------------------------------------- */
+[data-testid=hisn-muslim-section],
+#quran-wird-section,
+.reading-surface {
+  font-family: var(--font-plex);
+  font-weight: 400;
+}
+[data-testid="hisn-muslim-section"] :where(p, li, blockquote, span, div),
+#quran-wird-section :where(p, li, blockquote, span, div),
+.reading-surface :where(p, li, blockquote, span, div) {
+  font-family: var(--font-plex);
+}
+/* Headings inside a reading surface keep the display face: the point is the
+   body text, not the titles. */
+[data-testid="hisn-muslim-section"] :where(h1, h2),
+#quran-wird-section :where(h1, h2),
+.reading-surface :where(h1, h2) {
+  font-family: var(--font-saladin);
+}
