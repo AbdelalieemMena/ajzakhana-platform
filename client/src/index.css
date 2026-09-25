@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* SF Saladin (display) and SF Nizar (text).
+/* SF Saladin (display) and The Year of The Camel (text).
  *
  * No unicode-range on either: both files were checked and carry the Arabic
  * block plus GSUB init/medi/fina/rlig under the `arab` script, so the browser
@@ -56,10 +56,24 @@
   font-display: swap;
 }
 
+/* The Year of The Camel, replacing SF Nizar as the text face.
+ *
+ * Checked before wiring: 129 Arabic codepoints with presentation forms A and B
+ * and GSUB init/medi/fina/rlig under `arab` — wider coverage than the face it
+ * replaces (95, and fewer forms).
+ *
+ * One caveat that shows up on screen: the file reports usWeightClass 800, so
+ * this is an ExtraBold display face and it is the only weight shipped. Every
+ * weight the UI asks for resolves to it, which means body text, inputs and
+ * table cells all render at 800 and the app loses its weight hierarchy.
+ * Declared as a 400-800 range so the browser serves this one face across the
+ * span instead of synthesising a heavier fake on top of an already heavy
+ * design, which would smear the letterforms.
+ */
 @font-face {
-  font-family: "SF Nizar";
-  src: url("/fonts/sf-nizar.otf") format("opentype");
-  font-weight: 400 700;
+  font-family: "The Year of The Camel";
+  src: url("/fonts/alfont_com_TheYearofTheCamel-Bold.otf") format("opentype");
+  font-weight: 400 800;
   font-style: normal;
   font-display: swap;
 }
@@ -86,11 +100,11 @@
      `font-saladin`, --color-ajzakhana-teal gives `bg-ajzakhana-teal`,
      `text-ajzakhana-teal`, `border-ajzakhana-teal` and so on. */
   --font-saladin: "SF Saladin", "Ajzakhana Zain", ui-serif, serif;
-  --font-nizar: "SF Nizar", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
-  --font-plex: "IBM Plex Sans Arabic", "SF Nizar", ui-sans-serif, sans-serif;
+  --font-nizar: "The Year of The Camel", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
+  --font-plex: "IBM Plex Sans Arabic", "The Year of The Camel", ui-sans-serif, sans-serif;
   --font-display: "SF Saladin", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-arabic: "SF Nizar", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-reading: "SF Nizar", "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
+  --font-arabic: "The Year of The Camel", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
+  --font-reading: "The Year of The Camel", "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
   /* Study-room identity. Not part of the brand plum: teal marks room context
      only (FR-ROM surfaces), never the app chrome. */
   --color-ajzakhana-teal: #1d6b62;
@@ -1911,7 +1925,7 @@ html.dark .room-badge {
 }
 
 /* ---------------------------------------------------------------------------
-   Typography: SF Saladin for display, SF Nizar for text.
+   Typography: SF Saladin for display, The Year of The Camel for text.
    --------------------------------------------------------------------------- */
 html,
 body {

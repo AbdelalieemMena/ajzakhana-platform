@@ -988,18 +988,18 @@ describe("live product UI for an authenticated learner", () => {
     );
   });
 
-  it("loads the brand fonts with SF Saladin for display and SF Nizar for text", async () => {
-    // The primary faces changed deliberately: SF Saladin leads the display
-    // stack and SF Nizar the reading stack, with Zain and Lyon kept behind them
-    // as fallbacks rather than removed — Saladin carries only 258 codepoints,
+  it("loads the brand fonts with SF Saladin for display and The Year of The Camel for text", async () => {
+    // SF Saladin leads the display stack and The Year of The Camel the reading
+    // stack, with Zain and Lyon kept behind them as fallbacks rather than
+    // removed — Saladin carries only 258 codepoints,
     // so anything it lacks still resolves to the older brand faces.
     const css = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
     );
     expect(css).toContain('font-family: "SF Saladin"');
-    expect(css).toContain('font-family: "SF Nizar"');
+    expect(css).toContain('font-family: "The Year of The Camel"');
     expect(css).toContain('--font-saladin: "SF Saladin"');
-    expect(css).toContain('--font-nizar: "SF Nizar"');
+    expect(css).toContain('--font-nizar: "The Year of The Camel"');
     expect(css).toContain('--font-display: "SF Saladin"');
 
     // Small headings (h3 and below) use IBM Plex Sans Arabic; the large tier
@@ -1007,7 +1007,9 @@ describe("live product UI for an authenticated learner", () => {
     expect(css).toContain('font-family: "IBM Plex Sans Arabic"');
     expect(css).toContain('--font-plex: "IBM Plex Sans Arabic"');
     expect(css).toMatch(/h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-family:\s*var\(--font-plex\);/);
-    expect(css).toContain('--font-reading: "SF Nizar"');
+    expect(css).toContain('--font-reading: "The Year of The Camel"');
+    // Fully replaced: no stack may still name the old face.
+    expect(css).not.toContain('"SF Nizar"');
 
     // The older faces are still declared and still in every fallback chain.
     expect(css).toContain('font-family: "Ajzakhana Zain"');
@@ -1020,9 +1022,9 @@ describe("live product UI for an authenticated learner", () => {
     );
 
     // RTL: neither new face may carry a unicode-range, which would clip Arabic.
-    const sfBlocks = css.match(/@font-face\s*\{[^}]*SF (?:Saladin|Nizar)[^}]*\}/g) ?? [];
-    expect(sfBlocks).toHaveLength(2);
-    for (const block of sfBlocks) expect(block).not.toContain("unicode-range");
+    const faces = css.match(/@font-face\s*\{[^}]*(?:SF Saladin|The Year of The Camel|IBM Plex Sans Arabic)[^}]*\}/g) ?? [];
+    expect(faces.length).toBeGreaterThanOrEqual(3);
+    for (const block of faces) expect(block).not.toContain("unicode-range");
   });
 
   it("keeps the Home hero headline compact, ordered, and theme-readable", async () => {
