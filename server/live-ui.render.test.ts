@@ -895,8 +895,10 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("min-h-[100dvh]");
 
     // The exit phase must actually let clicks through, not merely look faded.
+    // The fade itself moved to CSS (.is-leaving) so it can carry scale and
+    // blur; pointer-events is what makes the app reachable underneath.
     const exiting = renderToStaticMarkup(createElement(BrandLoadingScreen, { phase: "exit" }));
-    expect(exiting).toContain("opacity-0");
+    expect(exiting).toContain("is-leaving");
     expect(exiting).toContain("pointer-events-none");
 
     const skeleton = renderToStaticMarkup(createElement(DashboardLayoutSkeleton));
@@ -910,8 +912,10 @@ describe("live product UI for an authenticated learner", () => {
     );
     expect(css).toContain("brand-loading-fade-out");
     expect(css).toContain("app-content-fade-in");
-    // The photo ships from the repo, so there is no stock licence and no CDN.
-    expect(css).toContain("/images/ajzakhana-study.jpg");
+    // Downloaded and served from this repo, not hotlinked from Pexels: the
+    // splash must not depend on a third party that could rate-limit it.
+    expect(css).toContain("/images/splash-books.jpg");
+    expect(css).not.toContain("images.pexels.com");
     expect(css).toContain(
       `animation: logo-assembly-core ${LOGO_CYCLE_MS / 1000}s ease-in-out infinite`
     );

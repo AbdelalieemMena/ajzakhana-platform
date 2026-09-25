@@ -34,8 +34,8 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
 
   return (
     <div
-      className={`brand-loading-screen fixed inset-0 z-[100] flex min-h-[100dvh] w-full items-center justify-center overflow-hidden transition-opacity duration-500 ease-in-out ${
-        current === "exit" ? "pointer-events-none opacity-0" : "opacity-100"
+      className={`brand-loading-screen splash-root fixed inset-0 z-[100] flex min-h-[100dvh] w-full items-center justify-center overflow-hidden ${
+        current === "exit" ? "is-leaving pointer-events-none" : ""
       } ${isExiting ? "is-exiting" : ""}`}
       role="status"
       aria-live="polite"
@@ -58,7 +58,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
             alt=""
             width={192}
             height={192}
-            className="site-logo logo-light splash-mark h-28 w-28 object-contain"
+            className="site-logo logo-light splash-mark h-40 w-40 object-contain sm:h-48 sm:w-48"
             aria-hidden="true"
             // Decoded eagerly: this is the first thing on screen, and a mark
             // that decoded late would pop in after the reveal had finished.
@@ -70,7 +70,7 @@ export default function BrandLoadingScreen({ phase, isExiting = false }: BrandLo
             alt=""
             width={192}
             height={192}
-            className="site-logo logo-dark splash-mark hidden h-28 w-28 object-contain"
+            className="site-logo logo-dark splash-mark hidden h-40 w-40 object-contain sm:h-48 sm:w-48"
             aria-hidden="true"
             decoding="sync"
           />

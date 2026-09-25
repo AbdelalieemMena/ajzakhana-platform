@@ -2054,16 +2054,20 @@ input[type="radio"]:focus-visible {
   color: #fff3e5;
 }
 
-/* A study desk — already in the repo, so no stock licence and no third party.
-   Slow drift gives the screen life without asking anyone to watch it. */
+/* Islamic books on a shelf (Pexels 31679271). Downloaded and served from this
+   repo rather than hotlinked: the Pexels licence allows commercial use without
+   attribution, and self-hosting keeps the splash off a third party that could
+   rate-limit or move the file. */
 .splash-photo {
   position: absolute;
-  inset: -4%;
-  background-image: url("/images/ajzakhana-study.jpg");
+  inset: -5%;
+  background-image: url("/images/splash-books.jpg");
   background-size: cover;
   background-position: center;
-  filter: brightness(0.42) saturate(0.85);
-  animation: splash-drift 9s ease-in-out both;
+  filter: brightness(0.4) saturate(0.82);
+  /* Settles instead of looping: a background still moving after two seconds
+     reads as a video the viewer is waiting on. */
+  animation: splash-drift 6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* The scrim, not the photo, is what the text is read against: plum at both
@@ -2079,12 +2083,57 @@ input[type="radio"]:focus-visible {
 }
 
 @keyframes splash-drift {
-  from { transform: scale(1.06); }
-  to { transform: scale(1); }
+  from { transform: scale(1.1) translate3d(0, 1.2%, 0); }
+  to { transform: scale(1) translate3d(0, 0, 0); }
+}
+
+/* The exit. The screen lifts and dissolves rather than only fading, so the app
+   reads as coming forward instead of the splash merely disappearing. The mark
+   leads it, which keeps the eye on the logo through the handover. */
+.splash-root {
+  transition:
+    opacity 560ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 560ms cubic-bezier(0.4, 0, 0.2, 1),
+    filter 560ms ease;
+  opacity: 1;
+  transform: scale(1);
+}
+.splash-root.is-leaving {
+  opacity: 0;
+  transform: scale(1.045);
+  filter: blur(6px);
+}
+.splash-root.is-leaving .splash-mark {
+  transform: scale(1.12) translateY(-6px);
+  opacity: 0;
+  transition:
+    transform 560ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 420ms ease;
+}
+.splash-mark {
+  transition:
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 500ms ease;
+  will-change: transform, opacity;
+}
+
+/* A slow breath while it holds, so the two seconds are not static. */
+.splash-rise[data-phase="hold"] .splash-mark {
+  animation: splash-mark-breathe 3.2s ease-in-out infinite;
+}
+@keyframes splash-mark-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.02); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .splash-photo { animation: none; transform: none; }
+  .splash-rise[data-phase="hold"] .splash-mark { animation: none; }
+  .splash-root,
+  .splash-root.is-leaving .splash-mark {
+    transition-duration: 1ms;
+  }
+  .splash-root.is-leaving { transform: none; filter: none; }
 }
 
 /* Each element arrives slightly after the one above it. Staggered with
