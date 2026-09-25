@@ -463,6 +463,25 @@ export const businessPaymentMethods = pgTable("business_payment_methods", {
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+// In-app support tickets. NFR-CST-01 rules out a helpdesk service and there is
+// no mail provider, so a ticket is a row a student writes and an operator reads
+// in the panel. Nothing leaves the database.
+export const supportTickets = pgTable("support_tickets", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subject: varchar("subject", { length: 120 }).notNull(),
+  body: text("body").notNull(),
+  status: varchar("status", { length: 20 }).$type<"open" | "in_review" | "resolved">().default("open").notNull(),
+  adminNote: text("adminNote"),
+  resolvedBy: integer("resolvedBy").references(() => users.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolvedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+  index("support_tickets_status_idx").on(table.status, table.createdAt),
+  index("support_tickets_user_idx").on(table.userId, table.createdAt),
+]);
+
 export const businessAuditLogs = pgTable("business_audit_logs", {
   id: serial("id").primaryKey(),
   actorUserId: integer("actorUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -560,6 +579,7 @@ export type UserAccessGrant = typeof userAccessGrants.$inferSelect;
 export type BusinessDiscount = typeof businessDiscounts.$inferSelect;
 export type BusinessPaymentMethod = typeof businessPaymentMethods.$inferSelect;
 export type BusinessAuditLog = typeof businessAuditLogs.$inferSelect;
+export type SupportTicket = typeof supportTickets.$inferSelect;
 export type SubscriptionOrder = typeof subscriptionOrders.$inferSelect;
 export type AcademicProfile = typeof academicProfiles.$inferSelect;
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;

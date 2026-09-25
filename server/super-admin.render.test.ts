@@ -46,7 +46,7 @@ describe("super admin control center", () => {
       })
     );
     expect(html).toContain("مرحباً بك في لوحة تحكم المنصة");
-    expect(html).toContain("إجمالي المستخدمين");
+    expect(html).toContain("المستخدمون الكلي");
     expect(html).toContain("حالة التحويلات");
     expect(html).toContain("ناس أبلغوا عن دفع الاشتراك");
     expect(html).toContain("سارة عبد اللطيف");

@@ -389,6 +389,70 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
         setLabels: { useMutation: () => mutation },
+
+        // FR-ROM-11..17. Empty but well-formed: these screens are asserted on
+        // elsewhere, and what matters here is that mounting them does not throw.
+        upcomingSessions: {
+          useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        scheduledSession: {
+          useQuery: () => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        cohortRhythm: {
+          useQuery: () => ({
+            data: { complete: 1, total: 2, absent: 0, today: "2026-09-25" },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        cohortRhythmAll: {
+          useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        silentMode: {
+          useQuery: () => ({
+            data: {
+              active: false,
+              sessionId: null,
+              awaitingReflection: false,
+              memberCount: 2,
+              reflectionCount: 0,
+              timerEnded: false,
+              goal: null,
+            },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        sessionReflections: {
+          useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+        },
+        weeklyChallenge: {
+          useQuery: () => ({
+            data: { challenge: null, weekStart: "2026-09-21", today: "2026-09-25", statuses: [], myStatus: null },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        memberStatuses: {
+          useQuery: () => ({
+            data: { today: "2026-09-25", members: [], iAmAbsent: false },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
+        },
+        startSilentMode: { useMutation: () => mutation },
+        endSilentMode: { useMutation: () => mutation },
+        submitReflection: { useMutation: () => mutation },
+        setWeeklyChallenge: { useMutation: () => mutation },
+        recordChallengeStatus: { useMutation: () => mutation },
+        scheduleSession: { useMutation: () => mutation },
+        cancelScheduledSession: { useMutation: () => mutation },
+        markAbsent: { useMutation: () => mutation },
+        cancelAbsence: { useMutation: () => mutation },
         activeSession: {
           useQuery: () => ({
             data: {
@@ -895,18 +959,35 @@ describe("live product UI for an authenticated learner", () => {
     );
   });
 
-  it("loads the Ajzakhana brand fonts with Zain as primary and display", async () => {
+  it("loads the brand fonts with SF Saladin for display and SF Nizar for text", async () => {
+    // The primary faces changed deliberately: SF Saladin leads the display
+    // stack and SF Nizar the reading stack, with Zain and Lyon kept behind them
+    // as fallbacks rather than removed — Saladin carries only 258 codepoints,
+    // so anything it lacks still resolves to the older brand faces.
     const css = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
     );
+    expect(css).toContain('font-family: "SF Saladin"');
+    expect(css).toContain('font-family: "SF Nizar"');
+    expect(css).toContain('--font-saladin: "SF Saladin"');
+    expect(css).toContain('--font-nizar: "SF Nizar"');
+    expect(css).toContain('--font-display: "SF Saladin"');
+    expect(css).toContain('--font-reading: "SF Nizar"');
+
+    // The older faces are still declared and still in every fallback chain.
     expect(css).toContain('font-family: "Ajzakhana Zain"');
     expect(css).toContain('font-family: "Ajzakhana Lyon"');
-    expect(css).toContain('--font-arabic: "Ajzakhana Zain"');
-    expect(css).toContain('--font-display: "Ajzakhana Zain"');
-    expect(css).toContain('--font-reading: "Ajzakhana Lyon"');
+    expect(css).toMatch(/--font-display:[^;]*"Ajzakhana Zain"/);
+    expect(css).toMatch(/--font-reading:[^;]*"Ajzakhana Lyon"/);
+
     expect(css).toMatch(
       /\.font-display\s*\{\s*font-family:\s*var\(--font-display\);\s*font-weight:\s*400;/
     );
+
+    // RTL: neither new face may carry a unicode-range, which would clip Arabic.
+    const sfBlocks = css.match(/@font-face\s*\{[^}]*SF (?:Saladin|Nizar)[^}]*\}/g) ?? [];
+    expect(sfBlocks).toHaveLength(2);
+    for (const block of sfBlocks) expect(block).not.toContain("unicode-range");
   });
 
   it("keeps the Home hero headline compact, ordered, and theme-readable", async () => {

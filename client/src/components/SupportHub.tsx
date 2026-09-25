@@ -1,11 +1,15 @@
 import React, { FormEvent, useState } from "react";
-import { Mail, MessageCircle, PhoneCall, Send, X } from "lucide-react";
+import { LifeBuoy, Mail, MessageCircle, PhoneCall, Send, X } from "lucide-react";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { SupportTicketDialog } from "@/components/SupportTicketDialog";
 import { buildSupportLinks } from "@/lib/supportLinks";
 import { useSupportContact } from "@/hooks/useSupportContact";
 
 export default function SupportHub({ initialOpen = false }: { initialOpen?: boolean }) {
   const contact = useSupportContact();
+  const { user } = useAuth();
   const [open, setOpen] = useState(initialOpen);
+  const [ticketOpen, setTicketOpen] = useState(false);
   const [name, setName] = useState("");
   const [suggestion, setSuggestion] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -25,6 +29,9 @@ export default function SupportHub({ initialOpen = false }: { initialOpen?: bool
 
   return (
     <div className="fixed bottom-5 right-5 z-[70]" dir="rtl">
+      {/* Mounted only while open: a closed dialog should cost nothing, and
+          mounting it eagerly ran its queries on every page of the student app. */}
+      {user && ticketOpen ? <SupportTicketDialog open onOpenChange={setTicketOpen} /> : null}
       {open && (
         <section className="mb-3 w-[min(92vw,360px)] overflow-hidden rounded-[1.6rem] border border-[#371931]/12 bg-[#ead9dd] text-[#371931] shadow-[0_24px_70px_rgba(55,25,49,.24)] dark:border-[#fff3e5]/12 dark:bg-[#371931] dark:text-[#fff3e5]" role="dialog" aria-label="الدعم واقتراحات التحسين">
           <div className="flex items-start justify-between gap-4 bg-[#371931] px-5 py-4 text-[#fff3e5]">
@@ -42,6 +49,15 @@ export default function SupportHub({ initialOpen = false }: { initialOpen?: bool
                 <a href={`mailto:${contact.email}`} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="إرسال بريد إلكتروني"><Mail className="h-4 w-4" /> البريد</a>
                 <a href={contact.telUrl} className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[#371931]/15 px-2 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15" aria-label="الاتصال الهاتفي"><PhoneCall className="h-4 w-4" /> اتصال</a>
               </div>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => { setTicketOpen(true); setOpen(false); }}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#371931]/15 px-3 py-2.5 text-xs font-bold transition hover:-translate-y-0.5 dark:border-white/15"
+                >
+                  <LifeBuoy className="h-4 w-4" /> افتح تذكرة دعم داخل أجزخانة
+                </button>
+              ) : null}
             </div>
             {!submitted ? (
               <form onSubmit={handleSubmit} className="space-y-3">

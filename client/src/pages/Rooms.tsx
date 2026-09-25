@@ -19,7 +19,7 @@ import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 function RoomSummaryCard({ room }: { room: RoomSummary }) {
   const [, setLocation] = useLocation();
   return (
-    <Card className="border border-[#371931]/10 bg-white/85 shadow-sm dark:border-white/10 dark:bg-[#371931]" dir="rtl">
+    <Card className="room-accent border border-[#371931]/10 bg-white/85 shadow-sm dark:border-white/10 dark:bg-[#371931]" dir="rtl">
       <CardContent className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -40,7 +40,7 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
             <span>{room.completedGoalCount}/{room.goalCount} · {room.completionPercent}%</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/70">
-            <div className="h-full rounded-full bg-[#5b334f]" style={{ width: `${room.completionPercent}%` }} />
+            <div className="h-full rounded-full bg-ajzakhana-teal dark:bg-ajzakhana-teal-dark" style={{ width: `${room.completionPercent}%` }} />
           </div>
         </div>
         {/* FR-ROM-15 and FR-ROM-17 on the card, where a student decides which
@@ -59,7 +59,7 @@ function RoomSummaryCard({ room }: { room: RoomSummary }) {
 
 function SuggestedRoomCard({ room }: { room: SuggestedRoom }) {
   return (
-    <Card className="border border-dashed border-[#9b7b3d]/40 bg-white/70 shadow-none dark:border-white/15 dark:bg-white/5" dir="rtl">
+    <Card className="room-accent border border-dashed border-[#9b7b3d]/40 bg-white/70 shadow-none dark:border-white/15 dark:bg-white/5" dir="rtl">
       <CardContent className="space-y-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#ead9dd] px-2.5 py-1 text-[11px] font-bold text-[#9b7b3d]">{roomTypeLabels[room.roomType]}</span>

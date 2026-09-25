@@ -1,7 +1,22 @@
-<!-- Last agent run: 2026-09-25 — Tasks completed: C-08 fix, FR-NTF-03, FR-ROM-11..17.
-     Migration 0005_add_room_cohort_features is registered in drizzle/ but NOT yet
-     applied to the database: run `pnpm db:migrate`, then `pnpm db:check`. Seven
-     room-session tests fail until it is applied (missing column "silentModeActive"). -->
+<!-- Last agent run: 2026-09-25 — Tasks: C-08 fix, FR-NTF-03, FR-ROM-11..17,
+     operator panel wired to live data (KPIs, rooms, subscriptions, analytics,
+     activity feed) + in-app support tickets.
+
+     MIGRATION STATE, verified against the live database on this run:
+       - 0005_add_room_cohort_features: the SQL HAS been applied (the
+         silentModeActive column exists), but drizzle's ledger has no row for
+         it, so `pnpm db:check` still reports it pending. Re-running
+         `pnpm db:migrate` is safe — every statement is IF NOT EXISTS — and is
+         what records the ledger row.
+       - 0006_add_support_tickets: NOT applied. support_tickets does not exist,
+         so the support section and the student ticket box will error until it is.
+
+     Full suite: 276/276 passing, including the Postgres-backed e2e suites.
+
+     NOTE: no admin_activity_log table was created. business_audit_logs already
+     exists and is already written by confirm_order, reject_order, grant_access,
+     grant_scholarship, revoke_access and promote_admin. The activity feed reads
+     it; a second log would have split one audit trail in two. -->
 
 # جرد فيتشرز أجزخانة — مرجع مدير المنتج
 

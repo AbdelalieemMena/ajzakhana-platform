@@ -94,7 +94,9 @@ export function MiniBars({ values }: { values: number[] }) {
   );
 }
 
-export function EmptyState({ title, text }: { title: string; text: string }) {
+export type EmptyStateProps = { title: string; text: string };
+
+export function EmptyState({ title, text }: EmptyStateProps) {
   return (
     <div className="rounded-2xl border border-dashed border-[#371931]/15 bg-[#FAF7F8] px-6 py-10 text-center">
       <p className="font-display text-xl text-[#371931]">{title}</p>
@@ -117,10 +119,13 @@ export function AdminTable({
   headers,
   rows,
   empty,
+  rowClassName,
 }: {
   headers: string[];
   rows: ReactNode[][];
   empty?: string;
+  /** Per-row classes, for cases like the amber expiry warning on subscriptions. */
+  rowClassName?: (index: number) => string;
 }) {
   if (!rows.length) return <EmptyState title="لا بيانات في هذا النطاق" text={empty ?? "غيّر المرشح أو أضف سجلًا جديدًا."} />;
   return (
@@ -135,7 +140,7 @@ export function AdminTable({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="border-b border-[#371931]/6 last:border-0">
+            <tr key={index} className={`border-b border-[#371931]/6 last:border-0 ${rowClassName?.(index) ?? ""}`}>
               {row.map((cell, cellIndex) => (
                 <td key={cellIndex} className="px-3 py-3 align-middle text-[#371931]">{cell}</td>
               ))}

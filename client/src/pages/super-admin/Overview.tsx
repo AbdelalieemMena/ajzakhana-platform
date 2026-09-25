@@ -3,12 +3,20 @@ import {
   Banknote,
   CirclePlus,
   Clock3,
+  Flame,
   HeartHandshake,
   Sparkles,
   Users,
 } from "lucide-react";
 import { formatCount, formatEgp } from "./model";
 import { AdminCard, AdminTable, EmptyState, KpiCard, SectionTitle, StatusBadge, ghostBtn, primaryBtn } from "./widgets";
+
+export type DashboardKpiProps = {
+  totalStudents: number;
+  activeToday: number;
+  confirmedRevenueEgp: number;
+  activeSubscriptions: number;
+};
 
 export type AdminSubscriptionOrder = {
   id: number;
@@ -40,6 +48,8 @@ export default function SuperAdminOverview({
   livePending,
   liveRevenueHint,
   liveOrders = [],
+  liveKpis,
+  kpisUnavailable = false,
   onAction,
   onOpenPayments,
   onReviewOrder,
@@ -50,6 +60,10 @@ export default function SuperAdminOverview({
   livePending: number;
   liveRevenueHint: number;
   liveOrders?: AdminSubscriptionOrder[];
+  /** Counted in SQL by admin.dashboardKpis; absent while that query is in flight. */
+  liveKpis?: DashboardKpiProps | null;
+  /** True when the KPI query failed, so tiles say so instead of showing zero. */
+  kpisUnavailable?: boolean;
   onAction: (action: string) => void;
   onOpenPayments: () => void;
   onReviewOrder?: (id: number, decision: "confirmed" | "rejected") => void;
@@ -79,12 +93,57 @@ export default function SuperAdminOverview({
     ];
   };
 
+  // These four come from admin.dashboardKpis, counted in SQL.
+  //
+  // `liveRevenueHint` used to be summed in the browser over `liveOrders`, which
+  // the overview query caps at 100 rows, so confirmed revenue silently stopped
+  // growing after the hundredth order. It survives only as the value shown
+  // while the real query is still in flight, so the tile does not flash a zero
+  // that looks like an answer.
+  const kpiNumber = (value: number | undefined, fallback: number) =>
+    kpisUnavailable ? "غير متاح" : formatCount(value ?? fallback);
+
   const kpis = [
-    { label: "إجمالي المستخدمين", value: formatCount(liveUsers), compare: "من حسابات المنصة", icon: <Users className="h-4 w-4" /> },
-    { label: "النشطون آخر 7 أيام", value: formatCount(liveActive7d), compare: "دخول مسجّل خلال الأسبوع", icon: <Clock3 className="h-4 w-4" /> },
-    { label: "وصول غرف ساري", value: formatCount(liveUniversity), compare: "اشتراك أو منحة ما زالت مفتوحة", icon: <Sparkles className="h-4 w-4" /> },
-    { label: "تحويلات قيد المراجعة", value: formatCount(livePending), compare: "بانتظار تأكيدك", icon: <CirclePlus className="h-4 w-4" /> },
-    { label: "إيراد مؤكد", value: formatEgp(liveRevenueHint), compare: "من التحويلات التي أكّدتها", icon: <Banknote className="h-4 w-4" /> },
+    {
+      label: "المستخدمون الكلي",
+      value: kpiNumber(liveKpis?.totalStudents, liveUsers),
+      // Students are the non-admin accounts: this schema's role column is
+      // "user" or "admin", there is no "student" value to filter on.
+      compare: "حسابات الطلاب، دون المشرفين",
+      icon: <Users className="h-4 w-4" />,
+    },
+    {
+      label: "نشطون اليوم",
+      value: kpiNumber(liveKpis?.activeToday, 0),
+      // Deliberately "did something" rather than "signed in": a focus session
+      // or a worship entry today, Africa/Cairo.
+      compare: "جلسة تركيز أو عبادة اليوم (توقيت القاهرة)",
+      icon: <Flame className="h-4 w-4" />,
+    },
+    {
+      label: "إيرادات مؤكدة",
+      value: kpisUnavailable ? "غير متاح" : formatEgp(liveKpis?.confirmedRevenueEgp ?? liveRevenueHint),
+      compare: "مجموع كل التحويلات المؤكدة",
+      icon: <Banknote className="h-4 w-4" />,
+    },
+    {
+      label: "اشتراكات نشطة",
+      value: kpiNumber(liveKpis?.activeSubscriptions, liveUniversity),
+      compare: "وصول لم ينتهِ ولم يُسحب",
+      icon: <Sparkles className="h-4 w-4" />,
+    },
+    {
+      label: "النشطون آخر 7 أيام",
+      value: formatCount(liveActive7d),
+      compare: "دخول مسجّل خلال الأسبوع",
+      icon: <Clock3 className="h-4 w-4" />,
+    },
+    {
+      label: "تحويلات قيد المراجعة",
+      value: formatCount(livePending),
+      compare: "بانتظار تأكيدك",
+      icon: <CirclePlus className="h-4 w-4" />,
+    },
   ];
 
   const actions = [
@@ -105,6 +164,14 @@ export default function SuperAdminOverview({
         <h1 className="mt-1 font-display text-3xl text-[#371931] xl:text-4xl">مرحباً بك في لوحة تحكم المنصة</h1>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-[#705466]">راجع التحويلات يدويًا من هنا، ثم انظر لأداء المنصة.</p>
       </header>
+
+      {/* KPI row sits above the queue: the operator should see the state of
+          the platform before the list of things asking for their attention.
+          Four across, so the four headline numbers share the first row and the
+          two supporting ones fall to the second. */}
+      <section className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((kpi) => <KpiCard key={kpi.label} {...kpi} />)}
+      </section>
 
       <AdminCard>
         <SectionTitle
@@ -135,10 +202,6 @@ export default function SuperAdminOverview({
           />
         </AdminCard>
       ) : null}
-
-      <section className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => <KpiCard key={kpi.label} {...kpi} />)}
-      </section>
 
       <section className="grid auto-rows-fr gap-4 xl:grid-cols-3">
         <AdminCard>

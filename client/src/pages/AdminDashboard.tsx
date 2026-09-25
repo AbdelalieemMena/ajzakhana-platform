@@ -44,6 +44,10 @@ export default function AdminDashboard() {
     refetchInterval: ALERT_POLL_INTERVAL_MS,
     refetchOnWindowFocus: true,
   });
+  // Counted in SQL rather than derived from the capped orders list.
+  const dashboardKpis = trpc.business.admin.dashboardKpis.useQuery(undefined, {
+    enabled: canAccessAdmin(user),
+  });
   const utils = trpc.useUtils();
   const reviewOrder = trpc.business.admin.reviewOrder.useMutation({
     onSuccess: () => {
@@ -176,6 +180,8 @@ export default function AdminDashboard() {
             liveUniversity={overview.data?.metrics.universityWeeklyActive ?? 0}
             livePending={pending}
             liveRevenueHint={(overview.data?.orders ?? []).reduce((sum, order) => sum + (order.status === "confirmed" ? order.amountCents / 100 : 0), 0)}
+            liveKpis={dashboardKpis.data ?? null}
+            kpisUnavailable={dashboardKpis.isError}
             liveOrders={liveOrders}
             onAction={quickAction}
             onOpenPayments={() => go("payments")}
@@ -188,7 +194,6 @@ export default function AdminDashboard() {
             liveUsers={liveUsers}
             liveOrders={liveOrders}
             livePlans={overview.data?.plans ?? []}
-            liveAudit={overview.data?.audit ?? []}
             onReviewOrder={(id, decision) => setConfirm({ id, decision })}
             onGrant={(userId) => {
               setGrantUserId(String(userId));

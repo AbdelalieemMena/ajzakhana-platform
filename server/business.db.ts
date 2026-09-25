@@ -101,6 +101,18 @@ export function isAccessGrantActive(grant: { startsAt: Date; expiresAt: Date; is
   return !grant.isRevoked && grant.startsAt <= now && grant.expiresAt > now;
 }
 
+// Exported so surfaces outside this module (support tickets) land in the same
+// audit trail rather than starting a second one.
+export async function recordAdminAudit(input: {
+  actorUserId: number;
+  action: string;
+  targetType: string;
+  targetId?: number | null;
+  metadata?: Record<string, unknown>;
+}) {
+  return writeAudit(input);
+}
+
 async function writeAudit(input: {
   actorUserId: number;
   action: string;

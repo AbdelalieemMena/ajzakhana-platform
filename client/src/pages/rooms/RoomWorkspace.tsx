@@ -106,12 +106,12 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           <span>{room.completedGoalCount}/{room.goalCount} · {room.completionPercent}%</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/70 dark:bg-white/10">
-          <div className="h-full rounded-full bg-[#5b334f] transition-all" style={{ width: `${room.completionPercent}%` }} />
+          <div className="h-full rounded-full bg-ajzakhana-teal transition-all dark:bg-ajzakhana-teal-dark" style={{ width: `${room.completionPercent}%` }} />
         </div>
         <div className="mt-3 space-y-2">
           {room.goals.map((roomGoal) => (
             <button type="button" key={roomGoal.id} onClick={() => toggleGoal.mutate({ roomId: room.id, goalId: roomGoal.id })} className="flex w-full items-center gap-2 text-right text-xs text-[#5b334f] dark:text-[#fff3e5]">
-              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${roomGoal.isDone ? "border-[#5b334f] bg-[#5b334f] text-white" : "border-[#9b7b3d]/45"}`}>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${roomGoal.isDone ? "border-ajzakhana-teal bg-ajzakhana-teal text-white" : "border-[#9b7b3d]/45"}`}>
                 {roomGoal.isDone ? <Check className="h-3.5 w-3.5" /> : null}
               </span>
               <span className={roomGoal.isDone ? "line-through opacity-60" : ""}>{roomGoal.title}</span>

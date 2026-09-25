@@ -46,10 +46,10 @@ export function CohortRhythmStat({ roomId, className = "" }: { roomId: number; c
   if (!score.data) return null;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-[#ead9dd] px-3 py-1 text-[11px] font-bold text-[#5b334f] dark:bg-white/10 dark:text-[#fff3e5] ${className}`}
+      className={`room-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${className}`}
       title={describeCohortRhythm(score.data)}
     >
-      <Flame className="h-3.5 w-3.5 text-[#9b7b3d]" />
+      <Flame className="h-3.5 w-3.5" />
       {score.data.complete} / {score.data.total} إيقاع اليوم
     </span>
   );
@@ -64,7 +64,7 @@ export function ScheduledSessionBanner({ scheduledAt, className = "" }: { schedu
   const text = describeScheduledSession(scheduledAt);
   if (!text) return null;
   return (
-    <p className={`rounded-xl bg-teal-50 px-3 py-2 text-[11px] font-bold leading-5 text-teal-900 dark:bg-teal-400/10 dark:text-teal-100 ${className}`}>
+    <p className={`room-badge rounded-xl px-3 py-2 text-[11px] font-bold leading-5 ${className}`}>
       ⏰ جلسة قادمة: {text}
     </p>
   );
@@ -289,7 +289,7 @@ export function RoomRoster({ roomId }: { roomId: number }) {
             {member.isAbsentToday ? (
               // Stated plainly, without apology: FR-ROM-16 exists so a day off
               // costs nothing, and a badge that hedged would reintroduce the cost.
-              <span className="shrink-0 rounded-full bg-[#5b334f]/10 px-2 py-0.5 text-[10px] font-bold text-[#5b334f] dark:bg-white/10 dark:text-[#fff3e5]">
+              <span className="shrink-0 rounded-full bg-[#5b334f]/10 px-2 py-0.5 text-[10px] font-bold text-[#5b334f] dark:bg-white/15 dark:text-[#fff3e5]">
                 {ABSENCE_LABELS.absent}
               </span>
             ) : null}

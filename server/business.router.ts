@@ -25,6 +25,7 @@ import {
   isRootAdmin,
   setAdminRole,
   submitSubscriptionOrder,
+  recordAdminAudit,
 } from "./business.db.js";
 import {
   accessGrantInput,
@@ -39,8 +40,27 @@ import {
   revokeAccessInput,
   adminRoleInput,
   reviewOrderInput,
+  adminAnalyticsInput,
+  adminActivityLogInput,
+  supportTicketInput,
+  supportTicketListInput,
+  supportTicketResolveInput,
 } from "./product.validation.js";
 import { loadOperatorMetrics } from "./metrics.js";
+import {
+  getActivityLog,
+  getAnalytics,
+  getDashboardKpis,
+  getRoomsOverview,
+  getSubscriptionsOverview,
+} from "./admin.analytics.db.js";
+import {
+  countSupportTicketsByStatus,
+  createSupportTicket,
+  listMySupportTickets,
+  listSupportTickets,
+  setSupportTicketStatus,
+} from "./support.db.js";
 import { z } from "zod";
 
 const ownerAdminProcedure = adminProcedure.use(({ ctx, next }) => {
@@ -127,6 +147,19 @@ export const businessRouter = router({
         }
       }),
   }),
+  // Student side of the ticket box. Creating a ticket is not an admin action.
+  support: router({
+    createTicket: protectedProcedure
+      .input(supportTicketInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await createSupportTicket({ userId: ctx.user.id, ...input });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
+    myTickets: protectedProcedure.query(({ ctx }) => listMySupportTickets(ctx.user.id)),
+  }),
   admin: router({
     overview: adminProcedure.query(() => getUnifiedBusinessOverview()),
     users: adminProcedure
@@ -169,6 +202,47 @@ export const businessRouter = router({
         }
       }),
     exportNotice: adminProcedure.query(() => exportLaunchNoticeAudience()),
+
+    // Operator panel reads. adminProcedure already refuses a non-admin with
+    // FORBIDDEN, so the check is not repeated per procedure.
+    dashboardKpis: adminProcedure.query(() => getDashboardKpis()),
+    roomsOverview: adminProcedure.query(() => getRoomsOverview()),
+    subscriptionsOverview: adminProcedure.query(() => getSubscriptionsOverview()),
+    analytics: adminProcedure
+      .input(adminAnalyticsInput)
+      .query(({ input }) => getAnalytics(input.days)),
+    activityLog: adminProcedure
+      .input(adminActivityLogInput)
+      .query(({ input }) => getActivityLog(input.limit)),
+
+    ticketCounts: adminProcedure.query(() => countSupportTicketsByStatus()),
+    listTickets: adminProcedure
+      .input(supportTicketListInput)
+      .query(({ input }) => listSupportTickets(input.status)),
+    resolveTicket: adminProcedure
+      .input(supportTicketResolveInput)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          const ticket = await setSupportTicketStatus({
+            id: input.id,
+            status: input.status,
+            adminNote: input.adminNote ?? null,
+            adminId: ctx.user.id,
+          });
+          // Same audit trail as every other operator action, so the activity
+          // feed shows support work beside payments and grants.
+          await recordAdminAudit({
+            actorUserId: ctx.user.id,
+            action: input.status === "resolved" ? "resolve_ticket" : "update_ticket",
+            targetType: "support_ticket",
+            targetId: ticket.id,
+            metadata: { userId: ticket.userId, subject: ticket.subject, status: input.status },
+          });
+          return ticket;
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
     metrics: adminProcedure
       .input(z.object({ days: z.number().int().min(1).max(90).optional() }).optional())
       .query(({ input }) => loadOperatorMetrics({ days: input?.days })),

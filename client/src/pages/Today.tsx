@@ -209,7 +209,7 @@ function UpcomingRoomSessions() {
             className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#ead9dd] px-4 py-3 text-right transition hover:-translate-y-0.5"
           >
             <strong className="text-sm text-[#371931]">{session.title}</strong>
-            <span className="rounded-xl bg-teal-50 px-3 py-1 text-[11px] font-bold text-teal-900">
+            <span className="room-badge rounded-xl px-3 py-1 text-[11px] font-bold">
               \u23f0 \u062c\u0644\u0633\u0629 \u0642\u0627\u062f\u0645\u0629: {describeScheduledSession(session.scheduledAt)}
             </span>
           </button>

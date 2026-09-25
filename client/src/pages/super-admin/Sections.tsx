@@ -3,6 +3,7 @@ import type { SuperAdminSection } from "@shared/superAdmin";
 import { formatEgp } from "./model";
 import { AdminCard, AdminTable, EmptyState, Field, InitialsAvatar, SectionTitle, StatusBadge, fieldClass, ghostBtn, primaryBtn } from "./widgets";
 import { trpc } from "@/lib/trpc";
+import { ActivitySection, AnalyticsSection, RoomsSection, SubscriptionsSection, SupportSection } from "./LiveSections";
 
 export default function SuperAdminSections({
   section,
@@ -10,7 +11,6 @@ export default function SuperAdminSections({
   liveUsers,
   liveOrders,
   livePlans,
-  liveAudit,
   onReviewOrder,
   onGrant,
 }: {
@@ -19,7 +19,6 @@ export default function SuperAdminSections({
   liveUsers: Array<{ id: number; name: string | null; email: string | null; role: string; lastSignedIn: Date | string; access?: { active?: boolean; plan?: { name?: string } | null } | null }>;
   liveOrders: Array<{ id: number; user?: { name?: string | null; email?: string | null } | null; plan?: { name?: string | null } | null; amountCents: number; transferReference: string; status: string; provider?: string; createdAt?: Date | string }>;
   livePlans: Array<{ id: number; name: string; slug: string; priceCents: number; durationDays: number; isActive: boolean }>;
-  liveAudit: Array<{ id: number; action: string; targetType: string; targetId?: number | null; createdAt: Date | string }>;
   onReviewOrder: (id: number, decision: "confirmed" | "rejected") => void;
   onGrant: (userId: number) => void;
 }) {
@@ -27,16 +26,16 @@ export default function SuperAdminSections({
   if (section === "users") return <UsersSection users={liveUsers} query={query} onGrant={onGrant} />;
   if (section === "payments") return <PaymentsSection orders={liveOrders} query={query} onReviewOrder={onReviewOrder} />;
   if (section === "plans") return <PlansSection plans={livePlans} />;
-  if (section === "subscriptions") return <ComingSoonPage title="الاشتراكات" sub="التجميع الزمني للاشتراكات النشطة لم يُربط بعد بالقاعدة." />;
-  if (section === "analytics") return <ComingSoonPage title="تحليلات المستخدمين والمذاكرة" sub="DAU/MAU والاحتفاظ يحتاجان سلسلة زمنية حية." />;
+  if (section === "subscriptions") return <SubscriptionsSection />;
+  if (section === "analytics") return <AnalyticsSection />;
   if (section === "tools") return <ComingSoonPage title="الأدوات المجانية" sub="استخدام المؤقت والورد سيظهر هنا بعد تجميع كافٍ." />;
   if (section === "content" || section === "subjects" || section === "sources") return <ComingSoonPage title="المحتوى والمواد والمصادر" sub="أداء المحتوى التشغيلي غير مربوط بعد." />;
-  if (section === "rooms") return <ComingSoonPage title="غرف المذاكرة" sub="إحصاءات الغرف الحية غير مربوطة بعد. الغرف نفسها تُدار من تطبيق الطالب." />;
+  if (section === "rooms") return <RoomsSection search={query} />;
   if (section === "reports") return <ReportsSection />;
   if (section === "notifications") return <ComingSoonPage title="الإشعارات" sub="لا يوجد مزوّد إرسال بعد. لا نعرض جدولة وهمية." />;
-  if (section === "support") return <ComingSoonPage title="الدعم والشكاوى" sub="لا يوجد صندوق تذاكر حي حتى الآن." />;
+  if (section === "support") return <SupportSection />;
   if (section === "admins") return <AdminsSection users={liveUsers} />;
-  if (section === "activity") return <ActivitySection audit={liveAudit} />;
+  if (section === "activity") return <ActivitySection />;
   if (section === "settings") return <SettingsSection />;
   if (section === "devices") return <ComingSoonPage title="إدارة الأجهزة" sub="جلسات الأجهزة غير مخزّنة كمصدر تشغيل بعد." />;
   if (section === "system") return <ComingSoonPage title="حالة النظام" sub="مؤشرات الصحة ستأتي من المراقبة، لا من أرقام تجريبية." />;
@@ -233,23 +232,6 @@ function AdminsSection({ users }: { users: SuperAdminSectionsProps["liveUsers"] 
   );
 }
 
-
-function ActivitySection({ audit }: { audit: SuperAdminSectionsProps["liveAudit"] }) {
-  return (
-    <Page title="سجل الأنشطة" sub="دخول، تحويلات، منح، محتوى، وإعدادات.">
-      <AdminCard>
-        {audit.length ? (
-          <AdminTable
-            headers={["الوقت", "المشرف", "الإجراء", "العنصر"]}
-            rows={audit.map((entry) => [new Date(entry.createdAt).toLocaleString("ar-EG"), "مشرف", entry.action, entry.targetType + " " + (entry.targetId ?? "")])}
-          />
-        ) : (
-          <EmptyState title="لا أنشطة بعد" text="تأكيد التحويلات والمنح يظهر هنا من سجل التدقيق." />
-        )}
-      </AdminCard>
-    </Page>
-  );
-}
 
 const PAYMENT_PROVIDER_LABELS: Record<string, string> = {
   instapay: "InstaPay",

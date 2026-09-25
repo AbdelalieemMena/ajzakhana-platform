@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ROOM_LABEL_MAX_COUNT, ROOM_LABEL_MAX_LENGTH } from "../shared/roomLabels.js";
 import { CHALLENGE_STATUSES, CHALLENGE_TEXT_MAX_LENGTH, REFLECTION_MAX_LENGTH } from "../shared/roomCohort.js";
+import { SUPPORT_BODY_MAX, SUPPORT_SUBJECT_MAX, SUPPORT_TICKET_STATUSES } from "./support.db.js";
 
 export const dateKeyInput = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -229,6 +230,32 @@ export const roomChallengeStatusInput = z.object({
 export const roomScheduleInput = z.object({
   roomId: z.number().int().positive(),
   scheduledAt: z.coerce.date(),
+});
+
+// Operator panel reads. The window is bounded server-side too, so a crafted
+// input cannot ask the panel to scan the whole table.
+export const adminAnalyticsInput = z.object({
+  days: z.number().int().min(1).max(90).default(30),
+});
+
+export const adminActivityLogInput = z.object({
+  limit: z.number().int().min(1).max(200).default(100),
+});
+
+// FR-SUP: in-app tickets. No mail, no helpdesk service (NFR-CST-01).
+export const supportTicketInput = z.object({
+  subject: z.string().trim().min(3).max(SUPPORT_SUBJECT_MAX),
+  body: z.string().trim().min(10).max(SUPPORT_BODY_MAX),
+});
+
+export const supportTicketListInput = z.object({
+  status: z.enum(SUPPORT_TICKET_STATUSES).optional(),
+});
+
+export const supportTicketResolveInput = z.object({
+  id: z.number().int().positive(),
+  status: z.enum(SUPPORT_TICKET_STATUSES).default("resolved"),
+  adminNote: z.string().trim().max(2000).nullable().optional(),
 });
 
 export const roomNotificationEventIdInput = z.object({

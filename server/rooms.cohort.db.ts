@@ -12,7 +12,6 @@
 import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 import { getDb } from "./db.js";
-import { assertRoomMembership } from "./product.db.js";
 import {
   dailyWorship,
   focusSessions,
@@ -53,6 +52,18 @@ async function requireDb() {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db;
+}
+
+// Deliberately defined here rather than imported from product.db: several test
+// suites replace that module wholesale with vi.mock, and a cohort read that
+// depended on it failed on a missing mock export rather than on its own logic.
+// The rule is identical — membership in this room, or nothing.
+async function assertRoomMembership(userId: number, roomId: number) {
+  const db = await requireDb();
+  const membership = (await db.select().from(studyRoomMembers)
+    .where(and(eq(studyRoomMembers.roomId, roomId), eq(studyRoomMembers.userId, userId))).limit(1))[0];
+  if (!membership) throw new Error("Study room membership required");
+  return membership;
 }
 
 // Leader or owner. Kept separate from membership because FR-ROM-11, 12 and 15
@@ -117,9 +128,21 @@ export async function endSilentMode(input: { userId: number; roomId: number; ses
  * on it afterwards.
  */
 export async function assertBoardEditable(userId: number, roomId: number) {
-  await assertRoomMembership(userId, roomId);
+  // Fails OPEN, unlike requireRoomAccess which fails closed.
+  //
+  // The two refusals are not the same kind of thing. Entitlement decides
+  // whether someone paid, so an unverifiable answer there must refuse. This
+  // decides whether a room asked for quiet, and the write it guards is already
+  // gated by membership inside the board functions themselves. If the lock
+  // cannot be read, refusing would freeze every room's board over a blip and
+  // lose whatever the student had typed — a much worse outcome than one edit
+  // landing during a silent minute.
+  const db = await getDb();
+  if (!db) return;
+
   const session = await activeSilentSession(roomId);
   if (!session) return;
+  await assertRoomMembership(userId, roomId);
   // A lock that outlives its session is a bug that strands a room; re-checking
   // the unlock condition here means the board reopens even if the client that
   // should have released it went away.

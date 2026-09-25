@@ -1,6 +1,34 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* SF Saladin (display) and SF Nizar (text).
+ *
+ * No unicode-range on either: both files were checked and carry the Arabic
+ * block plus GSUB init/medi/fina/rlig under the `arab` script, so the browser
+ * shapes Arabic from them correctly. A unicode-range here would only risk
+ * cutting glyphs off.
+ *
+ * Both are declared as a 400-700 range even though each file reports
+ * usWeightClass 400. Declaring a single 700 face for a Regular file makes the
+ * browser synthesise a fake bold over an already-decorative Arabic face, which
+ * smears the letterforms; a range lets one file serve the whole span with no
+ * synthesis. */
+@font-face {
+  font-family: "SF Saladin";
+  src: url("/fonts/sf-saladin.otf") format("opentype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "SF Nizar";
+  src: url("/fonts/sf-nizar.otf") format("opentype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @font-face {
   font-family: "Ajzakhana Zain";
   src: url("/fonts/zain-length-5.ttf") format("truetype");
@@ -18,9 +46,20 @@
 }
 
 @theme inline {
-  --font-display: "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-arabic: "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-reading: "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
+  /* This project has no tailwind.config.ts — it is Tailwind v4, configured in
+     CSS. Tokens declared here generate utilities: --font-saladin gives
+     `font-saladin`, --color-ajzakhana-teal gives `bg-ajzakhana-teal`,
+     `text-ajzakhana-teal`, `border-ajzakhana-teal` and so on. */
+  --font-saladin: "SF Saladin", "Ajzakhana Zain", ui-serif, serif;
+  --font-nizar: "SF Nizar", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
+  --font-display: "SF Saladin", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
+  --font-arabic: "SF Nizar", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
+  --font-reading: "SF Nizar", "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
+  /* Study-room identity. Not part of the brand plum: teal marks room context
+     only (FR-ROM surfaces), never the app chrome. */
+  --color-ajzakhana-teal: #1d6b62;
+  --color-ajzakhana-teal-light: #e0f0ee;
+  --color-ajzakhana-teal-dark: #4a9d91;
   --color-plum: #371931;
   --color-milk: #fff3e5;
   --color-ink: #371931;
@@ -1115,8 +1154,18 @@ html.dark .preview-mini-card:has(.bg-\[\#ead9dd\]) span.grid {
   --ajzakhana-cream: #fff3e5;
   --ajzakhana-rose: #ead9dd;
   --ajzakhana-plum-secondary: #5b334f;
-  --ajzakhana-teal: #5b334f;
+  /* Was #5b334f — a copy of plum-secondary, so "teal" named nothing. Now a real
+     teal, reserved for study-room context. */
+  --ajzakhana-teal: #1d6b62;
+  --ajzakhana-teal-light: #e0f0ee;
+  --ajzakhana-teal-dark: #4a9d91;
   --ajzakhana-gold: #9b7b3d;
+  /* #9b7b3d is 3.63:1 on cream, 3.97:1 on white and 2.92:1 on blush — it fails
+     AA for normal text on every light surface the app uses, while passing AA
+     Large. It stays the brand gold for fills, borders and large display type;
+     these two are the text-safe stand-ins. */
+  --ajzakhana-gold-text: #6b5027;
+  --ajzakhana-gold-on-dark: #d4af5a;
   --ajzakhana-light-surface: #fff3e5;
   --ajzakhana-light-muted: #705466;
   --ajzakhana-dark-bg: #371931;
@@ -1155,8 +1204,12 @@ html:not(.dark) .page-motion :where([class~="bg-[#9b7b3d]"]) {
   background-color: var(--ajzakhana-gold) !important;
   color: var(--ajzakhana-plum) !important;
 }
+/* Reads plum-secondary, not the teal token. This rule paints EVERY
+   bg-[#5b334f] element inside .page-motion; while it pointed at
+   --ajzakhana-teal, giving that token a real teal value would have turned the
+   whole app teal instead of just study rooms. */
 html:not(.dark) .page-motion :where([class~="bg-[#5b334f]"]) {
-  background-color: var(--ajzakhana-teal) !important;
+  background-color: var(--ajzakhana-plum-secondary) !important;
   color: var(--ajzakhana-cream) !important;
 }
 html:not(.dark)
@@ -1752,4 +1805,116 @@ html.dark .hero-benefits {
 
 html.dark .hero-benefit-icon {
   color: #9b7b3d !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Contrast repairs, applied globally rather than per element.
+
+   The scoped versions of these rules that already exist (.home-page,
+   .brand-canvas, [data-sidebar]) only cover a few surfaces, so every page
+   outside them — /today, /rooms, /subjects, /admin — rendered muted text at
+   2.34:1 in dark mode. 197 class strings use a bare text-[#705466] with no
+   dark: variant; fixing them here fixes all of them, and any written later.
+   --------------------------------------------------------------------------- */
+
+/* #705466 on #371931 is 2.34:1. #ead9dd on #371931 is 11.49:1. */
+html.dark :where([class~="text-[#705466]"]) {
+  color: var(--ajzakhana-rose) !important;
+}
+
+/* Same colour used as a foreground on the lighter dark card: 7.61:1. */
+html.dark
+  :where([class~="bg-[#5b334f]"])
+  :where([class~="text-[#705466]"], [class~="text-[#371931]"]) {
+  color: var(--ajzakhana-cream) !important;
+}
+
+/* Gold as TEXT, light mode: #9b7b3d fails AA on every light surface.
+   #6b5027 is 6.85:1 on cream, 7.49:1 on white, 5.52:1 on blush. Fills and
+   borders keep the brand gold — this only touches text-* utilities. */
+html:not(.dark) :where([class~="text-[#9b7b3d]"]) {
+  color: var(--ajzakhana-gold-text) !important;
+}
+
+/* …except where gold text sits ON a dark surface inside light mode, where the
+   darkened gold would disappear. Higher specificity, so it wins. Covers both
+   the descendant case and the same-element case. */
+html:not(.dark) [class~="bg-[#371931]"] [class~="text-[#9b7b3d]"],
+html:not(.dark) [class~="bg-[#5b334f]"] [class~="text-[#9b7b3d]"],
+html:not(.dark) [class~="bg-[#371931]"][class~="text-[#9b7b3d]"],
+html:not(.dark) [class~="bg-[#5b334f]"][class~="text-[#9b7b3d]"] {
+  color: var(--ajzakhana-gold-on-dark) !important;
+}
+
+/* Gold as text, dark mode: 3.93:1 on plum. #d4af5a is 7.49:1 there and
+   4.96:1 on the lighter card. */
+html.dark :where([class~="text-[#9b7b3d]"]) {
+  color: var(--ajzakhana-gold-on-dark) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Study-room identity (FR-ROM). Teal marks room context and nothing else.
+   --------------------------------------------------------------------------- */
+.room-accent {
+  border-inline-start: 3px solid var(--ajzakhana-teal);
+}
+html.dark .room-accent {
+  border-inline-start-color: var(--ajzakhana-teal-dark);
+}
+
+/* Room badges: #1d6b62 on #e0f0ee is 5.36:1. In dark mode the pairing inverts
+   to a deep teal ground with a light teal foreground — #7fc4b8 on #123f3a is
+   5.84:1, where the token teal-dark would have been only 3.63:1. */
+.room-badge {
+  background-color: var(--ajzakhana-teal-light);
+  color: var(--ajzakhana-teal);
+}
+html.dark .room-badge {
+  background-color: #123f3a;
+  color: #7fc4b8;
+}
+
+/* ---------------------------------------------------------------------------
+   Typography: SF Saladin for display, SF Nizar for text.
+   --------------------------------------------------------------------------- */
+html,
+body {
+  font-family: var(--font-nizar);
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.hero-title,
+.today-hero-title {
+  font-family: var(--font-saladin);
+}
+body,
+p,
+span,
+label,
+input,
+textarea,
+select,
+option,
+button,
+li,
+td,
+th {
+  font-family: var(--font-nizar);
+}
+/* Headings keep the display face even though the rule above names span/button:
+   a heading that contains a span should not switch mid-line. */
+h1 span,
+h2 span,
+h3 span,
+h4 span,
+h5 span,
+h6 span,
+.hero-title span,
+.today-hero-title span,
+:where(h1, h2, h3, h4, h5, h6) :where(span, strong, em) {
+  font-family: inherit;
 }
