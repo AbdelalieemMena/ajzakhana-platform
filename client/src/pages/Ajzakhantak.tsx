@@ -249,7 +249,7 @@ export default function Ajzakhantak() {
                 <PinnedPhoto
                   src={founderImage}
                   alt="المهندس عبدالعليم مؤسس أجزخانة وهو بيكتب بالقلم على ورقة"
-                  caption="المهندس وهو بيجدل حلول التسويف على الورق"
+                  caption="أول مسودة لأجزخانة… اتكتبت بالقلم"
                   ratio="3 / 4"
                   tilt={2.5}
                 />
