@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { readStorage, writeStorage } from "@/lib/safeStorage";
 
 type Theme = "light" | "dark";
 
@@ -29,8 +30,8 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
+      const stored = readStorage("theme");
+      return stored === "dark" || stored === "light" ? stored : defaultTheme;
     }
     return defaultTheme;
   });
@@ -46,7 +47,7 @@ export function ThemeProvider({
     const transitionTimer = window.setTimeout(() => root.classList.remove("theme-transitioning"), 360);
 
     if (switchable) {
-      localStorage.setItem("theme", theme);
+      writeStorage("theme", theme);
     }
     return () => window.clearTimeout(transitionTimer);
   }, [theme, switchable]);

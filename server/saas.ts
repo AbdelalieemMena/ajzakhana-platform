@@ -114,10 +114,16 @@ export function applyDiscountAmount(priceCents: number, discount: DiscountLike |
   return Math.max(0, priceCents - discount.value);
 }
 
-export function grantWindowFromDuration(durationDays: number, now = new Date()) {
+/**
+ * The window a purchase opens. `continuesFrom` is when the access it renews
+ * runs out; a window never starts before now, but starts no earlier than that,
+ * so renewing early adds the full duration on top of what is left.
+ */
+export function grantWindowFromDuration(durationDays: number, now = new Date(), continuesFrom: Date | null = null) {
+  const startsAt = continuesFrom && continuesFrom > now ? continuesFrom : now;
   return {
-    startsAt: now,
-    expiresAt: new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000),
+    startsAt,
+    expiresAt: new Date(startsAt.getTime() + durationDays * 24 * 60 * 60 * 1000),
   };
 }
 

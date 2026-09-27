@@ -45,15 +45,17 @@ export function registerTelegramRoutes(app: Express) {
       return;
     }
 
-    // Answer before doing the work. Telegram redelivers any update it does not
-    // see acknowledged quickly, and a redelivered /start would try to spend a
-    // token that the first delivery already spent.
-    res.sendStatus(200);
+    // Do the work, then answer. On Vercel the function may be frozen as soon
+    // as the response is sent, so work started after it can simply never run.
+    // A failure is logged and still acknowledged with 200: Telegram redelivers
+    // anything it does not see acknowledged, and a redelivered /start would try
+    // to spend a token that the first delivery already spent.
     try {
       await handleUpdate(req.body as TelegramUpdate);
     } catch (error) {
       console.error("[Telegram] webhook failed", error);
     }
+    res.sendStatus(200);
   });
 
   // Vercel Cron issues GET; a manual trigger during setup is easier as POST.

@@ -1,5 +1,6 @@
 // Postgres (Neon). Converted from MySQL: see docs/features/FEATURES.md for the
 // notes on enums, identity columns and updatedAt.
+import { sql } from "drizzle-orm";
 import { boolean, date, foreignKey, index, integer, pgTable, real, serial, text, timestamp, unique, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 /**
@@ -57,7 +58,11 @@ export const academicProfiles = pgTable("academic_profiles", {
   semester: varchar("semester", { length: 80 }).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
-}, (table) => [uniqueIndex("academic_profiles_user_unique").on(table.userId)]);
+}, (table) => [
+  uniqueIndex("academic_profiles_user_unique").on(table.userId),
+  // Matches the discovery filter exactly (drizzle/0013_query_indexes.sql).
+  index("academic_profiles_college_normalized_idx").on(sql`lower(btrim(${table.college}))`),
+]);
 
 export const notificationPreferences = pgTable("notification_preferences", {
   id: serial("id").primaryKey(),
@@ -145,6 +150,7 @@ export const academicExams = pgTable("academic_exams", {
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => [
   index("academic_exams_subject_date_idx").on(table.subjectId, table.scheduledFor),
+  index("academic_exams_user_date_idx").on(table.userId, table.scheduledFor),
   foreignKey({ columns: [table.subjectId, table.userId], foreignColumns: [subjects.id, subjects.userId], name: "academic_exams_subject_owner_fk" }).onDelete("cascade"),
 ]);
 
@@ -164,6 +170,7 @@ export const studyRooms = pgTable("study_rooms", {
 }, (table) => [
   index("study_rooms_owner_idx").on(table.ownerId),
   index("study_rooms_subject_idx").on(table.subjectId),
+  index("study_rooms_active_created_idx").on(table.isActive, table.createdAt),
   foreignKey({ columns: [table.subjectId, table.ownerId], foreignColumns: [subjects.id, subjects.userId], name: "study_rooms_subject_owner_fk" }).onDelete("cascade"),
 ]);
 
@@ -641,6 +648,8 @@ export const subscriptionOrders = pgTable("subscription_orders", {
 }, (table) => [
   index("subscription_orders_user_status_idx").on(table.userId, table.status),
   index("subscription_orders_status_created_idx").on(table.status, table.createdAt),
+  // Not unique: see drizzle/0013_query_indexes.sql.
+  index("subscription_orders_transfer_reference_idx").on(table.transferReference),
 ]);
 
 export const dailyWorship = pgTable("daily_worship", {

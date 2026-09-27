@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { BookOpen, Check, ChevronLeft, Clock3, Flame, MoonStar, Plus, RefreshCw, TimerReset, Users, Sparkles, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
@@ -10,29 +10,28 @@ import HisnMuslim from "@/components/HisnMuslim";
 import QuranWird from "@/components/QuranWird";
 import PrayerSchedule from "@/components/PrayerSchedule";
 import { trpc } from "@/lib/trpc";
-import { describeScheduledSession } from "@shared/roomCohort";
+import { describeScheduledSession, weekStartDateKey } from "@shared/roomCohort";
+import { TRPCClientError } from "@trpc/client";
+import { useCurrentDateKey } from "@/hooks/useCurrentDateKey";
 import { formatSlotTime, SLOT_TYPE_ICONS } from "@shared/schedule";
 import { applyOfflineWorshipSnapshot, clearQueuedOperations, hasQueuedOperations, queueOfflineOperation, queuedToggleForCreatedTask, readQueuedOperations, readTodaySnapshot, removeQueuedOperation, saveTodaySnapshot } from "@/lib/offline";
 
 const prayerLabels = [["fajrDone", "الفجر"], ["dhuhrDone", "الظهر"], ["asrDone", "العصر"], ["maghribDone", "المغرب"], ["ishaDone", "العشاء"]] as const;
 const anchorLabels: Record<string, string> = { fajr: "بعد الفجر", dhuhr: "قبل الظهر", asr: "بعد العصر", maghrib: "بعد المغرب", isha: "بعد العشاء", anytime: "مرنة" };
 
-function dateKeyForTimezone(timezone: string) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    return `${values.year}-${values.month}-${values.day}`;
-  } catch { return new Date().toISOString().slice(0, 10); }
-}
 function browserTimezone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return "Africa/Cairo"; } }
-function mondayDateKey(dateKey: string) { const date = new Date(`${dateKey}T00:00:00Z`); const day = date.getUTCDay(); date.setUTCDate(date.getUTCDate() - (day === 0 ? 6 : day - 1)); return date.toISOString().slice(0, 10); }
 function dayLabel(dateKey: string) { return new Intl.DateTimeFormat("ar-EG", { weekday: "short" }).format(new Date(`${dateKey}T12:00:00`)); }
+// One offline flush at a time. The flush was guarded only by its effect
+// cleanup, so going offline and back online while a queued request was still
+// in flight started a second flush that re-sent the same operation.
+let offlineFlushInProgress = false;
+
 export default function Today() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const settings = trpc.product.settings.get.useQuery(undefined, { enabled: Boolean(user) });
   const timezone = settings.data?.timezone ?? browserTimezone();
-  const dateKey = useMemo(() => dateKeyForTimezone(timezone), [timezone]);
+  const dateKey = useCurrentDateKey(timezone);
   const [taskTitle, setTaskTitle] = useState("");
   const [anchor, setAnchor] = useState("anytime");
   const [goal, setGoal] = useState("");
@@ -43,7 +42,7 @@ export default function Today() {
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
   const [offlineSnapshot, setOfflineSnapshot] = useState(() => user ? readTodaySnapshot(user.id, dateKey) : null);
   const today = trpc.product.today.get.useQuery({ dateKey }, { enabled: Boolean(user) });
-  const weekStartDate = useMemo(() => mondayDateKey(dateKey), [dateKey]);
+  const weekStartDate = useMemo(() => weekStartDateKey(dateKey), [dateKey]);
   const weeklyProgress = trpc.product.today.weeklyProgress.useQuery({ weekStartDate }, { enabled: Boolean(user) });
   const study = trpc.product.study.list.useQuery(undefined, { enabled: Boolean(user) });
   const academic = trpc.profile.getAcademic.useQuery(undefined, { enabled: Boolean(user) });
@@ -52,7 +51,33 @@ export default function Today() {
   const refreshWeekly = () => utils.product.today.weeklyProgress.invalidate({ weekStartDate });
   const addTask = trpc.product.today.addTask.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
   const toggleTask = trpc.product.today.toggleTask.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
-  const saveWorship = trpc.product.today.saveWorship.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); refreshWeekly(); } });
+  // Worship saves send the whole day (every prayer flag plus wird pages), so
+  // two quick taps used to race: the second request was built from the
+  // pre-refetch data and undid the first. Now each tap is applied to the cache
+  // at once, the next tap builds on that, the saves run one at a time (scope),
+  // and the day is refetched only once the last of them has settled.
+  const worshipSavesInFlight = useRef(0);
+  const saveWorship = trpc.product.today.saveWorship.useMutation({
+    scope: { id: "today-save-worship" },
+    onMutate: async (input) => {
+      worshipSavesInFlight.current += 1;
+      const key = { dateKey: input.dateKey };
+      await utils.product.today.get.cancel(key);
+      const previous = utils.product.today.get.getData(key);
+      utils.product.today.get.setData(key, (old) => old ? { ...old, worship: { ...old.worship, ...input } as typeof old.worship } : old);
+      return { previous };
+    },
+    onError: (_error, input, context) => {
+      if (context?.previous) utils.product.today.get.setData({ dateKey: input.dateKey }, context.previous);
+      if (navigator.onLine) toast.error("تعذر حفظ عبادتك الآن. حاول مرة أخرى.");
+    },
+    onSettled: () => {
+      worshipSavesInFlight.current -= 1;
+      if (worshipSavesInFlight.current > 0) return;
+      utils.product.today.get.invalidate({ dateKey });
+      refreshWeekly();
+    },
+  });
   const addFocus = trpc.product.today.addFocus.useMutation({ onSuccess: () => { utils.product.today.get.invalidate({ dateKey }); utils.product.study.list.invalidate(); void utils.product.study.detail.invalidate(); refreshWeekly(); } });
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -84,9 +109,11 @@ export default function Today() {
   }, [today.data, user?.id, dateKey]);
 
   useEffect(() => {
-    if (!user?.id || isOffline || !hasQueuedOperations(user.id)) return;
+    if (!user?.id || isOffline || !hasQueuedOperations(user.id) || offlineFlushInProgress) return;
     let cancelled = false;
     const flush = async () => {
+      offlineFlushInProgress = true;
+      try {
       for (const operation of readQueuedOperations(user.id)) {
         if (cancelled) return;
         try {
@@ -99,13 +126,24 @@ export default function Today() {
           if (operation.kind === "toggle-task" && Number(operation.input.id) > 0) await toggleTask.mutateAsync(operation.input as never);
           if (operation.kind === "save-worship") await saveWorship.mutateAsync(operation.input as never);
           removeQueuedOperation(user.id, operation.id);
-        } catch {
+        } catch (error) {
+          // The server answered and refused this operation (validation, a
+          // task that no longer exists). Retrying can never succeed, and
+          // stopping here used to block every operation queued after it.
+          if (error instanceof TRPCClientError && error.data?.code) {
+            removeQueuedOperation(user.id, operation.id);
+            continue;
+          }
+          // No answer at all: the network dropped again. Keep the rest.
           return;
         }
       }
       clearQueuedOperations(user.id);
       void today.refetch();
       void weeklyProgress.refetch();
+      } finally {
+        offlineFlushInProgress = false;
+      }
     };
     void flush();
     return () => { cancelled = true; };
@@ -123,16 +161,30 @@ export default function Today() {
       queueOfflineOperation({ userId: user.id, kind: "add-task", input: { ...input, clientId } });
       setOfflineSnapshot((snapshot) => { if (!snapshot) return snapshot; const next = { ...snapshot, tasks: [...snapshot.tasks, { id: clientId, userId: user.id, title: input.title, dateKey, prayerAnchor: input.prayerAnchor, isDone: false, createdAt: new Date().toISOString() }], savedAt: new Date().toISOString() }; saveTodaySnapshot(next); return next; });
       toast.info("حُفظت المهمة على جهازك وستتزامن عند عودة الاتصال.");
-    } else addTask.mutate(input);
-    setTaskTitle("");
+      setTaskTitle("");
+    } else {
+      if (addTask.isPending) return;
+      addTask.mutate(input, {
+        onSuccess: () => setTaskTitle(""),
+        onError: () => toast.error("تعذر إضافة المهمة الآن. حاول مرة أخرى."),
+      });
+    }
   };
   const toggleTaskOfflineAware = (id: number) => {
-    if (!user?.id || !isOffline) { toggleTask.mutate({ id }); return; }
+    if (!user?.id || !isOffline) {
+      // toggleTask flips on the server, so a double tap used to flip twice.
+      if (toggleTask.isPending && toggleTask.variables?.id === id) return;
+      toggleTask.mutate({ id }, { onError: () => toast.error("تعذر تحديث المهمة الآن. حاول مرة أخرى.") });
+      return;
+    }
     if (id > 0) queueOfflineOperation({ userId: user.id, kind: "toggle-task", input: { id } });
     setOfflineSnapshot((snapshot) => { if (!snapshot) return snapshot; const next = { ...snapshot, tasks: snapshot.tasks.map((task) => task.id === id ? { ...task, isDone: !task.isDone } : task), savedAt: new Date().toISOString() }; saveTodaySnapshot(next); return next; });
     toast.info(id > 0 ? "سيتزامن إنجاز المهمة عند عودة الاتصال." : "سيتزامن إنجاز المهمة الجديدة عند عودة الاتصال.");
   };
 
+  // The latest worship state: the optimistic cache when online (so a second
+  // quick tap builds on the first), the render-time data otherwise.
+  const currentWorship = () => utils.product.today.get.getData({ dateKey })?.worship ?? data?.worship;
   const saveWorshipOfflineAware = (input: Parameters<typeof saveWorship.mutate>[0]) => {
     if (!user?.id || !isOffline) { saveWorship.mutate(input); return; }
     queueOfflineOperation({ userId: user.id, kind: "save-worship", input: input as unknown as Record<string, unknown> });
@@ -145,9 +197,12 @@ export default function Today() {
     if (!sessionGoal) { toast.error("أضف هدف الجلسة قبل البدء."); return; }
     const linkedSubject = linked?.subjectId ?? subjectId;
     const linkedItem = linked?.subjectItemId ?? subjectItemId;
-    addFocus.mutate({ goal: sessionGoal, durationMinutes, activityType, subjectId: linkedSubject ? Number(linkedSubject) : null, subjectItemId: linkedItem ? Number(linkedItem) : null });
-    setGoal("");
-    toast.success("اكتملت الجلسة وسُجلت في يومك.");
+    addFocus.mutate({ goal: sessionGoal, durationMinutes, activityType, subjectId: linkedSubject ? Number(linkedSubject) : null, subjectItemId: linkedItem ? Number(linkedItem) : null }, {
+      // Report success only once the session is stored; on failure the goal
+      // stays in the field so the student can see what was not saved.
+      onSuccess: () => { setGoal(""); toast.success("اكتملت الجلسة وسُجلت في يومك."); },
+      onError: () => toast.error("اكتملت الجلسة لكن تعذر حفظها. تأكد من الاتصال."),
+    });
   };
   const requestLocation = () => { if (!navigator.geolocation) { toast.error("المتصفح لا يدعم تحديد الموقع. أضف مدينتك من الإعدادات."); return; } navigator.geolocation.getCurrentPosition((position) => { setCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude }); toast.success("سنحدّث المواقيت من موقعك الحالي."); }, () => toast.error("تعذر الوصول إلى موقعك. يمكنك إدخال المدينة من الإعدادات."), { enableHighAccuracy: false, timeout: 10000 }); };
 
@@ -171,8 +226,8 @@ export default function Today() {
     <WeeklyProgressCard report={weeklyProgress.data} />
     <TodayClasses />
     <UpcomingRoomSessions />
-    <section id="worship-section" className="grid gap-6 lg:grid-cols-2"><section className="rounded-[2rem] border border-[#371931]/10 bg-white/45 p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-[#705466]">عبادتي</p><h2 className="font-display text-3xl">الصلاة والورد</h2></div><MoonStar className="h-6 w-6 text-[#9b7b3d]" /></div><PrayerSchedule timings={prayer.data?.timings ?? []} location={prayer.data?.location} timezone={prayer.data?.timezone ?? timezone} loading={prayer.isLoading} onRequestLocation={requestLocation} /><div className="mt-5 grid grid-cols-5 gap-2">{prayerLabels.map(([key, label]) => <button key={key} onClick={() => data && saveWorshipOfflineAware({ ...data.worship, dateKey, [key]: !data.worship[key] })} className={`rounded-2xl p-3 text-center text-xs font-bold transition ${data?.worship[key] ? "bg-[#371931] text-[#fff3e5]" : "bg-[#9b7b3d] text-[#705466]"}`}><span className="block text-lg">{data?.worship[key] ? "✓" : "○"}</span>{label}</button>)}</div><div className="mt-5 flex items-center justify-between rounded-2xl bg-[#ead9dd] p-4"><div className="flex items-center gap-3"><BookOpen className="h-4 w-4 text-[#705466]" /><span className="font-bold">ورد القرآن</span></div><div className="flex items-center gap-2"><button onClick={() => data && saveWorshipOfflineAware({ ...data.worship, dateKey, wirdPages: Math.max(0, data.worship.wirdPages - 1) })} className="h-8 w-8 rounded-full bg-white">−</button><span className="w-7 text-center font-bold">{data?.worship.wirdPages ?? 0}</span><button onClick={() => data && saveWorshipOfflineAware({ ...data.worship, dateKey, wirdPages: data.worship.wirdPages + 1 })} className="h-8 w-8 rounded-full bg-[#371931] text-[#fff3e5]">+</button></div></div></section>
-      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/45 p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-[#705466]">مهامي</p><h2 className="font-display text-3xl">خفيفة وواضحة</h2></div><Check className="h-6 w-6 text-[#705466]" /></div><div className="mt-5 flex gap-2"><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addNewTask()} placeholder="أضف مهمة صغيرة" className="min-w-0 flex-1 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 outline-none" /><select value={anchor} onChange={(event) => setAnchor(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 text-xs">{Object.entries(anchorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><button onClick={addNewTask} className="grid h-10 w-10 place-items-center rounded-xl bg-[#371931] text-[#fff3e5]"><Plus className="h-4 w-4" /></button></div><div className="mt-4 space-y-2">{data?.tasks.length ? data.tasks.map((task) => <button onClick={() => toggleTaskOfflineAware(task.id)} key={task.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] px-3 py-3 text-right"><span className={task.isDone ? "text-[#705466] line-through" : "font-semibold"}>{task.title}</span><span className={`rounded-full px-2 py-1 text-xs ${task.isDone ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#705466]"}`}>{task.isDone ? "تم" : anchorLabels[task.prayerAnchor]}</span></button>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-4 text-center text-sm text-[#705466]">أضف أول مهمة لتظهر هنا.</p>}</div>    </section></section>
+    <section id="worship-section" className="grid gap-6 lg:grid-cols-2"><section className="rounded-[2rem] border border-[#371931]/10 bg-white/45 p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-[#705466]">عبادتي</p><h2 className="font-display text-3xl">الصلاة والورد</h2></div><MoonStar className="h-6 w-6 text-[#9b7b3d]" /></div><PrayerSchedule timings={prayer.data?.timings ?? []} location={prayer.data?.location} timezone={prayer.data?.timezone ?? timezone} loading={prayer.isLoading} onRequestLocation={requestLocation} /><div className="mt-5 grid grid-cols-5 gap-2">{prayerLabels.map(([key, label]) => <button key={key} onClick={() => { const worship = currentWorship(); if (worship) saveWorshipOfflineAware({ ...worship, dateKey, [key]: !worship[key] }); }} className={`rounded-2xl p-3 text-center text-xs font-bold transition ${data?.worship[key] ? "bg-[#371931] text-[#fff3e5]" : "bg-[#9b7b3d] text-[#705466]"}`}><span className="block text-lg">{data?.worship[key] ? "✓" : "○"}</span>{label}</button>)}</div><div className="mt-5 flex items-center justify-between rounded-2xl bg-[#ead9dd] p-4"><div className="flex items-center gap-3"><BookOpen className="h-4 w-4 text-[#705466]" /><span className="font-bold">ورد القرآن</span></div><div className="flex items-center gap-2"><button onClick={() => { const worship = currentWorship(); if (worship) saveWorshipOfflineAware({ ...worship, dateKey, wirdPages: Math.max(0, worship.wirdPages - 1) }); }} className="h-8 w-8 rounded-full bg-white">−</button><span className="w-7 text-center font-bold">{data?.worship.wirdPages ?? 0}</span><button onClick={() => { const worship = currentWorship(); if (worship) saveWorshipOfflineAware({ ...worship, dateKey, wirdPages: worship.wirdPages + 1 }); }} className="h-8 w-8 rounded-full bg-[#371931] text-[#fff3e5]">+</button></div></div></section>
+      <section className="rounded-[2rem] border border-[#371931]/10 bg-white/45 p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-[#705466]">مهامي</p><h2 className="font-display text-3xl">خفيفة وواضحة</h2></div><Check className="h-6 w-6 text-[#705466]" /></div><div className="mt-5 flex gap-2"><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addNewTask()} placeholder="أضف مهمة صغيرة" className="min-w-0 flex-1 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 outline-none" /><select value={anchor} onChange={(event) => setAnchor(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 text-xs">{Object.entries(anchorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><button onClick={addNewTask} disabled={addTask.isPending} aria-label="أضف المهمة" className="grid h-10 w-10 disabled:opacity-60 place-items-center rounded-xl bg-[#371931] text-[#fff3e5]"><Plus className="h-4 w-4" /></button></div><div className="mt-4 space-y-2">{data?.tasks.length ? data.tasks.map((task) => <button onClick={() => toggleTaskOfflineAware(task.id)} key={task.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] px-3 py-3 text-right"><span className={task.isDone ? "text-[#705466] line-through" : "font-semibold"}>{task.title}</span><span className={`rounded-full px-2 py-1 text-xs ${task.isDone ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#705466]"}`}>{task.isDone ? "تم" : anchorLabels[task.prayerAnchor]}</span></button>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-4 text-center text-sm text-[#705466]">أضف أول مهمة لتظهر هنا.</p>}</div>    </section></section>
     <div id="quran-wird-section"><QuranWird /></div>
     <div id="hisn-muslim-section"><HisnMuslim /></div>
   </main></DashboardLayout>;

@@ -77,6 +77,15 @@ describe("serving the client build on Vercel", () => {
     expect(manifest.type).toBe("application/json");
   });
 
+  it("caches hashed assets for good and revalidates the entry points", async () => {
+    const asset = await fetch(baseUrl + "/assets/index-TEST.js");
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    for (const entry of ["/manifest.json", "/", "/pricing"]) {
+      const res = await fetch(baseUrl + entry);
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+    }
+  });
+
   it("answers a missing asset with 404 rather than index.html", async () => {
     // The blank-page signature: a 200 full of HTML for a path the browser is
     // going to hand to a <script> tag.

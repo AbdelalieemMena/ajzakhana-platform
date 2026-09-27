@@ -45,6 +45,21 @@ describe("focus timer transitions", () => {
     expect(normalizeCustomMinutes("not-a-number")).toBeNull();
   });
 
+  it("derives the countdown from the wall clock so a throttled tab does not finish late", () => {
+    let state = reduceFocusTimer(createFocusTimerState(1), { type: "toggle", canStart: true, now: 0 });
+    expect(state).toMatchObject({ isRunning: true, remainingSeconds: 60, endsAt: 60_000 });
+    // One tick after 25s of a frozen tab catches up in one step.
+    state = reduceFocusTimer(state, { type: "tick", now: 25_000 });
+    expect(state.remainingSeconds).toBe(35);
+    state = reduceFocusTimer(state, { type: "toggle", canStart: true, now: 30_000 });
+    expect(state).toMatchObject({ isRunning: false, remainingSeconds: 30, endsAt: undefined });
+    // Paused time does not count; resuming sets a fresh deadline.
+    state = reduceFocusTimer(state, { type: "toggle", canStart: true, now: 100_000 });
+    expect(state.endsAt).toBe(130_000);
+    state = reduceFocusTimer(state, { type: "tick", now: 500_000 });
+    expect(state).toMatchObject({ isRunning: false, remainingSeconds: 0, finished: true });
+  });
+
   it("resets the countdown without restarting or completing another session", () => {
     let state = { ...createFocusTimerState(50), isRunning: true, remainingSeconds: 2988 };
     state = reduceFocusTimer(state, { type: "reset" });

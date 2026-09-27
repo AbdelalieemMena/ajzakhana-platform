@@ -9,7 +9,7 @@
 // 2. Nothing is scheduled. "Resets at midnight" and "resets each Monday" are
 //    comparisons against an Africa/Cairo date computed at read time — there is
 //    no cron on this project and NFR-CST-01 will not buy one.
-import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 
 import { getDb } from "./db.js";
 import {
@@ -261,7 +261,15 @@ export async function ensureSessionSummary(input: { userId: number; roomId: numb
       .where(eq(studyRoomMembers.roomId, input.roomId)),
     db.select({ title: studyRoomGoals.title })
       .from(studyRoomGoals)
-      .where(and(eq(studyRoomGoals.roomId, input.roomId), eq(studyRoomGoals.isDone, true))),
+      // Only goals ticked off while this session was open. The room keeps its
+      // goals for its whole life, so without the window every summary listed
+      // everything the room had ever finished.
+      .where(and(
+        eq(studyRoomGoals.roomId, input.roomId),
+        eq(studyRoomGoals.isDone, true),
+        gte(studyRoomGoals.completedAt, session.createdAt),
+        lte(studyRoomGoals.completedAt, session.completedAt ?? new Date()),
+      )),
     db.select({ userId: roomSessionReflections.userId, text: roomSessionReflections.reflectionText, name: users.name })
       .from(roomSessionReflections)
       .innerJoin(users, eq(roomSessionReflections.userId, users.id))

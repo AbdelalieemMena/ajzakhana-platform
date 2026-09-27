@@ -72,6 +72,11 @@ export default function Exams() {
         <SectionGroup label="الجاي" title="العدّ التنازلي">
           {exams.isLoading ? (
             <Surface><p className="text-sm text-[#705466]">جارٍ التحميل…</p></Surface>
+          ) : exams.isError ? (
+            <Surface>
+              <p role="alert" className="text-sm font-bold text-[#371931] dark:text-[#fff3e5]">تعذر تحميل امتحاناتك.</p>
+              <button type="button" onClick={() => void exams.refetch()} className="mt-3 rounded-full border border-current px-4 py-2 text-sm font-bold text-[#705466] dark:text-[#ead9dd]">إعادة المحاولة</button>
+            </Surface>
           ) : !exams.data?.length ? (
             <Surface><p className="text-sm text-[#705466] dark:text-[#ead9dd]">مفيش امتحانات مسجّلة.</p></Surface>
           ) : (
@@ -146,6 +151,14 @@ function PlanTimeline({ examId, onChange }: { examId: number; onChange: () => vo
   });
 
   if (plan.isLoading) return <p className="mt-3 text-xs text-[#705466]">جارٍ تحميل الخطة…</p>;
+  if (plan.isError) {
+    return (
+      <div className="mt-3 text-xs text-[#705466] dark:text-[#ead9dd]">
+        <p role="alert">تعذر تحميل الخطة.</p>
+        <button type="button" onClick={() => void plan.refetch()} className="mt-2 font-bold text-[#6b5027] dark:text-[#d4af5a]">إعادة المحاولة</button>
+      </div>
+    );
+  }
   if (!plan.data?.length) {
     return <p className="mt-3 text-xs text-[#705466] dark:text-[#ead9dd]">الامتحان عدّى أو مفيش أيام متبقية.</p>;
   }

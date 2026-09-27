@@ -19,7 +19,7 @@ describe("cms studio", () => {
     ]);
     expect(page?.fields.find(field => field.key === "headline")?.value).toBe("عنوان جديد للدفعة");
     expect(page?.fields.find(field => field.key === "grant.title")?.visible).toBe(false);
-    expect(CMS_PAGES.map(item => item.key)).toEqual(["home", "pricing", "rooms", "notfound"]);
+    expect(CMS_PAGES.map(item => item.key)).toEqual(["home", "pricing", "rooms", "ajzakhantak", "notfound"]);
   });
 
   it("accepts only the super admin email and studio password", async () => {

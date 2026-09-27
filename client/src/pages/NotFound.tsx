@@ -3,6 +3,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Home } from "lucide-react";
 import { useLocation } from "wouter";
 import { useCmsPage } from "@/hooks/useCmsPage";
+import { Calligraphy } from "@/components/Calligraphy";
+import { FloatingTools } from "@/components/FloatingTools";
 
 export default function NotFound() {
   const [, setLocation] = useLocation();
@@ -13,7 +15,10 @@ export default function NotFound() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+    <div className="relative isolate min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+      <div aria-hidden className="home-glow pointer-events-none absolute inset-0 -z-10" />
+      <Calligraphy variant="seam" drift={20} />
+      <FloatingTools layout="notebook" />
       <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-[#ead9dd] backdrop-blur-sm dark:bg-[#5b334f]">
         <CardContent className="pt-8 pb-8 text-center">
           <div className="flex justify-center mb-6">

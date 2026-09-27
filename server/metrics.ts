@@ -1,4 +1,4 @@
-import { and, count, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { and, type AnyColumn, count, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
 import {
   achievementShares,
   cmsPageViews,
@@ -13,6 +13,15 @@ import { FUNNEL_TARGETS, REVIEW_LATENCY_TARGET_HOURS } from "../shared/successCr
 import { getDb } from "./db.js";
 
 export type MetricWindow = { from: Date; to: Date; label: string };
+
+/**
+ * The Africa/Cairo calendar day of a timestamp column, as a YYYY-MM-DD string.
+ * The columns are `timestamp without time zone` holding UTC, so a bare date()
+ * buckets by the UTC day and puts a session at 01:00 Cairo on the day before —
+ * the wrong day to compare with daily_worship.dateKey, which is a Cairo day.
+ */
+const cairoDay = (column: AnyColumn) =>
+  sql<string>`to_char((${column} at time zone 'UTC') at time zone 'Africa/Cairo', 'YYYY-MM-DD')`;
 
 export type MetricResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -126,7 +135,7 @@ export async function queryActivationCount(window: MetricWindow) {
   const db = await getDb();
   if (!db) throw new Error("قاعدة البيانات غير متاحة");
   const focus = await db
-    .select({ userId: focusSessions.userId, day: sql<string>`date(${focusSessions.completedAt})` })
+    .select({ userId: focusSessions.userId, day: cairoDay(focusSessions.completedAt) })
     .from(focusSessions)
     .where(and(gte(focusSessions.completedAt, window.from), lt(focusSessions.completedAt, window.to)));
   const worship = await db
@@ -153,7 +162,7 @@ export async function queryNorthStar(window: MetricWindow) {
   const db = await getDb();
   if (!db) throw new Error("قاعدة البيانات غير متاحة");
   const people = await db.select({ id: users.id, lastSignedIn: users.lastSignedIn }).from(users);
-  const focus = await db.select({ userId: focusSessions.userId, day: sql<string>`date(${focusSessions.completedAt})` }).from(focusSessions);
+  const focus = await db.select({ userId: focusSessions.userId, day: cairoDay(focusSessions.completedAt) }).from(focusSessions);
   const worship = await db.select({ userId: dailyWorship.userId, day: dailyWorship.dateKey }).from(dailyWorship);
   const complete = new Map<number, Set<string>>();
   const focusDays = new Map<number, Set<string>>();
@@ -249,7 +258,7 @@ export async function queryFunnelActuals(window: MetricWindow) {
         eq(userAccessGrants.isRevoked, false),
         gte(userAccessGrants.startsAt, window.from),
         lt(userAccessGrants.startsAt, window.to),
-        sql`${userAccessGrants.expiresAt} > date_add(${userAccessGrants.startsAt}, interval 60 day)`
+        sql`${userAccessGrants.expiresAt} > ${userAccessGrants.startsAt} + interval '60 days'`
       )
     );
   return {

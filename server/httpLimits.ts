@@ -20,7 +20,9 @@ export function rateLimitScope(url: string): "auth" | "checkout" | null {
   if (
     path.includes("/api/oauth") ||
     path.includes("/api/dev/owner-login") ||
-    path.includes("/api/cms/auth/login")
+    path.includes("/api/cms/auth/login") ||
+    path.includes("/api/auth/login") ||
+    path.includes("/api/auth/register")
   ) return "auth";
   if (path.includes("checkout.submit") || path.includes("checkout.create")) return "checkout";
   return null;

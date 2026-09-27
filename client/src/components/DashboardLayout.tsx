@@ -50,6 +50,11 @@ import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { trpc } from "@/lib/trpc";
+import { readStorage, writeStorage } from "@/lib/safeStorage";
+import { useAnnounceEvents } from "@/hooks/useAnnounceEvents";
+import { AppBackdrop } from "@/components/landing/AppBackdrop";
+import { Calligraphy } from "@/components/Calligraphy";
+import { FloatingTools } from "@/components/FloatingTools";
 import { Button } from "./ui/button";
 
 const menuItems = [
@@ -92,13 +97,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
-    return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
+    const saved = Number.parseInt(readStorage(SIDEBAR_WIDTH_KEY) ?? "", 10);
+    return Number.isFinite(saved) ? saved : DEFAULT_WIDTH;
   });
   const { loading, user } = useAuth();
 
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
+    writeStorage(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
   }, [sidebarWidth]);
 
   if (loading) {
@@ -107,7 +112,10 @@ export default function DashboardLayout({
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+      <div className="relative isolate flex items-center justify-center min-h-screen overflow-hidden bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+        <div aria-hidden className="home-glow pointer-events-none absolute inset-0 -z-10" />
+        <Calligraphy variant="seam" drift={16} />
+        <FloatingTools layout="notebook" />
         <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
           <BrandWordmark imageClassName="h-14 w-56" />
           <div className="flex flex-col items-center gap-6">
@@ -157,16 +165,13 @@ function RoomNotificationListener() {
     refetchOnWindowFocus: true,
   });
   const markSeen = trpc.product.rooms.markNotificationSeen.useMutation();
-  const announced = useRef(new Set<number>());
 
-  useEffect(() => {
-    pending.data?.forEach(event => {
-      if (announced.current.has(event.id)) return;
-      announced.current.add(event.id);
-      toast.info(event.title, { description: event.content });
-      markSeen.mutate({ id: event.id });
-    });
-  }, [pending.data]);
+  useAnnounceEvents(
+    "rooms",
+    pending.data,
+    event => toast.info(event.title, { description: event.content }),
+    id => markSeen.mutate({ id })
+  );
 
   return null;
 }
@@ -176,15 +181,13 @@ function ReminderNotificationListener() {
     refetchInterval: 60000,
   });
   const markSeen = trpc.notifications.markSeen.useMutation();
-  const announced = useRef(new Set<number>());
-  useEffect(() => {
-    pending.data?.forEach(event => {
-      if (announced.current.has(event.id)) return;
-      announced.current.add(event.id);
-      toast.info(event.title, { description: event.content, duration: 7000 });
-      markSeen.mutate({ id: event.id });
-    });
-  }, [pending.data]);
+  useAnnounceEvents(
+    "reminders",
+    pending.data,
+    event =>
+      toast.info(event.title, { description: event.content, duration: 7000 }),
+    id => markSeen.mutate({ id })
+  );
   return null;
 }
 function DashboardLayoutContent({
@@ -203,10 +206,10 @@ function DashboardLayoutContent({
   useEffect(() => {
     if (
       user?.id &&
-      sessionStorage.getItem("ajzakhana-login-confirmed") !== String(user.id)
+      readStorage("ajzakhana-login-confirmed", "session") !== String(user.id)
     ) {
       toast.success("مرحبًا بعودتك إلى أجزخانة");
-      sessionStorage.setItem("ajzakhana-login-confirmed", String(user.id));
+      writeStorage("ajzakhana-login-confirmed", String(user.id), "session");
     }
   }, [user?.id]);
 
@@ -464,7 +467,8 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="page-motion flex-1 p-4 md:p-6 lg:p-8">
+        <main className="page-motion relative isolate flex-1 p-4 md:p-6 lg:p-8">
+          <AppBackdrop />
           <AchievementSharePrompt />
           {children}
         </main>

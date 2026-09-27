@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { ArrowRight, BookOpen, CalendarDays, Check, Clock3, ExternalLink, FileText, Link2, Target } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { toast } from "sonner";
@@ -32,11 +32,23 @@ export default function SubjectDetail() {
       void utils.product.study.list.invalidate();
     },
   });
+  // toggleItem flips server-side and takes no target state, so each item stays
+  // locked until its request and the refetch after it settle; otherwise a
+  // double tap flips it straight back.
+  const [togglingItems, setTogglingItems] = useState<ReadonlySet<number>>(() => new Set());
+  const lockItem = (id: number, on: boolean) => setTogglingItems(current => {
+    const next = new Set(current);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  });
   const toggleItem = trpc.product.study.toggleItem.useMutation({
-    onSuccess: () => {
-      void utils.product.study.detail.invalidate({ subjectId });
-      void utils.product.study.list.invalidate();
-    },
+    onMutate: ({ id }) => lockItem(id, true),
+    onSuccess: () => Promise.all([
+      utils.product.study.detail.invalidate({ subjectId }),
+      utils.product.study.list.invalidate(),
+    ]),
+    onSettled: (_data, _error, { id }) => lockItem(id, false),
   });
   const addFocus = trpc.product.today.addFocus.useMutation({
     onSuccess: () => {
@@ -123,7 +135,9 @@ export default function SubjectDetail() {
                 subjectId={subject.id}
                 soundEnabled={settings.data?.soundEnabled ?? true}
                 soundVolume={settings.data?.soundVolume ?? 70}
-                onToggle={() => toggleItem.mutate({ id: item.id })}
+                onToggle={() => {
+                  if (!togglingItems.has(item.id)) toggleItem.mutate({ id: item.id });
+                }}
                 onUpdateTarget={targetMinutes => updateItemTarget.mutate({ id: item.id, targetMinutes })}
                 onCompleteSession={input => addFocus.mutate({ ...input, activityType: "study" })}
               />
@@ -138,8 +152,9 @@ export default function SubjectDetail() {
                   <button
                     key={item.id}
                     type="button"
+                    disabled={togglingItems.has(item.id)}
                     onClick={() => toggleItem.mutate({ id: item.id })}
-                    className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] p-3 text-right dark:bg-white/10"
+                    className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] p-3 text-right disabled:opacity-60 dark:bg-white/10"
                   >
                     <div className="flex items-center gap-3">
                       <span className={`grid h-6 w-6 place-items-center rounded-full ${item.status === "done" ? "bg-[#371931] text-[#fff3e5]" : "border border-[#371931]/20 dark:border-white/20"}`}>

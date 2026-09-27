@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { canAccessAdmin } from "../shared/rootAdmin.js";
+import { GENERIC_ERROR_MESSAGE, isDatabaseError } from "./_core/errors.js";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import {
   exportLaunchNoticeAudience,
@@ -76,6 +77,13 @@ const ownerAdminProcedure = adminProcedure.use(({ ctx, next }) => {
 });
 
 function asTrpc(error: unknown): never {
+  // A driver error is our failure, not a bad request, and its message names
+  // tables, constraints and parameters. Log it; tell the user only that it
+  // did not go through.
+  if (isDatabaseError(error)) {
+    console.error("[business] database error", error);
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: GENERIC_ERROR_MESSAGE, cause: error });
+  }
   const message = error instanceof Error ? error.message : "تعذر إتمام العملية";
   throw new TRPCError({ code: "BAD_REQUEST", message });
 }

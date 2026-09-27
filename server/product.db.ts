@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
   academicExams,
   academicProfiles,
@@ -41,6 +41,7 @@ import {
 import { getDb, getNotificationPreference } from "./db.js";
 import { ACHIEVEMENT_DEFINITIONS } from "../shared/achievements.js";
 import { attachLectureFocus } from "../shared/lectureProgress.js";
+import { cairoDateKey } from "../shared/roomCohort.js";
 
 const emptyWorship = (userId: number, dateKey: string) => ({
   id: 0,
@@ -226,12 +227,16 @@ export async function toggleAcademicExam(userId: number, examId: number) {
   await db.update(academicExams).set({ status: exam.status === "done" ? "planned" : "done" }).where(and(eq(academicExams.id, examId), eq(academicExams.userId, userId)));
 }
 
+// Postgres sorts NULL above everything in a descending order, so a source that
+// was never opened would otherwise lead the list ahead of the one opened today.
+const lastOpenedFirst = sql`${favoriteSources.lastOpenedAt} desc nulls last`;
+
 export async function listFavoriteSources(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.select({ source: favoriteSources, subjectTitle: subjects.title }).from(favoriteSources)
     .leftJoin(subjects, and(eq(favoriteSources.subjectId, subjects.id), eq(favoriteSources.userId, subjects.userId)))
-    .where(eq(favoriteSources.userId, userId)).orderBy(desc(favoriteSources.lastOpenedAt), desc(favoriteSources.createdAt));
+    .where(eq(favoriteSources.userId, userId)).orderBy(lastOpenedFirst, desc(favoriteSources.createdAt));
 }
 
 export async function createFavoriteSource(input: { userId: number; subjectId?: number | null; name: string; sourceType: string; url: string }) {
@@ -271,12 +276,32 @@ export async function listSubjects(userId: number) {
   const rows = await db.select({ subject: subjects, termTitle: academicTerms.title }).from(subjects)
     .leftJoin(academicTerms, and(eq(subjects.termId, academicTerms.id), eq(subjects.userId, academicTerms.userId)))
     .where(eq(subjects.userId, userId)).orderBy(asc(subjects.createdAt));
-  return Promise.all(rows.map(async ({ subject, termTitle }) => {
-    const [items, exams, sessions] = await Promise.all([
-      db.select().from(subjectItems).where(and(eq(subjectItems.userId, userId), eq(subjectItems.subjectId, subject.id))).orderBy(asc(subjectItems.createdAt)),
-      db.select().from(academicExams).where(and(eq(academicExams.userId, userId), eq(academicExams.subjectId, subject.id))).orderBy(asc(academicExams.scheduledFor)),
-      db.select().from(focusSessions).where(and(eq(focusSessions.userId, userId), eq(focusSessions.subjectId, subject.id))).orderBy(desc(focusSessions.completedAt)),
-    ]);
+  if (!rows.length) return [];
+  // One query per table for every subject at once, grouped here, instead of
+  // three queries per subject. Each group keeps the order its query gave it.
+  const subjectIds = rows.map(({ subject }) => subject.id);
+  const [allItems, allExams, allSessions] = await Promise.all([
+    db.select().from(subjectItems).where(and(eq(subjectItems.userId, userId), inArray(subjectItems.subjectId, subjectIds))).orderBy(asc(subjectItems.createdAt)),
+    db.select().from(academicExams).where(and(eq(academicExams.userId, userId), inArray(academicExams.subjectId, subjectIds))).orderBy(asc(academicExams.scheduledFor)),
+    db.select().from(focusSessions).where(and(eq(focusSessions.userId, userId), inArray(focusSessions.subjectId, subjectIds))).orderBy(desc(focusSessions.completedAt)),
+  ]);
+  const groupBySubject = <T extends { subjectId: number | null }>(list: T[]) => {
+    const grouped = new Map<number, T[]>();
+    for (const row of list) {
+      if (row.subjectId == null) continue;
+      const bucket = grouped.get(row.subjectId);
+      if (bucket) bucket.push(row);
+      else grouped.set(row.subjectId, [row]);
+    }
+    return grouped;
+  };
+  const itemsBySubject = groupBySubject(allItems);
+  const examsBySubject = groupBySubject(allExams);
+  const sessionsBySubject = groupBySubject(allSessions);
+  return rows.map(({ subject, termTitle }) => {
+    const items = itemsBySubject.get(subject.id) ?? [];
+    const exams = examsBySubject.get(subject.id) ?? [];
+    const sessions = sessionsBySubject.get(subject.id) ?? [];
     return {
       ...subject,
       termTitle: termTitle ?? null,
@@ -285,7 +310,7 @@ export async function listSubjects(userId: number) {
       sessions: sessions.slice(0, 8).map((session) => ({ ...session, studyItemTitle: items.find((item) => item.id === session.subjectItemId)?.title ?? null })),
       totalFocusMinutes: sessions.reduce((sum, session) => sum + session.durationMinutes, 0),
     };
-  }));
+  });
 }
 
 export async function getSubjectDetail(userId: number, subjectId: number) {
@@ -299,7 +324,7 @@ export async function getSubjectDetail(userId: number, subjectId: number) {
     db.select().from(subjectItems).where(and(eq(subjectItems.userId, userId), eq(subjectItems.subjectId, subjectId))).orderBy(asc(subjectItems.createdAt)),
     db.select().from(academicExams).where(and(eq(academicExams.userId, userId), eq(academicExams.subjectId, subjectId))).orderBy(asc(academicExams.scheduledFor)),
     db.select().from(focusSessions).where(and(eq(focusSessions.userId, userId), eq(focusSessions.subjectId, subjectId))).orderBy(desc(focusSessions.completedAt)),
-    db.select().from(favoriteSources).where(and(eq(favoriteSources.userId, userId), eq(favoriteSources.subjectId, subjectId))).orderBy(desc(favoriteSources.lastOpenedAt)),
+    db.select().from(favoriteSources).where(and(eq(favoriteSources.userId, userId), eq(favoriteSources.subjectId, subjectId))).orderBy(lastOpenedFirst),
     db.select().from(studyRooms).where(and(eq(studyRooms.ownerId, userId), eq(studyRooms.subjectId, subjectId))).orderBy(desc(studyRooms.createdAt)),
   ]);
   type SubjectTimelineEvent = { id: string; kind: string; title: string; date: Date; status: string; itemType?: string; notes?: string | null; activityType?: string; durationMinutes?: number; sourceType?: string; url?: string };
@@ -461,14 +486,17 @@ export async function createStudyRoom(input: { userId: number; subjectId: number
   });
 }
 
-export async function listStudyRooms(userId: number) {
+// The rooms a user belongs to, optionally narrowed to one, with the counts and
+// goals each card shows. Shared by the list and by getStudyRoom so a single
+// room is built exactly as it appears in the list, without building the list.
+async function loadMemberRooms(userId: number, roomId?: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const rows = await db.select({ room: studyRooms, membership: studyRoomMembers, subject: subjects })
     .from(studyRoomMembers)
     .innerJoin(studyRooms, eq(studyRoomMembers.roomId, studyRooms.id))
     .innerJoin(subjects, eq(studyRooms.subjectId, subjects.id))
-    .where(eq(studyRoomMembers.userId, userId))
+    .where(roomId === undefined ? eq(studyRoomMembers.userId, userId) : and(eq(studyRoomMembers.userId, userId), eq(studyRooms.id, roomId)))
     .orderBy(desc(studyRooms.createdAt));
   const roomIds = rows.map((row) => row.room.id);
   const [members, goals] = await Promise.all([
@@ -492,13 +520,20 @@ export async function listStudyRooms(userId: number) {
   });
 }
 
+export async function listStudyRooms(userId: number) {
+  return loadMemberRooms(userId);
+}
+
 export async function joinStudyRoom(userId: number, inviteCode: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const room = (await db.select().from(studyRooms).where(and(eq(studyRooms.inviteCode, inviteCode), eq(studyRooms.isActive, true))).limit(1))[0];
   if (!room) throw new Error("Study room not found");
-  const existing = (await db.select().from(studyRoomMembers).where(and(eq(studyRoomMembers.roomId, room.id), eq(studyRoomMembers.userId, userId))).limit(1))[0];
-  if (!existing) await db.insert(studyRoomMembers).values({ roomId: room.id, userId, role: "member" });
+  // The unique (roomId, userId) index decides, not a prior read: two joins at
+  // once used to both see "not a member" and the second hit the constraint.
+  // An existing member keeps the role they already have.
+  await db.insert(studyRoomMembers).values({ roomId: room.id, userId, role: "member" })
+    .onConflictDoNothing({ target: [studyRoomMembers.roomId, studyRoomMembers.userId] });
   return { roomId: room.id };
 }
 
@@ -635,8 +670,7 @@ export async function listSuggestedStudyRooms(userId: number, limit = 12) {
 }
 
 export async function getStudyRoom(userId: number, roomId: number) {
-  const rooms = await listStudyRooms(userId);
-  const room = rooms.find((item) => item.id === roomId);
+  const room = (await loadMemberRooms(userId, roomId))[0];
   if (!room) throw new Error("Study room not found");
   return room;
 }
@@ -707,6 +741,20 @@ export async function listRoomBoardPages(userId: number, roomId: number) {
   };
 }
 
+type DbHandle = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type TxHandle = Parameters<Parameters<DbHandle["transaction"]>[0]>[0];
+
+/** Serialise writers on one room for the rest of the transaction. */
+async function lockStudyRoom(tx: TxHandle, roomId: number) {
+  const room = (await tx.select({ id: studyRooms.id }).from(studyRooms).where(eq(studyRooms.id, roomId)).for("update"))[0];
+  if (!room) throw new Error("Study room not found");
+}
+
+async function countBoardPages(tx: TxHandle, roomId: number) {
+  const row = (await tx.select({ value: count() }).from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, roomId)))[0];
+  return Number(row?.value ?? 0);
+}
+
 export async function createRoomBoardPage(input: {
   userId: number;
   roomId: number;
@@ -717,22 +765,27 @@ export async function createRoomBoardPage(input: {
   await assertBoardTreeRole(input.userId, input.roomId);
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const count = (await db.select({ id: studyRoomBoardPages.id }).from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, input.roomId))).length;
-  if (count >= ROOM_BOARD_PAGE_LIMIT) throw new Error("اكتملت صفحات الغرفة العشرين");
   const templateId = parseBoardTemplateId(input.template);
   const template = templateId ? ROOM_BOARD_TEMPLATES.find((item) => item.id === templateId) : null;
   const title = input.title?.trim() || template?.title || "صفحة جديدة";
   const kind = template?.kind ?? input.kind;
   const blocks = templateId ? blocksForTemplate(templateId) : defaultRoomBoardBlocks();
-  const inserted = await db.insert(studyRoomBoardPages).values({
-    roomId: input.roomId,
-    title,
-    kind,
-    sortOrder: count,
-    blocksJson: JSON.stringify(blocks),
-    updatedBy: input.userId,
-  }).returning({ id: studyRoomBoardPages.id });
-  return { id: inserted[0]?.id ?? null };
+  // The room row is the lock: two creates at once both counted 19 and both
+  // inserted, landing the room on 21 pages.
+  return db.transaction(async (tx) => {
+    await lockStudyRoom(tx, input.roomId);
+    const pageCount = await countBoardPages(tx, input.roomId);
+    if (pageCount >= ROOM_BOARD_PAGE_LIMIT) throw new Error("اكتملت صفحات الغرفة العشرين");
+    const inserted = await tx.insert(studyRoomBoardPages).values({
+      roomId: input.roomId,
+      title,
+      kind,
+      sortOrder: pageCount,
+      blocksJson: JSON.stringify(blocks),
+      updatedBy: input.userId,
+    }).returning({ id: studyRoomBoardPages.id });
+    return { id: inserted[0]?.id ?? null };
+  });
 }
 
 export async function listRoomRoster(userId: number, roomId: number) {
@@ -768,12 +821,16 @@ export async function deleteRoomBoardPage(input: { userId: number; roomId: numbe
   await assertBoardTreeRole(input.userId, input.roomId);
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const pages = await db.select().from(studyRoomBoardPages).where(eq(studyRoomBoardPages.roomId, input.roomId));
-  if (pages.length <= 1) throw new Error("تبقى صفحة واحدة على الأقل");
-  const page = pages.find((item) => item.id === input.pageId);
-  if (!page) throw new Error("Board page not found");
-  await db.delete(studyRoomBoardPages).where(eq(studyRoomBoardPages.id, input.pageId));
-  return { success: true };
+  // Locked on the room for the same reason as create: two deletes at once each
+  // saw two pages and together left the room with none.
+  return db.transaction(async (tx) => {
+    await lockStudyRoom(tx, input.roomId);
+    if ((await countBoardPages(tx, input.roomId)) <= 1) throw new Error("تبقى صفحة واحدة على الأقل");
+    const page = (await tx.select({ id: studyRoomBoardPages.id }).from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).limit(1))[0];
+    if (!page) throw new Error("Board page not found");
+    await tx.delete(studyRoomBoardPages).where(eq(studyRoomBoardPages.id, input.pageId));
+    return { success: true };
+  });
 }
 
 export async function saveRoomBoardPage(input: { userId: number; roomId: number; pageId: number; blocks: unknown }) {
@@ -795,15 +852,19 @@ export async function appendRoomSessionToBoard(input: { userId: number; roomId: 
   if (!db) throw new Error("Database unavailable");
   const session = (await db.select().from(studyRoomSessions).where(and(eq(studyRoomSessions.id, input.sessionId), eq(studyRoomSessions.roomId, input.roomId), eq(studyRoomSessions.status, "completed"))).limit(1))[0];
   if (!session) throw new Error("Completed room session not found");
-  const page = (await db.select().from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).limit(1))[0];
-  if (!page) throw new Error("Board page not found");
-  const blocks = appendMeetingNotesBlock(safeParseBlocks(page.blocksJson) as RoomBoardBlock[], {
-    goal: session.goal,
-    notes: session.meetingNotes ?? "",
-    at: session.completedAt ?? new Date(),
+  // Read-modify-write of blocksJson under a row lock, so a concurrent append
+  // cannot read the same blocks and have one of the two notes silently lost.
+  return db.transaction(async (tx) => {
+    const page = (await tx.select().from(studyRoomBoardPages).where(and(eq(studyRoomBoardPages.id, input.pageId), eq(studyRoomBoardPages.roomId, input.roomId))).for("update"))[0];
+    if (!page) throw new Error("Board page not found");
+    const blocks = appendMeetingNotesBlock(safeParseBlocks(page.blocksJson) as RoomBoardBlock[], {
+      goal: session.goal,
+      notes: session.meetingNotes ?? "",
+      at: session.completedAt ?? new Date(),
+    });
+    await tx.update(studyRoomBoardPages).set({ blocksJson: JSON.stringify(blocks), updatedBy: input.userId }).where(eq(studyRoomBoardPages.id, input.pageId));
+    return { blocks };
   });
-  await db.update(studyRoomBoardPages).set({ blocksJson: JSON.stringify(blocks), updatedBy: input.userId }).where(eq(studyRoomBoardPages.id, input.pageId));
-  return { blocks };
 }
 
 export async function listRoomSubjectPins(userId: number, roomId: number) {
@@ -898,6 +959,9 @@ export async function createRoomSession(input: { userId: number; roomId: number;
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async (tx) => {
+    // Without the room lock two opens at once both found no active session and
+    // both inserted one; the second now waits and then sees the first.
+    await lockStudyRoom(tx, input.roomId);
     const active = (await tx.select().from(studyRoomSessions)
       .where(and(eq(studyRoomSessions.roomId, input.roomId), inArray(studyRoomSessions.status, ["running", "paused"])))
       .limit(1))[0];
@@ -985,7 +1049,7 @@ export async function getProfileSummary(userId: number) {
     : [];
   const personalMinutes = focus.reduce((sum, session) => sum + session.durationMinutes, 0);
   const roomMinutes = roomSessions.reduce((sum, session) => sum + Math.round(session.elapsedSeconds / 60), 0);
-  const activeDays = new Set(focus.map((session) => session.completedAt.toISOString().slice(0, 10))).size;
+  const activeDays = new Set(focus.map((session) => cairoDateKey(session.completedAt))).size;
   const achievements = [
     { id: "first-session", ...ACHIEVEMENT_DEFINITIONS["first-session"], unlocked: focus.length > 0 },
     { id: "five-sessions", ...ACHIEVEMENT_DEFINITIONS["five-sessions"], unlocked: focus.length >= 5 },

@@ -32,13 +32,15 @@ export function useAuth(options?: UseAuthOptions) {
     try {
       await logoutMutation.mutateAsync();
     } catch (error: unknown) {
+      // The finally block below signs the user out locally either way, so a
+      // failed server call is not surfaced as a rejection: callers use
+      // `onClick={logout}` or `.then(redirect)` with no catch, and rethrowing
+      // left the rejection unhandled and skipped their redirect.
       if (
-        error instanceof TRPCClientError &&
-        error.data?.code === "UNAUTHORIZED"
+        !(error instanceof TRPCClientError && error.data?.code === "UNAUTHORIZED")
       ) {
-        return;
+        console.warn("[auth] logout request failed", error);
       }
-      throw error;
     } finally {
       try {
         await cmsApi.logout();

@@ -47,13 +47,17 @@ export function FocusTimer({ initialMinutes = 25, onComplete, compact = false, c
 
   useEffect(() => {
     if (!autoStart) return;
-    dispatch({ type: "toggle", canStart: true });
+    dispatch({ type: "toggle", canStart: true, now: Date.now() });
   }, [autoStart]);
 
   useEffect(() => {
     if (!state.isRunning) return;
-    const interval = window.setInterval(() => dispatch({ type: "tick" }), 1000);
-    return () => window.clearInterval(interval);
+    // Ticks only trigger a re-read of the wall clock; a throttled or frozen tab
+    // catches up on the next tick or as soon as it becomes visible again.
+    const sync = () => dispatch({ type: "tick", now: Date.now() });
+    const interval = window.setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", sync);
+    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", sync); };
   }, [state.isRunning]);
 
   useEffect(() => {
@@ -75,7 +79,7 @@ export function FocusTimer({ initialMinutes = 25, onComplete, compact = false, c
       setCustomMinutesError("");
       if (requestedMinutes !== state.selectedMinutes) dispatch({ type: "reset", minutes: requestedMinutes });
     }
-    dispatch({ type: "toggle", canStart });
+    dispatch({ type: "toggle", canStart, now: Date.now() });
   };
   const applyCustomMinutes = () => {
     const minutes = normalizeCustomMinutes(customMinutes);

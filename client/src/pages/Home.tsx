@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -6,25 +6,18 @@ import {
   BookOpen,
   BookMarked,
   Brain,
-  CalendarDays,
   Check,
   ChevronDown,
-  CirclePlay,
-  Clock3,
   Coffee,
   Compass,
-  Heart,
   Library,
-  Menu,
   MoonStar,
-  Sun,
-  PhoneCall,
   Play,
   Send,
   Sparkles,
   TimerReset,
   Users,
-  X,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
@@ -32,9 +25,23 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { brandLogos } from "@/lib/brandAssets";
-import { useTheme } from "@/contexts/ThemeContext";
 import { useCmsPage } from "@/hooks/useCmsPage";
-import { useSupportContact } from "@/hooks/useSupportContact";
+import { FloatingTools } from "@/components/FloatingTools";
+import { SiteHeader } from "@/components/landing/SiteHeader";
+import { SiteFooter } from "@/components/landing/SiteFooter";
+import { Picture } from "@/components/Picture";
+import { Calligraphy } from "@/components/Calligraphy";
+import { PaperSheet, Scribble, StickyNote } from "@/components/landing/Paper";
+import { ArcBand } from "@/components/landing/ArcBand";
+import { readStorage, writeStorage } from "@/lib/safeStorage";
+import { showSystemNotification, useAnnounceEvents } from "@/hooks/useAnnounceEvents";
+import {
+  DEFAULT_SAAS_PLANS,
+  ORG_SEAT_LIMIT,
+  ROOMS_PAID_STARTS_AT_ISO,
+  organizationPerSeatCents,
+  organizationSeatSavingsPercent,
+} from "@shared/saasPlans";
 const LandingAppPreview = lazy(() =>
   import("@/components/LandingAppPreview").then(module => ({
     default: module.LandingAppPreview,
@@ -48,8 +55,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const logoLightUrl = brandLogos.wordmarkLight;
-const logoDarkUrl = brandLogos.wordmarkDark;
 const welcomeWordmarkUrl = brandLogos.wordmarkDark;
 const studentIdentityImage = "/images/ajzakhana-university-students.png";
 const images = {
@@ -57,6 +62,10 @@ const images = {
   rest: "/images/ajzakhana-rest.jpg",
   worship: "/images/ajzakhana-worship.jpg",
   ilm: "/images/ajzakhana-ilm.jpg",
+  library: "/images/splash-books.jpg",
+  timer: "/images/ajzakhana-timer.jpg",
+  // Pexels 34213081: a to-do list being planned on a tablet.
+  rooms: "/images/ajzakhana-rooms-plan.jpg",
 };
 
 const tickerItems = [
@@ -70,88 +79,100 @@ const tickerItems = [
   "غرف الرفقة",
 ];
 
-const features = [
+type Feature = {
+  key: "study" | "rest" | "worship" | "ilm" | "library" | "timer" | "rooms";
+  title: string;
+  text: string;
+  icon: typeof BookOpen;
+  path: string;
+  image?: string;
+  // Framing for the image inside the tile, when the default centre crop
+  // hides the subject.
+  imageClass?: string;
+  paid?: boolean;
+  // Bento placement. `order` puts the tiles in reading order on every
+  // breakpoint; on lg the grid is four columns and three rows.
+  layout: string;
+};
+
+const features: Feature[] = [
   {
+    key: "study",
     title: "مذاكرتي",
     text: "موادك، محاضراتك، ومهامك في خطّة واضحة لا تترك شيئًا للصدفة.",
     icon: BookOpen,
-    tone: "bg-[#9b7b3d]",
     path: "/subjects",
+    image: images.study,
+    layout: "order-1 sm:col-span-2 lg:row-span-2",
   },
   {
+    key: "rest",
     title: "راحتي",
     text: "استراحة مقصودة، قائمة خفيفة، وعجلة لطيفة تعرف متى تمنحك نفسًا.",
     icon: Coffee,
-    tone: "bg-[#ead9dd]",
     path: "/space",
+    image: images.rest,
+    layout: "order-6",
   },
   {
+    key: "worship",
     title: "عبادتي",
     text: "وردك، صلاتك وأذكارك في روتين هادئ يحترم خصوصيتك وإيقاع يومك.",
     icon: MoonStar,
-    tone: "bg-[#9b7b3d]",
     path: "/today#worship-section",
+    image: images.worship,
+    layout: "order-3",
   },
   {
+    key: "ilm",
     title: "علمي الشرعي",
     text: "مسارات تعلّم، دروس وملاحظات تحفظ أثر ما تقرأه وتراجعه.",
     icon: BookMarked,
-    tone: "bg-[#ead9dd]",
     path: "/today#hisn-muslim-section",
+    image: images.ilm,
+    layout: "order-4",
   },
   {
+    key: "library",
     title: "مكتبتي",
     text: "روابطك، بودكاستك ومفضلاتك في مكتبة شخصية سهلة الرجوع.",
     icon: Library,
-    tone: "bg-[#ead9dd]",
     path: "/space#canvas-section",
+    image: images.library,
+    layout: "order-7 sm:col-span-2",
   },
   {
+    key: "timer",
     title: "التايمر",
     text: "جلسات تركيز مرنة، صوت بداية ونهاية، وسجل صادق لما أنجزت.",
     icon: TimerReset,
-    tone: "bg-[#ead9dd]",
     path: "/today#focus-timer",
+    image: images.timer,
+    imageClass: "object-[center_20%]",
+    layout: "order-5",
   },
   {
+    key: "rooms",
     title: "غرف الرفقة",
     text: "هدف واحد، مؤقت مشترك، ورفاق لا يتركونك في منتصف المسألة.",
     icon: Users,
-    tone: "bg-[#9b7b3d]",
     path: "/rooms",
+    image: images.rooms,
+    imageClass: "object-[center_40%]",
+    paid: true,
+    layout: "order-2 sm:col-span-2",
   },
 ];
 
-const mainSections = [
-  {
-    title: "مذاكرتي",
-    subtitle: "خطة واضحة لكل فصل",
-    image: images.study,
-    className: "md:col-span-2",
-    path: "/subjects",
-  },
-  {
-    title: "راحتي",
-    subtitle: "مساحة صغيرة تستعيدك",
-    image: images.rest,
-    className: "",
-    path: "/space",
-  },
-  {
-    title: "عبادتي",
-    subtitle: "ورد هادئ يرافق يومك",
-    image: images.worship,
-    className: "",
-    path: "/today#worship-section",
-  },
-  {
-    title: "علمي الشرعي",
-    subtitle: "تعلم منظم على مهل",
-    image: images.ilm,
-    className: "md:col-span-2",
-    path: "/today#hisn-muslim-section",
-  },
-];
+type LiveFeature = Feature & { hidden: boolean };
+
+const planPrice = (slug: (typeof DEFAULT_SAAS_PLANS)[number]["slug"]) =>
+  DEFAULT_SAAS_PLANS.find(plan => plan.slug === slug)!;
+const soloMonthly = planPrice("individual-monthly").priceCents / 100;
+const soloYearly = planPrice("individual-yearly").priceCents / 100;
+const circleMonthly = planPrice("org-monthly").priceCents / 100;
+const circleSeat = organizationPerSeatCents(planPrice("org-monthly")) / 100;
+const seatSavings = organizationSeatSavingsPercent();
 
 const fadeUp = {
   hidden: { opacity: 0, y: 22 },
@@ -159,37 +180,30 @@ const fadeUp = {
 };
 
 export default function Home() {
-  const { isAuthenticated, user } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
   const [focusStarted, setFocusStarted] = useState(false);
   const [activeMiniCard, setActiveMiniCard] = useState("الصلاة");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState("top");
   const [, setLocation] = useLocation();
-  const { theme, toggleTheme } = useTheme();
   const cms = useCmsPage("home");
-  const supportContact = useSupportContact();
-  const featureKeys = ["study", "rest", "worship", "ilm", "library", "timer", "rooms"] as const;
-  const liveFeatures = features
-    .map((feature, index) => {
-      const key = featureKeys[index];
-      return {
-        ...feature,
-        title: cms.t(`feature.${key}.title`, feature.title),
-        text: cms.t(`feature.${key}.text`, feature.text),
-        hidden: !cms.show(`feature.${key}.title`),
-      };
-    })
+  const roomsStillFree = Date.now() < Date.parse(ROOMS_PAID_STARTS_AT_ISO);
+  const liveFeatures: LiveFeature[] = features
+    .map(feature => ({
+      ...feature,
+      title: cms.t(`feature.${feature.key}.title`, feature.title),
+      text: cms.t(`feature.${feature.key}.text`, feature.text),
+      hidden: !cms.show(`feature.${feature.key}.title`),
+    }))
     .filter(feature => !feature.hidden);
 
   useEffect(() => {
-    if (localStorage.getItem("ajzakhana-welcome-seen") !== "1")
+    if (readStorage("ajzakhana-welcome-seen") !== "1")
       setWelcomeOpen(true);
   }, []);
 
   const dismissWelcome = () => {
-    localStorage.setItem("ajzakhana-welcome-seen", "1");
+    writeStorage("ajzakhana-welcome-seen", "1");
     setWelcomeOpen(false);
   };
 
@@ -203,173 +217,21 @@ export default function Home() {
 
   return (
     <div
-      className="home-page min-h-screen overflow-x-hidden bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]"
+      className="home-page min-h-screen overflow-x-clip bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]"
       dir="rtl"
     >
-      <div className="arabic-pattern pointer-events-none fixed inset-0 -z-0 opacity-70" />
+      <div aria-hidden className="home-glow pointer-events-none fixed inset-0 -z-0" />
 
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-[#371931]/10 bg-[#fff3e5]/88 shadow-[0_8px_28px_rgba(55,25,49,.08)] backdrop-blur-xl dark:border-white/10 dark:bg-[#371931]/88">
-        <div className="mx-auto flex h-[96px] max-w-7xl items-center justify-between px-5 lg:px-8">
-          <a
-            href="#top"
-            className="flex items-center gap-3"
-            aria-label="أجزخانة الصفحة الرئيسية"
-          >
-            <picture className="site-logo-wrap shrink-0">
-              <img
-                src={logoLightUrl}
-                alt="شعار أجزخانة"
-                className="site-logo logo-light h-[54px] w-[210px] object-contain object-right sm:h-[70px] sm:w-[250px]"
-              />
-              <img
-                src={logoDarkUrl}
-                alt="شعار أجزخانة"
-                className="site-logo logo-dark hidden h-[54px] w-[210px] object-contain object-right sm:h-[70px] sm:w-[250px]"
-              />
-            </picture>
-          </a>
-
-          <nav
-            className="hidden items-center gap-2 text-sm font-semibold text-[#705466] lg:flex"
-            aria-label="التنقل الرئيسي"
-          >
-            <a
-              onClick={() => setActiveNav("features")}
-              className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "features" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
-              href="#features"
-            >
-              {cms.t("nav.spaces", "المساحات")}
-            </a>
-            <button
-              className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "today" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
-              onClick={() => {
-                setActiveNav("today");
-                isAuthenticated
-                  ? setLocation("/today")
-                  : document
-                      .getElementById("today")
-                      ?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              {cms.t("nav.today", "اليوم")}
-            </button>
-            <a
-              onClick={() => setActiveNav("ritual")}
-              className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "ritual" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
-              href="#ritual"
-            >
-              {cms.t("nav.ritual", "إيقاعك")}
-            </a>
-            <a
-              onClick={() => setActiveNav("pricing")}
-              className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "pricing" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
-              href="/pricing"
-            >
-              {cms.t("nav.pricing", "الباقات")}
-            </a>
-            <a
-              onClick={() => setActiveNav("footer")}
-              className={`rounded-full px-4 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:text-[#371931] ${activeNav === "footer" ? "bg-[#ead9dd] text-[#371931]" : ""}`}
-              href="#footer"
-            >
-              {cms.t("nav.about", "عن أجزخانة")}
-            </a>
-          </nav>
-
-          <div className="hidden items-center gap-3 lg:flex">
-            {isAuthenticated && (
-              <span className="text-sm text-[#705466]">
-                أهلًا، {user?.name ?? "صديقنا"}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="theme-toggle grid h-11 w-11 place-items-center rounded-full border border-[#371931]/15 bg-white/45 text-[#371931] transition duration-200 hover:-translate-y-0.5 hover:bg-white/75 active:scale-[.94]"
-              aria-label={
-                theme === "dark"
-                  ? "التبديل إلى الوضع النهاري"
-                  : "التبديل إلى الوضع الليلي"
-              }
-              title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
-            >
-              {theme === "dark" ? (
-                <Sun className="h-5 w-5" />
-              ) : (
-                <MoonStar className="h-5 w-5" />
-              )}
-            </button>
-            <button
-              onClick={beginJourney}
-              className="rounded-full bg-[#371931] px-5 py-3 text-sm font-bold text-[#fff3e5] shadow-[0_14px_32px_rgba(55,25,49,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#5b334f] active:scale-[.97]"
-            >
-              {isAuthenticated ? cms.t("nav.enter", "ادخل مساحتك") : cms.t("nav.start", "ابدأ يومك")}
-              <ArrowLeft className="mr-2 inline-block h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="theme-toggle grid h-11 w-11 place-items-center rounded-full border border-[#371931]/15 bg-white/45 text-[#371931] transition duration-200 hover:bg-white/75 active:scale-[.94]"
-              aria-label={
-                theme === "dark"
-                  ? "التبديل إلى الوضع النهاري"
-                  : "التبديل إلى الوضع الليلي"
-              }
-            >
-              {theme === "dark" ? (
-                <Sun className="h-5 w-5" />
-              ) : (
-                <MoonStar className="h-5 w-5" />
-              )}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(open => !open)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-[#371931]/15 bg-white/35"
-              aria-label="فتح القائمة"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </button>
-          </div>
-        </div>
-        {mobileMenuOpen && (
-          <div className="mobile-nav-panel border-t border-[#371931]/10 bg-[#fff3e5]/95 px-5 py-5 lg:hidden">
-            <nav className="flex flex-col gap-4 text-sm font-bold">
-              <a href="#features" onClick={() => setMobileMenuOpen(false)}>
-                المساحات
-              </a>
-              <a href="#today" onClick={() => setMobileMenuOpen(false)}>
-                اليوم
-              </a>
-              <a href="#ritual" onClick={() => setMobileMenuOpen(false)}>
-                إيقاعك
-              </a>
-              <a href="/pricing" onClick={() => setMobileMenuOpen(false)}>
-                الباقات
-              </a>
-              <button
-                onClick={beginJourney}
-                className="mt-2 rounded-full bg-[#371931] px-5 py-3 text-[#fff3e5]"
-              >
-                ابدأ يومك
-              </button>
-            </nav>
-          </div>
-        )}
-      </header>
+      <SiteHeader t={cms.t} onHome onBegin={beginJourney} />
 
       <main id="top" className="relative z-10 pt-[96px]">
         <section
           aria-labelledby="hero-title"
-          className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:pb-24 sm:pt-20 lg:px-8"
+          className="relative isolate overflow-hidden"
         >
-          <div className="grid items-center gap-10 lg:grid-cols-[1.08fr_.92fr] lg:gap-12">
+          <Calligraphy variant="hero" drift={50} />
+          <FloatingTools />
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-16 pt-14 sm:pb-24 sm:pt-20 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:px-8">
             <motion.div
               initial="hidden"
               animate="visible"
@@ -378,7 +240,7 @@ export default function Home() {
             >
               <motion.div
                 variants={fadeUp}
-                className="hero-eyebrow inline-flex items-center gap-2 rounded-full border border-[#371931]/15 bg-white/45 px-4 py-2 text-sm text-[#705466] backdrop-blur-sm dark:border-white/15 dark:bg-white/10 dark:text-[#fff3e5]"
+                className="hero-eyebrow inline-flex items-center gap-2 rounded-full border border-[#9b7b3d]/35 bg-[#fff3e5]/70 px-4 py-2 text-sm font-bold text-[#5b334f] backdrop-blur-sm dark:border-[#e7c291]/30 dark:bg-white/10 dark:text-[#fff3e5]"
               >
                 <Sparkles className="h-4 w-4 text-[#9b7b3d]" />
                 {cms.t("hero.eyebrow", "مساحة واحدة تلمّ يومك على مهل")}
@@ -389,7 +251,7 @@ export default function Home() {
                 className="hero-title hero-title-main mt-6 max-w-[34rem] text-[#371931] dark:text-[#fff3e5]"
               >
                 <span className="hero-title-line block">{cms.t("hero.title", "يومك له شكلٌ أجمل")}</span>
-                <span className="hero-title-accent mt-1 block text-[#705466] dark:text-[#fff3e5]">
+                <span className="hero-title-accent mt-1 block text-[#9b7b3d] dark:text-[#e7c291]">
                   {cms.t("hero.titleAccent", "حين يكون لك.")}
                 </span>
               </motion.h1>
@@ -399,7 +261,7 @@ export default function Home() {
               >
                 {cms.t(
                   "hero.support",
-                  "أجزخانة هي ركنك العربي الهادئ للمذاكرة والعبادة والراحة. رتّب ما يهمك، ابدأ جلسة بتركيز، واترك الباقي يأخذ مكانه. الغرف للرفقة — ويومك كله يبقى لك مجانًا."
+                  "مذاكرتك وصلاتك وراحتك في مساحة واحدة تعرف إيقاعك. ابدأ جلسة تركيز في ثانية، واعرف موعد الصلاة قبل أن يفوتك، وذاكر مع دفعتك في غرفة لها مؤقت وهدف."
                 )}
               </motion.p>
               {cms.show("hero.audience") ? (
@@ -411,25 +273,28 @@ export default function Home() {
                 variants={fadeUp}
                 className="mt-8 flex flex-wrap items-center gap-3"
               >
-                <button
-                  onClick={beginJourney}
-                  className="rounded-full bg-[#371931] px-7 py-4 text-base font-bold text-[#fff3e5] shadow-[0_18px_40px_rgba(55,25,49,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#5b334f] active:scale-[.97]"
-                >
-                  <span className="inline-flex items-center gap-2">
+                <button onClick={beginJourney} className="btn btn-primary">
+                  {cms.t("hero.cta", "ابدأ يومك مجانًا")}
+                  <span className="btn-icon bg-[#fff3e5]!">
                     <img
                       src={brandLogos.faviconLight}
                       alt=""
-                      className="h-6 w-6 rounded-md bg-[#fff3e5] object-contain p-0.5"
-                    />{" "}
-                    {cms.t("hero.cta", "ابدأ مساحتك الآن")}{" "}
-                    <ArrowLeft className="mr-1 inline-block h-4 w-4" />
+                      className="h-6 w-6 object-contain"
+                    />
                   </span>
                 </button>
                 <button
-                  onClick={() => setLocation("/pricing")}
-                  className="rounded-full border border-[#371931]/18 bg-white/30 px-7 py-4 text-base font-bold text-[#5b334f] backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/55 active:scale-[.98]"
+                  onClick={() =>
+                    document
+                      .getElementById("pricing")
+                      ?.scrollIntoView({ behavior: "smooth" })
+                  }
+                  className="btn btn-secondary"
                 >
-                  {cms.t("hero.roomsCta", "غرف الرفقة من 40 جنيه")}
+                  {cms.t("hero.roomsCta", "ذاكر مع دفعتك")}
+                  <span className="btn-icon">
+                    <Users className="h-4 w-4" />
+                  </span>
                 </button>
                 <button
                   onClick={() =>
@@ -439,10 +304,10 @@ export default function Home() {
                           .getElementById("today")
                           ?.scrollIntoView({ behavior: "smooth" })
                   }
-                  className="rounded-full border border-[#371931]/10 px-5 py-4 text-sm font-bold text-[#705466]"
+                  className="btn-link"
                 >
-                  {isAuthenticated ? "افتح لوحة اليوم" : cms.t("hero.preview", "شاهد يومك")}{" "}
-                  <ChevronDown className="mr-2 inline-block h-4 w-4" />
+                  {isAuthenticated ? "افتح لوحة اليوم" : cms.t("hero.preview", "شاهد يومك")}
+                  <ChevronDown className="h-4 w-4" />
                 </button>
               </motion.div>
               <motion.div
@@ -450,13 +315,13 @@ export default function Home() {
                 className="hero-benefits mt-10 flex flex-wrap gap-6 text-sm text-[#705466] dark:text-[#fff3e5]"
               >
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit1", "خطة على مقاسك")}
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#9b7b3d]" /> {cms.t("hero.benefit1", "مجاني للأبد")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit2", "خصوصية أولًا")}
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#9b7b3d]" /> {cms.t("hero.benefit2", "خصوصيتك أولًا")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Check className="hero-benefit-icon h-4 w-4 text-[#5b334f]" /> {cms.t("hero.benefit3", "عربي من البداية")}
+                  <Check className="hero-benefit-icon h-4 w-4 text-[#9b7b3d]" /> {cms.t("hero.benefit3", "يعمل بلا إنترنت")}
                 </span>
               </motion.div>
             </motion.div>
@@ -485,38 +350,7 @@ export default function Home() {
         </section>
 
         <section
-          className="mx-auto max-w-7xl px-5 pb-6 sm:pb-10 lg:px-8"
-          aria-labelledby="student-identity-title"
-        >
-          <div className="student-identity-panel relative overflow-hidden rounded-[2.5rem] border border-[#371931]/12 bg-[radial-gradient(circle_at_18%_30%,rgba(155,123,61,.34),transparent_30%),linear-gradient(135deg,#ead9dd_0%,#9b7b3d_58%,#9b7b3d_100%)] shadow-[0_24px_70px_rgba(55,25,49,.14)] dark:border-[#9b7b3d]/20 dark:bg-[radial-gradient(circle_at_18%_30%,rgba(74,124,121,.28),transparent_30%),linear-gradient(135deg,#371931_0%,#371931_58%,#371931_100%)]">
-            <div className="relative grid min-h-[380px] items-center gap-2 px-5 py-8 sm:px-10 sm:py-10 lg:grid-cols-[.95fr_1.05fr] lg:px-14">
-              <div className="relative order-2 flex min-h-[250px] items-end justify-center lg:order-1 lg:min-h-[350px]">
-                <img
-                  src={studentIdentityImage}
-                  alt="طلاب جامعيون يذاكرون ويتعاونون داخل مساحة أجزخانة"
-                  className="relative z-10 h-[min(390px,74vw)] w-auto max-w-full object-contain drop-shadow-[0_18px_18px_rgba(55,25,49,.18)]"
-                />
-              </div>
-              <div className="relative z-10 order-1 max-w-xl border-r-2 border-[#9b7b3d] pr-5 text-right sm:pr-7 lg:order-2">
-                <p className="text-sm font-bold text-[#705466] dark:text-[#9b7b3d]">
-                  {cms.t("identity.kicker", "لطلاب الجامعة، في كل مرحلة")}
-                </p>
-                <h2
-                  id="student-identity-title"
-                  className="mt-3 font-display text-3xl leading-[1.15] text-[#371931] dark:text-[#fff3e5] sm:text-4xl"
-                >
-                  {cms.t("identity.title", "من أول محاضرة إلى مشروع التخرج.")}
-                </h2>
-                <p className="mt-4 max-w-lg text-sm leading-8 text-[#705466] dark:text-[#fff3e5] sm:text-base">
-                  {cms.t("identity.text", "أجزخانة تجمع مادتك، تركيزك، فريقك، ووقتك الهادئ في مساحة واحدة تعرف إيقاعك.")}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className="ticker-shell border-y border-[#9b7b3d]/20 py-3.5 text-[#fff3e5]"
+          className="ticker-shell relative z-10 -mx-[2%] w-[104%] -rotate-[1.2deg] border-y border-[#9b7b3d]/20 py-3.5 text-[#fff3e5] shadow-[0_18px_40px_rgba(55,25,49,.18)]"
           aria-label="ميزات أجزخانة"
         >
           <div className="overflow-hidden whitespace-nowrap" dir="ltr">
@@ -541,10 +375,12 @@ export default function Home() {
           </div>
         </section>
 
+        <ArcBand tone="rose" top="dip" bottom="dip" className="mt-4">
         <section
           id="features"
-          className="mx-auto max-w-7xl px-5 py-20 sm:py-28 lg:px-8"
+          className="relative isolate mx-auto max-w-7xl px-5 py-6 sm:py-10 lg:px-8"
         >
+          <Calligraphy variant="header" drift={30} />
           <motion.div
             initial="hidden"
             whileInView="visible"
@@ -558,48 +394,210 @@ export default function Home() {
             <h2 className="mt-3 font-display text-5xl leading-tight sm:text-6xl">
               {cms.t("features.title", "أجزخانة لا تجمع أدوات، بل تجمعك أنت.")}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-[#705466]">
+            <p className="mt-5 text-lg leading-8 text-[#705466] dark:text-[#fff3e5]/80">
               {cms.t("features.text", "كل مساحة لها دور بسيط، لكنها تعمل مع غيرها في يومك الحقيقي.")}
             </p>
           </motion.div>
           <motion.div
             initial="hidden"
             whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
+            viewport={{ once: true, amount: 0.1 }}
             variants={{ visible: { transition: { staggerChildren: 0.07 } } }}
-            className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="mt-12 grid auto-rows-[minmax(250px,auto)] gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            {liveFeatures.map(({ title, text, icon: Icon, tone, path }) => (
-              <motion.article
-                key={title}
-                variants={fadeUp}
-                className="group min-h-[235px] rounded-[1.8rem] border border-[#371931]/10 bg-white/35 p-6 backdrop-blur-md transition duration-200 hover:-translate-y-1 hover:bg-white/55"
-              >
-                <div
-                  className={`grid h-12 w-12 place-items-center rounded-2xl ${tone} text-[#371931]`}
-                >
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="mt-7 text-3xl">{title}</h3>
-                <p className="mt-3 leading-7 text-[#705466]">{text}</p>
-                <a
-                  href={path}
-                  className="mt-5 inline-flex items-center text-sm font-bold text-[#371931] transition hover:text-[#371931] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d] focus-visible:ring-offset-2"
-                >
-                  اعرف أكثر{" "}
-                  <ArrowLeft className="mr-1 inline-block h-3.5 w-3.5 transition group-hover:-translate-x-1" />
-                </a>
-              </motion.article>
+            {liveFeatures.map(feature => (
+              <BentoTile key={feature.key} feature={feature} />
             ))}
           </motion.div>
         </section>
+        </ArcBand>
 
         <section
-          id="today"
-          className="relative overflow-hidden bg-[#371931] py-20 text-[#fff3e5] sm:py-28"
+          className="relative mx-auto max-w-7xl px-5 pb-6 pt-10 sm:pb-10 sm:pt-16 lg:px-8"
+          aria-labelledby="student-identity-title"
         >
-          <div className="absolute left-0 top-0 h-64 w-64 rounded-full bg-[#705466]/35 blur-3xl" />
-          <div className="relative mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[.72fr_1.28fr] lg:px-8">
+          <div className="student-identity-panel relative isolate overflow-hidden rounded-[2.5rem] border border-[#371931]/12 bg-[#fff3e5] shadow-[0_24px_70px_rgba(55,25,49,.14)] dark:border-[#9b7b3d]/20 dark:bg-[#371931]">
+            <Picture
+              src={studentIdentityImage}
+              loading="lazy"
+              alt="طلاب جامعيون يذاكرون ويتعاونون داخل مساحة أجزخانة"
+              className="absolute inset-x-0 top-0 -z-10 h-[62%] w-full object-cover object-center lg:h-full lg:object-[center_28%]"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#fff3e5] from-40% via-[#fff3e5]/75 via-55% to-transparent to-65% dark:from-[#371931] dark:via-[#371931]/75 lg:from-12% lg:via-[#fff3e5]/70 lg:via-30% lg:to-55% dark:lg:via-[#371931]/70"
+            />
+            <div className="relative flex min-h-[520px] items-end px-5 py-8 sm:px-10 sm:py-10 lg:min-h-[620px] lg:px-14 lg:pb-12">
+              <div className="relative max-w-xl border-r-2 border-[#9b7b3d] pr-5 text-right sm:pr-7">
+                <p className="text-sm font-bold text-[#705466] dark:text-[#9b7b3d]">
+                  {cms.t("identity.kicker", "لطلاب الجامعة، في كل مرحلة")}
+                </p>
+                <h2
+                  id="student-identity-title"
+                  className="mt-3 font-display text-3xl leading-[1.15] text-[#371931] dark:text-[#fff3e5] sm:text-4xl"
+                >
+                  {cms.t("identity.title", "من أول محاضرة إلى مشروع التخرج.")}
+                </h2>
+                <p className="mt-4 max-w-lg text-sm leading-8 text-[#705466] dark:text-[#fff3e5] sm:text-base">
+                  {cms.t("identity.text", "أجزخانة تجمع مادتك، تركيزك، فريقك، ووقتك الهادئ في مساحة واحدة تعرف إيقاعك.")}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <ArcBand tone="sand" top="wave" bottom="tilt">
+        <section
+          id="ajzakhantak"
+          aria-labelledby="ajzakhantak-teaser-title"
+          className="relative isolate mx-auto max-w-7xl px-5 py-6 sm:py-10 lg:px-8"
+        >
+          <Calligraphy variant="rise" drift={22} />
+          <div className="grid items-center gap-14 lg:grid-cols-[1fr_1fr]">
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.3 }}
+              variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
+            >
+              <motion.p variants={fadeUp} className="text-sm font-bold tracking-[.16em] text-[#9b7b3d]">
+                أجزخانتك
+              </motion.p>
+              <motion.h2
+                id="ajzakhantak-teaser-title"
+                variants={fadeUp}
+                className="mt-3 font-display text-4xl leading-tight sm:text-5xl"
+              >
+                مؤسس أجزخانة كان بيحب{" "}
+                <span className="relative inline-block">
+                  التسويف
+                  <Scribble kind="circle" tone="red" width={2.5} delay={0.5} className="-inset-x-5 -inset-y-3 h-[calc(100%+1.5rem)] w-[calc(100%+2.5rem)]" />
+                </span>
+                .
+                <span className="mt-2 block text-[#9b7b3d] dark:text-[#e7c291]">
+                  لكن انت فرصتك ترتّب أول دفعتك.
+                </span>
+              </motion.h2>
+              <motion.p variants={fadeUp} className="mt-6 max-w-lg text-lg leading-8 text-[#705466] dark:text-[#fff3e5]/80">
+                أربع مشاكل عشناها مع التأجيل، وكل واحدة قدامها قرار هندسي في أجزخانة: خطوة ليها اسم، مهمة ليها ميعاد، غرفة ليها مؤقت، وأسبوع متسجّل قدامك.
+              </motion.p>
+              <motion.div variants={fadeUp} className="mt-8">
+                <a href="/ajzakhantak" className="btn btn-primary">
+                  افتح دفتر أجزخانتك
+                  <span className="btn-icon">
+                    <ArrowLeft className="h-4 w-4" />
+                  </span>
+                </a>
+              </motion.div>
+            </motion.div>
+
+            <motion.a
+              href="/ajzakhantak"
+              aria-label="افتح دفتر أجزخانتك"
+              initial={{ opacity: 0, y: 40, rotate: 2 }}
+              whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
+              className="relative mx-auto block w-full max-w-lg pb-10"
+            >
+              <PaperSheet tilt={-2} tape="top" torn className="px-8 pb-10 pt-12">
+                <p className="text-sm font-bold paper-accent">من دفتر المؤسس</p>
+                <ul className="mt-5 grid gap-4 text-lg">
+                  {["هذاكر بكرة الصبح", "بعد الحلقة دي", "لما الترم يبدأ بجد"].map((excuse, index) => (
+                    <li key={excuse} className="relative w-fit">
+                      {excuse}
+                      <Scribble kind="strike" tone="red" width={2.5} delay={0.4 + index * 0.3} className="inset-x-[-4%] top-1/2 h-3 w-[108%] -translate-y-1/2" />
+                    </li>
+                  ))}
+                  <li className="relative w-fit font-bold paper-accent">
+                    النهارده، ٢٥ دقيقة بس.
+                    <Scribble kind="underline" delay={1.5} className="-bottom-3 inset-x-0 h-4 w-full" />
+                  </li>
+                </ul>
+              </PaperSheet>
+              <StickyNote color="#f2d48b" tilt={6} className="absolute -bottom-2 -left-3 w-40 sm:-left-10">
+                <p className="text-sm font-bold">٤ مشاكل</p>
+                <p className="mt-1 text-sm">و٤ حلول مبنية جوه أجزخانة</p>
+              </StickyNote>
+              <StickyNote color="#cfe0d6" tilt={-8} className="absolute -top-6 -left-2 hidden w-32 sm:block">
+                <p className="text-sm font-bold">محدش مستنيني؟</p>
+              </StickyNote>
+            </motion.a>
+          </div>
+        </section>
+        </ArcBand>
+
+        <section
+          id="ritual"
+          className="mx-auto max-w-7xl px-5 pb-6 lg:px-8"
+        >
+          <div className="relative isolate overflow-hidden rounded-[2.5rem] bg-[#ead9dd] px-6 py-12 sm:px-12 lg:px-16">
+            <Calligraphy variant="corner" drift={18} />
+            <div className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#705466]/35 blur-3xl" />
+            <div className="relative grid gap-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center">
+              <div>
+                <p className="text-sm font-bold tracking-[.15em] text-[#705466]">
+                  إيقاعك الخاص
+                </p>
+                <h2 className="mt-4 font-display text-5xl leading-tight text-[#371931] sm:text-6xl">
+                  التذكير ليس ضغطًا،
+                  <br />
+                  بل مساحة تتذكر فيها نفسك.
+                </h2>
+                <p className="mt-5 max-w-2xl text-lg leading-8 text-[#705466]">
+                  اختَر موعد جلسة تركيزك، ووقت التذكير المناسب قبل الصلاة.
+                  أجزخانة تحفظ تفضيلاتك أنت فقط، ثم تساعدك أن تكون حاضرًا في
+                  الوقت الذي اخترته.
+                </p>
+              </div>
+              <div className="rounded-[1.8rem] border border-white/55 bg-white/48 p-6 backdrop-blur-xl">
+                <BellRing className="h-7 w-7 text-[#705466]" />
+                <h3 className="mt-5 text-3xl">
+                  إعداداتك هي القرار
+                </h3>
+                <div className="mt-5 space-y-3 text-sm text-[#705466]">
+                  <div className="flex items-center justify-between rounded-xl bg-white/55 p-3">
+                    <span>جلسة تركيز مسائية</span>
+                    <span className="font-bold text-[#371931]">٦:٣٠ م</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-white/55 p-3">
+                    <span>تذكير قبل الصلاة</span>
+                    <span className="font-bold text-[#371931]">١٠ دقائق</span>
+                  </div>
+                </div>
+                <button
+                  onClick={() =>
+                    isAuthenticated ? setSettingsOpen(true) : beginJourney()
+                  }
+                  className="btn btn-primary mt-6 w-full justify-between"
+                >
+                  اضبط يومك بنفسك
+                  <span className="btn-icon">
+                    <ArrowLeft className="h-4 w-4" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="calligraphy-seam" aria-hidden>
+          <Calligraphy variant="seam-alt" drift={24} />
+        </div>
+
+        <div className="relative mx-auto max-w-7xl space-y-6 px-5 pt-6 pb-20 sm:pb-28 lg:px-8">
+          <motion.section
+            id="today"
+            initial={{ opacity: 0, y: 36, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            style={{ "--stack-offset": "16px" } as React.CSSProperties}
+            className="stack-card relative isolate overflow-hidden rounded-[2.5rem] bg-[#371931] py-12 text-[#fff3e5] shadow-[0_-20px_60px_rgba(55,25,49,.22)] sm:py-16"
+          >
+            <div className="absolute left-0 top-0 -z-10 h-64 w-64 rounded-full bg-[#705466]/35 blur-3xl" />
+            <Calligraphy variant="corner" onDark drift={18} />
+            <div className="relative grid gap-12 px-6 sm:px-10 lg:grid-cols-[.72fr_1.28fr] lg:px-14">
             <motion.div
               initial="hidden"
               whileInView="visible"
@@ -623,9 +621,12 @@ export default function Home() {
                 onClick={() =>
                   isAuthenticated ? setLocation("/today") : beginJourney()
                 }
-                className="mt-8 inline-flex items-center rounded-full border border-[#9b7b3d]/45 bg-[#fff3e5]/10 px-5 py-3 text-sm font-bold text-[#fff3e5] transition hover:-translate-y-0.5 hover:bg-[#fff3e5]/18 active:scale-[.98]"
+                className="btn btn-cream mt-8"
               >
-                ادخل لوحة اليوم <ArrowLeft className="mr-2 h-4 w-4" />
+                ادخل لوحة اليوم
+                <span className="btn-icon">
+                  <ArrowLeft className="h-4 w-4" />
+                </span>
               </button>
               <div className="mt-8 grid gap-3 text-sm text-[#fff3e5]">
                 {[
@@ -735,238 +736,192 @@ export default function Home() {
               </div>
             </motion.div>
           </div>
-        </section>
+          </motion.section>
 
-        <section
-          id="ritual"
-          className="mx-auto max-w-7xl px-5 py-20 sm:py-28 lg:px-8"
-        >
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            variants={fadeUp}
-            className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end"
+          <motion.section
+            id="model"
+            aria-labelledby="model-title"
+            initial={{ opacity: 0, y: 36, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            style={{ "--stack-offset": "32px" } as React.CSSProperties}
+            className="stack-card relative isolate overflow-hidden rounded-[2.5rem] border border-[#371931]/10 bg-[#ead9dd] px-6 py-12 text-[#371931] shadow-[0_-20px_60px_rgba(55,25,49,.16)] sm:px-10 sm:py-14 lg:px-14"
           >
-            <div>
+            <Calligraphy variant="header" drift={18} />
+            <div className="max-w-2xl">
               <p className="text-sm font-bold tracking-[.16em] text-[#9b7b3d]">
-                أربعة أركان ليومك
+                {cms.t("model.kicker", "كيف تعمل أجزخانة")}
               </p>
-              <h2 className="mt-3 font-display text-5xl leading-tight sm:text-6xl">
-                كل ما تحتاجه،
-                <br />
-                بلمسة أهدأ.
+              <h2
+                id="model-title"
+                className="mt-3 font-display text-4xl leading-tight sm:text-5xl"
+              >
+                {cms.t("model.title", "يومك مجاني للأبد. الرفقة هي ما نبيعه.")}
               </h2>
             </div>
-            <p className="max-w-sm text-lg leading-8 text-[#705466]">
-              من مكتبك إلى وردك، ومن استراحتك إلى الدرس الذي تحبه.
-            </p>
-          </motion.div>
-          <div className="mt-12 grid auto-rows-[255px] gap-4 md:grid-cols-3 md:auto-rows-[280px]">
-            {mainSections.map((section, index) => (
-              <motion.article
-                role="link"
-                tabIndex={0}
-                onClick={() => setLocation(section.path)}
-                onKeyDown={event => {
-                  if (event.key === "Enter" || event.key === " ")
-                    setLocation(section.path);
-                }}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ delay: index * 0.06, duration: 0.45 }}
-                key={section.title}
-                className={`group relative cursor-pointer overflow-hidden rounded-[2rem] outline-none ring-offset-4 transition focus-visible:ring-2 focus-visible:ring-[#9b7b3d] ${section.className}`}
-              >
-                <img
-                  src={section.image}
-                  alt={section.title}
-                  className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#371931]/90 via-[#371931]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-[#fff3e5]">
-                  <p className="text-sm text-[#9b7b3d]">{section.subtitle}</p>
-                  <h3 className="mt-1 text-4xl">
-                    {section.title}
-                  </h3>
-                  <span className="mt-4 inline-block rounded-full border border-white/35 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur">
-                    اكتشف المساحة{" "}
-                    <ArrowLeft className="mr-1 inline-block h-3.5 w-3.5" />
+            <div className="mt-10 grid gap-4 lg:grid-cols-2">
+              <div className="rounded-[2rem] border border-[#371931]/10 bg-[#fff3e5]/80 p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-3xl">مجاني، دائمًا</h3>
+                  <span className="rounded-full bg-[#371931] px-4 py-1.5 text-sm font-bold text-[#fff3e5]">
+                    بلا اشتراك
                   </span>
                 </div>
-              </motion.article>
-            ))}
-          </div>
-        </section>
+                <p className="mt-2 text-sm leading-7 text-[#705466]">
+                  كل ما يبني عادتك اليومية، من غير اشتراك ولا تجربة تنتهي.
+                </p>
+                <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
+                  {[
+                    "لوحة اليوم ومواقيت الصلاة",
+                    "المواد والمحاضرات والتايمر",
+                    "الورد وحصن المسلم والأربعون النووية",
+                    "تحليلات أسبوعك",
+                    "مكتبتك ومساحة راحتك",
+                    "يعمل حتى بلا إنترنت",
+                  ].map(line => (
+                    <li key={line} className="flex items-start gap-2">
+                      <Check className="mt-1 h-4 w-4 shrink-0 text-[#9b7b3d]" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="relative overflow-hidden rounded-[2rem] bg-[#371931] p-6 text-[#fff3e5] sm:p-8">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-3xl">غرف المذاكرة</h3>
+                  <span className="rounded-full bg-[#9b7b3d] px-4 py-1.5 text-sm font-bold text-[#371931]">
+                    من {soloMonthly} ج
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-7 text-[#fff3e5]/80">
+                  ما لا تفعله وحدك: مذاكرة جماعية لها مؤقت وهدف وأثر، بدل مجموعة دردشة تضيع فيها الروابط.
+                </p>
+                <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
+                  {[
+                    "مؤقت واحد للغرفة كلها",
+                    "هدف مشترك لكل جلسة",
+                    "قائد جلسة يضبط الإيقاع",
+                    "بورد للدفعة يحفظ ما أُنجز",
+                  ].map(line => (
+                    <li key={line} className="flex items-start gap-2">
+                      <Users className="mt-1 h-4 w-4 shrink-0 text-[#9b7b3d]" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </motion.section>
 
-        <section className="mx-auto max-w-7xl px-5 pb-12 sm:pb-16 lg:px-8">
-          <a
-            href="https://t.me/Ajzak7hana"
-            target="_blank"
-            rel="noreferrer"
-            className="group flex flex-col gap-5 rounded-[2rem] border border-[#5b334f]/20 bg-[#ead9dd]/70 p-6 text-right shadow-[0_18px_50px_rgba(74,124,121,.08)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#9b7b3d] sm:flex-row sm:items-center sm:justify-between sm:p-8"
+          <motion.section
+            id="pricing"
+            aria-labelledby="pricing-title"
+            initial={{ opacity: 0, y: 36, scale: 0.97 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            style={{ "--stack-offset": "48px" } as React.CSSProperties}
+            className="stack-card relative isolate overflow-hidden rounded-[2.5rem] bg-[#371931] px-6 py-12 text-[#fff3e5] shadow-[0_-20px_60px_rgba(55,25,49,.22)] sm:px-10 sm:py-14 lg:px-14"
           >
-            <div className="flex items-center gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#5b334f] text-white shadow-lg">
-                <Send className="h-5 w-5" />
-              </span>
+            <Calligraphy variant="corner" onDark drift={20} />
+            <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-center">
               <div>
                 <p className="text-sm font-bold text-[#9b7b3d]">
-                  مجتمع أجزخانة
+                  {cms.t("pricing.kicker", "الرفقة ليست رفاهية… لكنها تستحق بابًا")}
                 </p>
-                <h2 className="mt-1 font-display text-3xl text-[#371931]">
-                  نحاول معًا، خطوة بخطوة.
+                <h2
+                  id="pricing-title"
+                  className="mt-3 font-display text-4xl leading-tight sm:text-5xl"
+                >
+                  {cms.t("pricing.title", "يومك مجاني. الغرفة لمن اختار أن لا يذاكر وحده.")}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-[#9b7b3d]">
-                  انضم إلى مجتمعنا على Telegram لمحتوى هادئ، تذكيرات لطيفة،
-                  وتجارب طلابية حقيقية.
-                </p>
+                <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+                  {[
+                    "أنشئ غرفة لمقررك",
+                    "ادعُ أربعة من دفعتك",
+                    "ذاكروا على مؤقت واحد",
+                  ].map((step, index) => (
+                    <li
+                      key={step}
+                      className="rounded-2xl border border-white/12 bg-white/6 p-4 text-sm font-bold"
+                    >
+                      <span className="mb-2 grid h-8 w-8 place-items-center rounded-full bg-[#9b7b3d] text-[#371931]">
+                        {(index + 1).toLocaleString("ar-EG")}
+                      </span>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setLocation("/pricing")}
+                    className="btn btn-cream"
+                  >
+                    {cms.t("pricing.cta", "قارن الباقات")}
+                    <span className="btn-icon">
+                      <ArrowLeft className="h-4 w-4" />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={beginJourney}
+                    className="btn btn-outline-light"
+                  >
+                    ابدأ يومك مجانًا
+                  </button>
+                </div>
               </div>
-            </div>
-            <span className="inline-flex items-center justify-center rounded-full bg-[#9b7b3d] px-5 py-3 text-sm font-bold text-white transition group-hover:bg-[#371931]">
-              انضم للمجتمع
-            </span>
-          </a>
-        </section>
 
-        <section className="mx-auto max-w-7xl px-5 pb-20 sm:pb-28 lg:px-8">
-          <div className="relative overflow-hidden rounded-[2.5rem] bg-[#ead9dd] px-6 py-12 sm:px-12 lg:px-16">
-            <div className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#705466]/35 blur-3xl" />
-            <div className="relative grid gap-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center">
-              <div>
-                <p className="text-sm font-bold tracking-[.15em] text-[#705466]">
-                  إيقاعك الخاص
-                </p>
-                <h2 className="mt-4 font-display text-5xl leading-tight text-[#371931] sm:text-6xl">
-                  التذكير ليس ضغطًا،
-                  <br />
-                  بل مساحة تتذكر فيها نفسك.
-                </h2>
-                <p className="mt-5 max-w-2xl text-lg leading-8 text-[#705466]">
-                  اختَر موعد جلسة تركيزك، ووقت التذكير المناسب قبل الصلاة.
-                  أجزخانة تحفظ تفضيلاتك أنت فقط، ثم تساعدك أن تكون حاضرًا في
-                  الوقت الذي اخترته.
-                </p>
-              </div>
-              <div className="rounded-[1.8rem] border border-white/55 bg-white/48 p-6 backdrop-blur-xl">
-                <BellRing className="h-7 w-7 text-[#705466]" />
-                <h3 className="mt-5 text-3xl">
-                  إعداداتك هي القرار
-                </h3>
-                <div className="mt-5 space-y-3 text-sm text-[#705466]">
-                  <div className="flex items-center justify-between rounded-xl bg-white/55 p-3">
-                    <span>جلسة تركيز مسائية</span>
-                    <span className="font-bold text-[#371931]">٦:٣٠ م</span>
+              <div className="grid gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-[1.6rem] border border-white/12 bg-white/6 p-5">
+                    <p className="text-sm text-[#fff3e5]/75">فردي</p>
+                    <p className="mt-2 font-display text-4xl">
+                      {soloMonthly} <span className="text-base">ج / شهر</span>
+                    </p>
+                    <p className="mt-1 text-sm text-[#fff3e5]/75">
+                      أو {soloYearly} ج في السنة
+                    </p>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl bg-white/55 p-3">
-                    <span>تذكير قبل الصلاة</span>
-                    <span className="font-bold text-[#371931]">١٠ دقائق</span>
+                  <div className="relative rounded-[1.6rem] bg-[#fff3e5] p-5 text-[#371931]">
+                    <span className="absolute left-4 top-4 rounded-full bg-[#9b7b3d] px-2.5 py-1 text-xs font-bold text-[#371931]">
+                      الأوفر
+                    </span>
+                    <p className="text-sm text-[#705466]">دائرة حتى {ORG_SEAT_LIMIT}</p>
+                    <p className="mt-2 font-display text-4xl">
+                      {circleMonthly} <span className="text-base">ج / شهر</span>
+                    </p>
+                    <p className="mt-1 text-sm text-[#705466]">
+                      {circleSeat} ج للمقعد · أوفر {seatSavings}٪
+                    </p>
                   </div>
                 </div>
-                <button
-                  onClick={() =>
-                    isAuthenticated ? setSettingsOpen(true) : beginJourney()
-                  }
-                  className="mt-6 w-full rounded-full bg-[#371931] py-3 font-bold text-[#fff3e5] transition active:scale-[.97]"
-                >
-                  اضبط يومك بنفسك
-                </button>
+                <div className="flex items-start gap-3 rounded-[1.6rem] border border-white/12 bg-white/6 p-5 text-sm leading-7">
+                  <Wallet className="mt-1 h-5 w-5 shrink-0 text-[#9b7b3d]" />
+                  <p>
+                    الدفع بتحويل InstaPay أو فودافون كاش، ويتفعّل اشتراكك بعد
+                    تأكيد المشرف. من لا يستطيع الدفع تُفتح له الغرف بـ
+                    <strong className="text-[#9b7b3d]"> منحة أجزخانة</strong>.
+                  </p>
+                </div>
+                {roomsStillFree ? (
+                  <p className="rounded-full bg-[#9b7b3d] px-5 py-3 text-center text-sm font-bold text-[#260d21]">
+                    الغرف مفتوحة للجميع مجانًا حتى 1 نوفمبر
+                  </p>
+                ) : null}
               </div>
             </div>
-          </div>
-        </section>
+          </motion.section>
+        </div>
+
+        <div aria-hidden className="relative isolate -mb-10 -mt-10 h-32 sm:h-40">
+          <Calligraphy variant="rise" drift={20} />
+        </div>
       </main>
 
-      <section id="pricing" className="relative z-10 mx-auto max-w-7xl px-5 pb-16 lg:px-8">
-        <div className="overflow-hidden rounded-[2.4rem] bg-[#371931] px-7 py-10 text-[#fff3e5] sm:px-12">
-          <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("pricing.kicker", "الرفقة ليست رفاهية… لكنها تستحق بابًا")}</p>
-          <h2 className="mt-3 max-w-3xl font-display text-4xl leading-tight sm:text-5xl">{cms.t("pricing.title", "يومك مجاني. الغرفة لمن اختار أن لا يذاكر وحده.")}</h2>
-          <p className="mt-4 max-w-2xl leading-8 text-[#ead9dd]">
-            {cms.t("pricing.text", "فردي من أربعين جنيهًا في الشهر. دائرة حتى خمسة بمائة وثمانين. حتى نوفمبر الغرف مفتوحة للجميع كرمًا.")}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <span className="rounded-full bg-white/10 px-4 py-2 text-sm">40 ج للفرد / شهر</span>
-            <span className="rounded-full bg-white/10 px-4 py-2 text-sm">180 ج للدائرة / شهر</span>
-            <span className="rounded-full bg-[#9b7b3d] px-4 py-2 text-sm font-bold text-[#371931]">منحة أجزخانة إن لزم الأمر</span>
-          </div>
-          <button type="button" onClick={() => setLocation("/pricing")} className="mt-8 rounded-full bg-[#fff3e5] px-6 py-3 text-sm font-bold text-[#371931]">
-            {cms.t("pricing.cta", "اقرأ الباقات بهدوء")}
-          </button>
-        </div>
-      </section>
-
-      <footer id="footer" className="relative z-10 bg-[#371931] text-[#fff3e5]">
-        <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
-          <div className="grid gap-12 md:grid-cols-[1.1fr_.9fr_.9fr_.9fr]">
-            <div>
-              <picture className="site-logo-wrap block h-24 w-56">
-                <img
-                  src={logoLightUrl}
-                  alt="شعار أجزخانة"
-                  className="site-logo logo-light h-full w-full object-contain object-right brightness-0 invert"
-                />
-                <img
-                  src={logoDarkUrl}
-                  alt="شعار أجزخانة"
-                  className="site-logo logo-dark hidden h-full w-full object-contain object-right"
-                />
-              </picture>
-              <p className="mt-5 max-w-xs leading-8 text-[#9b7b3d]">
-              {cms.t("footer.blurb", "منصة عربية تجعل الإنتاجية أقرب، والمذاكرة أهدأ، والعبادة جزءًا طبيعيًا من يومك. الغرف للرفقة، ويومك يبقى لك.")}
-            </p>
-            </div>
-            <div>
-              <h3 className="text-2xl">المساحات</h3>
-              <ul className="mt-4 space-y-3 text-sm text-[#9b7b3d]">
-                <li>مذاكرتي</li>
-                <li>راحتي</li>
-                <li>عبادتي</li>
-                <li>علمي الشرعي</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-2xl">تجربتك</h3>
-              <ul className="mt-4 space-y-3 text-sm text-[#9b7b3d]">
-                <li>التايمر</li>
-                <li>لوحة اليوم</li>
-                <li>غرف الرفقة</li>
-                <li>مكتبتي</li>
-                <li>عجلة الراحة</li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-2xl">تواصل معنا</h3>
-              <p className="mt-4 text-sm leading-7 text-[#9b7b3d]">
-                {cms.t("footer.contact", "نسعد بتواصلك إلى أن تكتمل حسابات أجزخانة الرسمية.")}
-              </p>
-              <a
-                href="https://t.me/Ajzak7hana"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-[#5b334f]/40 bg-[#5b334f]/20 px-4 py-3 text-sm font-bold text-[#ead9dd] transition hover:bg-[#5b334f]/35"
-              >
-                <Send className="h-4 w-4" /> مجتمع Telegram
-              </a>
-              <a
-                href={supportContact.telUrl}
-                dir="ltr"
-                aria-label={`اتصل بأجزخانة على ${supportContact.displayPhone}`}
-                className="mt-5 inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-bold text-[#fff3e5] backdrop-blur-sm transition hover:bg-white/16 active:scale-[.98]"
-              >
-                <PhoneCall className="h-4 w-4 text-[#9b7b3d]" />
-                <span>{supportContact.displayPhone}</span>
-              </a>
-            </div>
-          </div>
-          <div className="mt-14 flex flex-col gap-3 border-t border-white/12 pt-6 text-xs text-[#fff3e5] sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              © ٢٠٢٦ أجزخانة · جميع الحقوق محفوظة · تطوير المهندس عبدالعليم
-              أحمد مِنا
-            </span>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter t={cms.t} />
       <WelcomeDialog open={welcomeOpen} onDismiss={dismissWelcome} />
       <PersonalSettingsDialog
         open={settingsOpen}
@@ -975,6 +930,50 @@ export default function Home() {
       />
       <ReminderListener isAuthenticated={isAuthenticated} />
     </div>
+  );
+}
+
+function BentoTile({ feature }: { feature: LiveFeature }) {
+  const { title, text, icon: Icon, path, image, imageClass, paid, layout } = feature;
+  return (
+    <motion.a
+      href={path}
+      variants={fadeUp}
+      className={`bento-tile group relative isolate flex flex-col justify-end overflow-hidden rounded-[2rem] bg-[#32162c] p-6 pt-24 text-[#fff3e5] outline-none transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_54px_rgba(55,25,49,.24)] focus-visible:ring-2 focus-visible:ring-[#9b7b3d] focus-visible:ring-offset-2 ${
+        paid ? "ring-2 ring-[#9b7b3d]/70 ring-offset-4 ring-offset-[#fff3e5] dark:ring-offset-[#371931]" : ""
+      } ${layout}`}
+    >
+      {image ? (
+        <Picture
+          src={image}
+          alt=""
+          loading="lazy"
+          className={`absolute inset-0 -z-10 h-full w-full object-cover transition duration-700 group-hover:scale-105 ${imageClass ?? ""}`}
+        />
+      ) : null}
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-gradient-to-t from-[#371931] from-10% via-[#371931]/55 via-45% to-[#371931]/0"
+      />
+      <span className="absolute right-6 top-6 grid h-11 w-11 place-items-center rounded-2xl bg-[#fff3e5]/16 text-[#fff3e5] backdrop-blur-md">
+        <Icon className="h-5 w-5" />
+      </span>
+      <span
+        className={`absolute left-6 top-6 rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md ${
+          paid ? "bg-[#9b7b3d] text-[#371931]" : "bg-[#fff3e5]/16 text-[#fff3e5]"
+        }`}
+      >
+        {paid ? `من ${soloMonthly} ج / شهر` : "مجاني"}
+      </span>
+      <h3 className="font-display text-4xl leading-tight">{title}</h3>
+      <p className="mt-2 max-w-md text-sm leading-7 text-[#fff3e5]/85">
+        {text}
+      </p>
+      <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#e7c291]">
+        {paid ? "اعرف الغرف" : "اعرف أكثر"}
+        <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-1" />
+      </span>
+    </motion.a>
   );
 }
 
@@ -1422,24 +1421,21 @@ function ToggleRow({
 }
 
 function ReminderListener({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const seen = useRef(new Set<number>());
   const pending = trpc.notifications.pending.useQuery(undefined, {
     enabled: isAuthenticated,
     refetchInterval: 60_000,
   });
   const markSeen = trpc.notifications.markSeen.useMutation();
 
-  useEffect(() => {
-    pending.data?.forEach(event => {
-      if (seen.current.has(event.id)) return;
-      seen.current.add(event.id);
+  useAnnounceEvents(
+    "reminders",
+    pending.data,
+    event => {
       toast(event.title, { description: event.content, duration: 9000 });
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification(event.title, { body: event.content });
-      }
-      markSeen.mutate({ id: event.id });
-    });
-  }, [pending.data, markSeen]);
+      showSystemNotification(event.title, event.content);
+    },
+    id => markSeen.mutate({ id })
+  );
 
   return null;
 }

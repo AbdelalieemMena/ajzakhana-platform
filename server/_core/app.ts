@@ -11,7 +11,7 @@ import { registerAuthRoutes } from "../auth.js";
 import { registerLocalOwnerLogin } from "./localOwnerLogin.js";
 import { appRouter } from "../routers.js";
 import { createContext } from "./context.js";
-import { serveStatic } from "./static.js";
+import { serveStatic, staticOptions } from "./static.js";
 import { processScheduledReminder } from "../reminders.js";
 import { registerTelegramRoutes } from "../telegram/routes.js";
 import { registerParentViewRoutes } from "../parentView.routes.js";
@@ -42,7 +42,7 @@ function attachSpaFallback(app: express.Express) {
     fs.existsSync(path.join(candidate, "index.html"))
   );
   if (clientDir) {
-    app.use(express.static(clientDir));
+    app.use(express.static(clientDir, staticOptions));
   } else {
     console.error(
       `Could not find the client build in any of: ${candidates.join(", ")}`
@@ -65,6 +65,7 @@ function attachSpaFallback(app: express.Express) {
       next();
       return;
     }
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.join(clientDir, "index.html"));
   });
 }
@@ -134,6 +135,14 @@ export function createApp() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      // Unexpected failures only: the client may be shown a generic line in
+      // their place (see errorFormatter in ./trpc.ts), so the real one is kept
+      // here.
+      onError({ error, path }) {
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          console.error(`[trpc] ${path ?? "<unknown>"} failed`, error.cause ?? error);
+        }
+      },
     })
   );
 

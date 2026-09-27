@@ -16,6 +16,8 @@ describe("rate limits and security headers", () => {
   it("scopes auth and checkout routes and keeps security headers", () => {
     expect(rateLimitScope("/api/oauth/callback")).toBe("auth");
     expect(rateLimitScope("/api/cms/auth/login")).toBe("auth");
+    expect(rateLimitScope("/api/auth/login")).toBe("auth");
+    expect(rateLimitScope("/api/auth/register")).toBe("auth");
     expect(rateLimitScope("/api/trpc/business.checkout.submit")).toBe("checkout");
     expect(rateLimitScope("/api/trpc/product.today.get")).toBeNull();
     expect(SECURITY_HEADERS["X-Content-Type-Options"]).toBe("nosniff");

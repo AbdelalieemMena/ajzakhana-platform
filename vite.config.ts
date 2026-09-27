@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig, type Plugin, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 
 // =============================================================================
 // Manus Debug Collector - Vite Plugin
@@ -149,7 +149,46 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector()];
+// Umami analytics, injected only when both variables are configured. The
+// tag used to live in index.html with %VITE_…% placeholders, which Vite leaves
+// untouched when the variables are unset, so every page requested a URL that
+// literally contained "%VITE_ANALYTICS_ENDPOINT%".
+function vitePluginAnalytics(): Plugin {
+  let env: Record<string, string> = {};
+  return {
+    name: "ajzakhana-analytics",
+    configResolved(config) {
+      env = loadEnv(config.mode, config.envDir || process.cwd(), "VITE_");
+    },
+    transformIndexHtml() {
+      const endpoint = env.VITE_ANALYTICS_ENDPOINT?.trim();
+      const websiteId = env.VITE_ANALYTICS_WEBSITE_ID?.trim();
+      if (!endpoint || !websiteId) return [];
+      return [
+        {
+          tag: "script",
+          attrs: {
+            defer: true,
+            src: `${endpoint.replace(/\/+$/, "")}/umami`,
+            "data-website-id": websiteId,
+          },
+          injectTo: "body",
+        },
+      ];
+    },
+  };
+}
+
+// jsx-loc stamps every element with data-loc="file:line" for the Manus editor.
+// Dev only: in production it added ~3k attributes to the bundle and published
+// source paths.
+const plugins = [
+  react(),
+  tailwindcss(),
+  ...(process.env.NODE_ENV === "production" ? [] : [jsxLocPlugin()]),
+  vitePluginManusDebugCollector(),
+  vitePluginAnalytics(),
+];
 
 export default defineConfig({
   plugins,
@@ -176,7 +215,10 @@ export default defineConfig({
         // can execute React's export object before it has been initialized.
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
-          if (id.includes("recharts")) return "charts";
+          // recharts is only used by the lazy Analytics page. Giving it a manual
+          // chunk made Rollup move its unassigned dependencies (React among
+          // them) into that chunk, so every page preloaded 427 kB of charts
+          // just to get React. Left alone, it rides with the Analytics chunk.
           if (id.includes("framer-motion")) return "motion";
           if (id.includes("@radix-ui") || id.includes("lucide-react") || id.includes("sonner")) return "ui";
           if (id.includes("@tanstack") || id.includes("@trpc")) return "data-client";

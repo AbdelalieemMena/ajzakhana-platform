@@ -79,6 +79,11 @@ export default function GPA() {
         <SectionGroup label="الفصول">
           {data.isLoading ? (
             <Surface><p className="text-sm text-[#705466]">جارٍ التحميل…</p></Surface>
+          ) : data.isError ? (
+            <Surface>
+              <p role="alert" className="text-sm font-bold text-[#371931] dark:text-[#fff3e5]">تعذر تحميل فصولك.</p>
+              <button type="button" onClick={() => void data.refetch()} className="mt-3 rounded-full border border-current px-4 py-2 text-sm font-bold text-[#705466] dark:text-[#ead9dd]">إعادة المحاولة</button>
+            </Surface>
           ) : !data.data?.semesters.length ? (
             <Surface><p className="text-sm text-[#705466] dark:text-[#ead9dd]">مفيش فصول بعد.</p></Surface>
           ) : (

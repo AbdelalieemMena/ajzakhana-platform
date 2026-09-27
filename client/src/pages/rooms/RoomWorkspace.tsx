@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, CheckCircle2, Clock3, FileText, Pause, Play, Target, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,12 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
     },
     onError: (error) => toast.error(error.message),
   });
-  const toggleGoal = trpc.product.rooms.toggleGoal.useMutation({ onSuccess: refresh, onError: (error) => toast.error(error.message) });
+  // Stays pending until the room is re-read, so a second tap cannot flip the
+  // goal back before the first flip is on screen.
+  const toggleGoal = trpc.product.rooms.toggleGoal.useMutation({
+    onSuccess: () => Promise.all([active.refetch(), utils.product.rooms.list.invalidate(), utils.product.rooms.get.invalidate({ roomId: room.id })]),
+    onError: (error) => toast.error(error.message),
+  });
   const setLabels = trpc.product.rooms.setLabels.useMutation({
     onSuccess: () => {
       setLabelsDraft(null);
@@ -81,6 +86,20 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
     onError: (error) => toast.error(error.message),
   });
   const session = active.data;
+  const timerBusy = start.isPending || resume.isPending || pause.isPending || complete.isPending;
+  // The session is polled every 10s; between polls the ring counts down
+  // locally from the last server value and the moment it arrived.
+  const [now, setNow] = useState(() => Date.now());
+  const running = session?.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+  const sinceFetch = running ? Math.max(0, Math.floor((now - active.dataUpdatedAt) / 1000)) : 0;
+  const liveRemaining = session ? Math.max(0, session.remainingSeconds - sinceFetch) : 0;
+  const liveElapsed = session ? Math.min(session.durationSeconds, session.elapsedSeconds + sinceFetch) : 0;
   const history = trpc.product.rooms.history.useQuery({ roomId: room.id }, { enabled: room.myRole === "owner" || room.myRole === "leader" });
   const setLeader = trpc.product.rooms.setLeader.useMutation({
     onSuccess: () => {
@@ -111,7 +130,7 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
         </div>
         <div className="mt-3 space-y-2">
           {room.goals.map((roomGoal) => (
-            <button type="button" key={roomGoal.id} onClick={() => toggleGoal.mutate({ roomId: room.id, goalId: roomGoal.id })} className="flex w-full items-center gap-2 text-right text-xs text-[#5b334f] dark:text-[#fff3e5]">
+            <button type="button" key={roomGoal.id} disabled={toggleGoal.isPending} onClick={() => toggleGoal.mutate({ roomId: room.id, goalId: roomGoal.id })} className="flex w-full items-center gap-2 text-right text-xs text-[#5b334f] disabled:opacity-60 dark:text-[#fff3e5]">
               <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${roomGoal.isDone ? "border-ajzakhana-teal bg-ajzakhana-teal text-white" : "border-[#9b7b3d]/45"}`}>
                 {roomGoal.isDone ? <Check className="h-3.5 w-3.5" /> : null}
               </span>
@@ -184,14 +203,14 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
                 strokeDasharray={2 * Math.PI * 70}
                 strokeDashoffset={
                   2 * Math.PI * 70 * (session.durationSeconds > 0
-                    ? Math.min(1, Math.max(0, session.elapsedSeconds / session.durationSeconds))
+                    ? Math.min(1, Math.max(0, liveElapsed / session.durationSeconds))
                     : 0)
                 }
                 className="transition-[stroke-dashoffset] duration-500"
               />
             </svg>
             <span className="absolute text-center font-mono text-3xl font-bold tabular-nums">
-              {formatRoomTime(session.remainingSeconds)}
+              {formatRoomTime(liveRemaining)}
             </span>
           </div>
           <p className="mt-2 text-center text-[11px] text-[#9b7b3d]">
@@ -199,16 +218,16 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           </p>
           <div className="mt-3 flex gap-2">
             {session.status !== "running" && (
-              <Button size="sm" onClick={() => (session.status === "paused" ? resume.mutate({ roomId: room.id, sessionId: session.id }) : start.mutate({ roomId: room.id, sessionId: session.id }))} className="flex-1 bg-[#9b7b3d] text-[#371931] hover:bg-[#ead9dd]">
+              <Button size="sm" disabled={timerBusy} onClick={() => (session.status === "paused" ? resume.mutate({ roomId: room.id, sessionId: session.id }) : start.mutate({ roomId: room.id, sessionId: session.id }))} className="flex-1 bg-[#9b7b3d] text-[#371931] hover:bg-[#ead9dd]">
                 <Play className="ml-1 h-4 w-4" />{session.status === "paused" ? "استئناف" : "بدء"}
               </Button>
             )}
             {session.status === "running" && (
-              <Button size="sm" onClick={() => pause.mutate({ roomId: room.id, sessionId: session.id })} className="flex-1 bg-white/15 text-white hover:bg-white/25">
+              <Button size="sm" disabled={timerBusy} onClick={() => pause.mutate({ roomId: room.id, sessionId: session.id })} className="flex-1 bg-white/15 text-white hover:bg-white/25">
                 <Pause className="ml-1 h-4 w-4" />إيقاف
               </Button>
             )}
-            <Button size="sm" onClick={() => complete.mutate({ roomId: room.id, sessionId: session.id })} className="bg-white/15 text-white hover:bg-white/25"><CheckCircle2 className="h-4 w-4" /></Button>
+            <Button size="sm" disabled={timerBusy} onClick={() => complete.mutate({ roomId: room.id, sessionId: session.id })} className="bg-white/15 text-white hover:bg-white/25"><CheckCircle2 className="h-4 w-4" /></Button>
           </div>
         </div>
       ) : (

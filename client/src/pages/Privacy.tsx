@@ -1,9 +1,12 @@
 import { Link } from "wouter";
 import { BrandWordmark } from "@/components/BrandWordmark";
+import { Calligraphy } from "@/components/Calligraphy";
 
 export default function Privacy() {
   return (
-    <main dir="rtl" className="min-h-screen bg-[#fff3e5] px-5 py-10 text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+    <main dir="rtl" className="relative isolate min-h-screen overflow-x-clip bg-[#fff3e5] px-5 py-10 text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+      <div aria-hidden className="home-glow pointer-events-none fixed inset-0 -z-10" />
+      <Calligraphy variant="header" drift={20} />
       <div className="mx-auto max-w-3xl space-y-6">
         <BrandWordmark imageClassName="h-10 w-[9.5rem]" />
         <p className="text-sm font-bold text-[#9b7b3d]">بيان الخصوصية</p>

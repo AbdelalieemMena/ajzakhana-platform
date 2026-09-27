@@ -205,10 +205,21 @@ function StudioEditor({ pageKey }: { pageKey: string }) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    // Switching pages clears the old one at once, and a slow answer for a page
+    // the editor has already left is dropped instead of overwriting the new one.
+    let active = true;
+    setPage(null);
     void cmsApi
       .page(pageKey)
-      .then(setPage)
-      .catch(() => toast.error("تعذر فتح الصفحة"));
+      .then(next => {
+        if (active) setPage(next);
+      })
+      .catch(() => {
+        if (active) toast.error("تعذر فتح الصفحة");
+      });
+    return () => {
+      active = false;
+    };
   }, [pageKey]);
 
   const filtered = useMemo(

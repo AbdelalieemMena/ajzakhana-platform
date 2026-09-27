@@ -7,9 +7,19 @@ async function cmsFetch<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
   });
-  const data = (await response.json().catch(() => ({}))) as T & { message?: string };
+  const parsed = await response.json().then(
+    (value: unknown) => ({ ok: true as const, value }),
+    () => ({ ok: false as const, value: {} })
+  );
+  const data = parsed.value as T & { message?: string };
   if (!response.ok) {
     throw new Error(data.message || "تعذر إتمام العملية");
+  }
+  // A 200 with a body that is not JSON (an HTML fallback page, a proxy or
+  // cold-start page) used to come back as {} and be treated as the payload;
+  // useCmsPage then crashed the landing page calling .map on page.fields.
+  if (!parsed.ok) {
+    throw new Error("تعذر إتمام العملية");
   }
   return data;
 }

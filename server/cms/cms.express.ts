@@ -104,6 +104,10 @@ export function createCmsRouter() {
   });
 
   router.get("/public/pages/:key", async (req, res) => {
+    // Published copy is the same for every visitor, so the edge may hold it a
+    // minute and serve a stale copy while it refetches. An edit shows within
+    // about a minute.
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(toPublicCmsPage(await readCmsPage(req.params.key)));
   });
 

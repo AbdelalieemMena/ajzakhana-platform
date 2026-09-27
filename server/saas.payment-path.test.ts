@@ -416,6 +416,23 @@ describe("saas payment path", () => {
     expect(memory.store.subscription_orders[0]?.status).toBe("confirmed");
   });
 
+  it("AC-02 starts an early renewal where the current access ends, keeping the days left", async () => {
+    const memory = harness.memory!;
+    seedCatalog(memory);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-02T12:00:00+02:00"));
+    const admin = appRouter.createCaller(context({ id: 1, email: "admin@example.com", role: "admin" }));
+    const student = appRouter.createCaller(context({ id: 7, email: "student@example.com", role: "user" }));
+    const first = await student.business.checkout.submit({ planId: 1, provider: "instapay", transferReference: "op-renew-1" });
+    await admin.business.admin.reviewOrder({ id: first.id, decision: "confirmed" });
+    vi.setSystemTime(new Date("2026-11-22T12:00:00+02:00"));
+    const second = await student.business.checkout.submit({ planId: 1, provider: "instapay", transferReference: "op-renew-2" });
+    await admin.business.admin.reviewOrder({ id: second.id, decision: "confirmed" });
+    const [current, renewal] = memory.store.user_access_grants;
+    expect((renewal?.startsAt as Date).getTime()).toBe((current?.expiresAt as Date).getTime());
+    expect((renewal?.expiresAt as Date).getTime()).toBe((current?.expiresAt as Date).getTime() + 30 * 24 * 60 * 60 * 1000);
+  });
+
   it("AC-02 rolls back when confirmation cannot finish, leaving the order pending", async () => {
     const memory = harness.memory!;
     seedCatalog(memory);

@@ -5,23 +5,9 @@ import { BarChart3, CalendarDays, ChevronLeft, Clock3, MoonStar, RefreshCw, Spar
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import DashboardLayout from "@/components/DashboardLayout";
 import { trpc } from "@/lib/trpc";
+import { useCurrentDateKey } from "@/hooks/useCurrentDateKey";
+import { weekStartDateKey } from "@shared/roomCohort";
 
-function dateKeyInTimezone(timezone: string) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    return `${values.year}-${values.month}-${values.day}`;
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
-function mondayDateKey(dateKey: string) {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  const day = date.getUTCDay();
-  date.setUTCDate(date.getUTCDate() - (day === 0 ? 6 : day - 1));
-  return date.toISOString().slice(0, 10);
-}
 
 const formatMinutes = (minutes: number) => minutes >= 60 ? `${Math.floor(minutes / 60)}س ${minutes % 60}د` : `${minutes}د`;
 
@@ -29,7 +15,8 @@ export default function Analytics() {
   const [, setLocation] = useLocation();
   const settings = trpc.product.settings.get.useQuery();
   const timezone = settings.data?.timezone ?? "Africa/Cairo";
-  const weekStartDate = useMemo(() => mondayDateKey(dateKeyInTimezone(timezone)), [timezone]);
+  const dateKey = useCurrentDateKey(timezone);
+  const weekStartDate = useMemo(() => weekStartDateKey(dateKey), [dateKey]);
   const report = trpc.product.analytics.weekly.useQuery({ weekStartDate }, { enabled: Boolean(settings.data) });
   const chartData = report.data?.days ?? [];
   const hasActivity = Boolean(report.data?.totals && (report.data.totals.studyMinutes > 0 || report.data.totals.worshipScore > 0 || report.data.totals.restSelections > 0));

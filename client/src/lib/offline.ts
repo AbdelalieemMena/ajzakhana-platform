@@ -1,3 +1,4 @@
+import { canUseStorage } from "./safeStorage";
 export type OfflineTask = {
   id: number;
   userId: number;
@@ -28,9 +29,6 @@ const snapshotKey = (userId: number, dateKey: string) => `ajzakhana:offline:toda
 const quranKey = (userId: number) => `ajzakhana:offline:quran:${userId}`;
 const operationsKey = (userId: number) => `ajzakhana:offline:operations:${userId}`;
 
-function canUseStorage() {
-  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
-}
 
 function readJson<T>(key: string, fallback: T): T {
   if (!canUseStorage()) return fallback;

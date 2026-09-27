@@ -78,21 +78,42 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<RoomBoardPageKind>("lecture");
   const [query, setQuery] = useState("");
+  // The ref guards effects inside one commit; the state drives the saved/unsaved label.
   const dirty = useRef(false);
+  const [hasUnsaved, setHasUnsaved] = useState(false);
+  // Bumped on every local edit, so a save that lands after newer typing does
+  // not mark those newer edits as saved.
+  const editVersion = useRef(0);
+  const loadedPageId = useRef<number | null>(null);
+  const setDirty = (value: boolean) => {
+    dirty.current = value;
+    setHasUnsaved(value);
+  };
   const selected = pages.find((page) => page.id === pageId) ?? pages[0];
   const canManage = Boolean(board.data?.canManageTree);
   const hits = searchRoomBoardPages(pages, query);
 
-  useEffect(() => {
-    if (!selected) return;
-    setPageId(selected.id);
-    setBlocks(selected.blocks);
-    dirty.current = false;
-  }, [selected?.id, board.dataUpdatedAt]);
-
   const save = trpc.product.rooms.savePage.useMutation({
     onError: (error) => toast.error(error.message),
   });
+
+  useEffect(() => {
+    if (!selected) return;
+    const switching = loadedPageId.current !== selected.id;
+    // A refetch of the same page (window focus, invalidation) must not wipe
+    // edits that are unsaved, held by silent mode, or still in flight.
+    if (!switching && (dirty.current || save.isPending)) return;
+    if (switching && dirty.current && loadedPageId.current !== null && !locked) {
+      const version = editVersion.current;
+      save.mutate({ roomId, pageId: loadedPageId.current, blocks }, {
+        onSuccess: () => { if (editVersion.current === version) setDirty(false); },
+      });
+    }
+    loadedPageId.current = selected.id;
+    setPageId(selected.id);
+    setBlocks(selected.blocks);
+    setDirty(false);
+  }, [selected?.id, board.dataUpdatedAt]);
   const addPage = trpc.product.rooms.addPage.useMutation({
     onSuccess: async (data) => {
       setTitle("");
@@ -112,7 +133,7 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
   const appendSession = trpc.product.rooms.appendSession.useMutation({
     onSuccess: async (data) => {
       setBlocks(data.blocks);
-      dirty.current = false;
+      setDirty(false);
       toast.success("أُلحق المحضر بالبورد");
       await utils.product.rooms.board.invalidate({ roomId });
     },
@@ -133,14 +154,18 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
     // rather than firing into a refusal and losing what was typed.
     if (locked) return;
     const timer = window.setTimeout(() => {
-      save.mutate({ roomId, pageId, blocks });
-      dirty.current = false;
+      const version = editVersion.current;
+      // Clean only once the server has it, and only if nothing was typed since.
+      save.mutate({ roomId, pageId, blocks }, {
+        onSuccess: () => { if (editVersion.current === version) setDirty(false); },
+      });
     }, 800);
     return () => window.clearTimeout(timer);
   }, [blocks, pageId, roomId, locked]);
 
   const updateBlocks = (next: RoomBoardBlock[]) => {
-    dirty.current = true;
+    editVersion.current += 1;
+    setDirty(true);
     setBlocks(next);
   };
 
@@ -164,7 +189,7 @@ export function RoomBoard({ roomId, roomTitle }: { roomId: number; roomTitle: st
               {viewer.name}
             </span>
           )) : <span>لا أحد يكتب الآن</span>}
-          {save.isPending ? <span>جارٍ الحفظ…</span> : dirty.current ? <span>لم يُحفظ بعد</span> : <span>محفوظ</span>}
+          {save.isPending ? <span>جارٍ الحفظ…</span> : hasUnsaved ? <span>لم يُحفظ بعد</span> : <span>محفوظ</span>}
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => printBoard(buildRoomBoardExportHtml({
             roomTitle,
             pages,

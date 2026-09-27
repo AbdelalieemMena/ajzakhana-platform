@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { BrandWordmark } from "@/components/BrandWordmark";
+import { Calligraphy } from "@/components/Calligraphy";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import {
@@ -79,8 +80,9 @@ export default function Pricing() {
   }, [rooms.data]);
 
   return (
-    <main dir="rtl" className="brand-canvas min-h-screen bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
-      <div className="arabic-pattern pointer-events-none fixed inset-0 -z-0 opacity-50" />
+    <main dir="rtl" className="brand-canvas relative isolate min-h-screen overflow-x-clip bg-[#fff3e5] text-[#371931] dark:bg-[#371931] dark:text-[#fff3e5]">
+      <div aria-hidden className="home-glow pointer-events-none fixed inset-0 -z-10" />
+      <Calligraphy variant="header" drift={24} />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
         <button type="button" onClick={() => setLocation("/")} className="text-[#705466]" aria-label="أجزخانة">
           <BrandWordmark imageClassName="h-10 w-[9.5rem]" />
@@ -222,11 +224,13 @@ export default function Pricing() {
                     className="mt-4 flex gap-2"
                     onSubmit={(event) => {
                       event.preventDefault();
+                      // Enter in the field submits too, so the guard lives here, not only on the button.
+                      if (invite.isPending) return;
                       invite.mutate({ email: inviteEmail });
                     }}
                   >
                     <input value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="بريد الرفيق" className="flex-1 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 text-sm" />
-                    <button type="submit" className="rounded-full bg-[#371931] px-4 text-xs font-bold text-[#fff3e5]">دعوة</button>
+                    <button type="submit" disabled={invite.isPending} className="rounded-full bg-[#371931] px-4 text-xs font-bold text-[#fff3e5] disabled:opacity-60">دعوة</button>
                   </form>
                 ) : null}
               </div>

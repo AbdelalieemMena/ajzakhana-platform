@@ -26,7 +26,9 @@
  */
 @font-face {
   font-family: "IBM Plex Sans Arabic";
-  src: url("/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  src:
+    url("/fonts/IBMPlexSansArabic-Regular.woff2") format("woff2"),
+    url("/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -34,7 +36,9 @@
 
 @font-face {
   font-family: "IBM Plex Sans Arabic";
-  src: url("/fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  src:
+    url("/fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2"),
+    url("/fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -42,7 +46,9 @@
 
 @font-face {
   font-family: "IBM Plex Sans Arabic";
-  src: url("/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+  src:
+    url("/fonts/IBMPlexSansArabic-Bold.woff2") format("woff2"),
+    url("/fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -50,7 +56,9 @@
 
 @font-face {
   font-family: "SF Saladin";
-  src: url("/fonts/sf-saladin.otf") format("opentype");
+  src:
+    url("/fonts/sf-saladin.woff2") format("woff2"),
+    url("/fonts/sf-saladin.otf") format("opentype");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -72,7 +80,9 @@
  */
 @font-face {
   font-family: "The Year of The Camel";
-  src: url("/fonts/alfont_com_TheYearofTheCamel-Bold.otf") format("opentype");
+  src:
+    url("/fonts/alfont_com_TheYearofTheCamel-Bold.woff2") format("woff2"),
+    url("/fonts/alfont_com_TheYearofTheCamel-Bold.otf") format("opentype");
   font-weight: 400 800;
   font-style: normal;
   font-display: swap;
@@ -80,7 +90,9 @@
 
 @font-face {
   font-family: "Ajzakhana Zain";
-  src: url("/fonts/zain-length-5.ttf") format("truetype");
+  src:
+    url("/fonts/zain-length-5.woff2") format("woff2"),
+    url("/fonts/zain-length-5.ttf") format("truetype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -88,7 +100,9 @@
 
 @font-face {
   font-family: "Ajzakhana Lyon";
-  src: url("/fonts/lyon-arabic-display-medium.otf") format("opentype");
+  src:
+    url("/fonts/lyon-arabic-display-medium.woff2") format("woff2"),
+    url("/fonts/lyon-arabic-display-medium.otf") format("opentype");
   font-style: normal;
   font-weight: 500;
   font-display: swap;
@@ -104,7 +118,7 @@
   --font-plex: "IBM Plex Sans Arabic", "The Year of The Camel", ui-sans-serif, sans-serif;
   --font-display: "SF Saladin", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
   --font-arabic: "The Year of The Camel", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-reading: "The Year of The Camel", "Ajzakhana Lyon", "Noto Naskh Arabic", sans-serif;
+  --font-reading: "The Year of The Camel", "Ajzakhana Lyon", sans-serif;
   /* Study-room identity. Not part of the brand plum: teal marks room context
      only (FR-ROM surfaces), never the app chrome. */
   --color-ajzakhana-teal: #1d6b62;
@@ -453,57 +467,14 @@ html.dark .home-page header {
   }
 }
 
-.arabic-pattern {
-  background-image:
-    radial-gradient(
-      circle at 18px 18px,
-      rgba(111, 68, 95, 0.1) 0 1px,
-      transparent 1.4px
-    ),
-    linear-gradient(
-      45deg,
-      transparent 46%,
-      rgba(155, 123, 61, 0.045) 47% 48%,
-      transparent 49%
-    ),
-    linear-gradient(
-      -45deg,
-      transparent 46%,
-      rgba(111, 68, 95, 0.035) 47% 48%,
-      transparent 49%
-    );
-  background-size:
-    36px 36px,
-    72px 72px,
-    72px 72px;
-  mask-image: linear-gradient(
-    to bottom,
-    black 0%,
-    rgba(0, 0, 0, 0.72) 42%,
-    transparent 86%
-  );
-  opacity: 0.62;
-}
-html.dark .arabic-pattern {
-  background-image:
-    radial-gradient(
-      circle at 18px 18px,
-      rgba(231, 194, 145, 0.11) 0 1px,
-      transparent 1.4px
-    ),
-    linear-gradient(
-      45deg,
-      transparent 46%,
-      rgba(231, 194, 145, 0.045) 47% 48%,
-      transparent 49%
-    ),
-    linear-gradient(
-      -45deg,
-      transparent 46%,
-      rgba(217, 154, 183, 0.04) 47% 48%,
-      transparent 49%
-    );
-  opacity: 0.42;
+/* Stacked scroll blocks: each card sticks under the header and the next
+   one slides over it. Only on screens tall enough to show a whole card,
+   otherwise the bottom of a stuck card would be unreachable. */
+@media (min-width: 1024px) and (min-height: 820px) {
+  .stack-card {
+    position: sticky;
+    top: calc(96px + var(--stack-offset, 0px));
+  }
 }
 
 .preview-sheen {
@@ -2065,6 +2036,7 @@ input[type="radio"]:focus-visible {
   position: absolute;
   inset: 0;
   background-image: url("/images/splash-books.jpg");
+  background-image: image-set(url("/images/splash-books.webp") type("image/webp"), url("/images/splash-books.jpg") type("image/jpeg"));
   background-size: cover;
   background-position: center;
   filter: brightness(0.38) saturate(0.8);
@@ -2101,6 +2073,7 @@ input[type="radio"]:focus-visible {
   position: absolute;
   inset: -5%;
   background-image: url("/images/splash-books.jpg");
+  background-image: image-set(url("/images/splash-books.webp") type("image/webp"), url("/images/splash-books.jpg") type("image/jpeg"));
   background-size: cover;
   background-position: center;
   filter: brightness(0.4) saturate(0.82);
@@ -2321,4 +2294,689 @@ html.dark .flashcard-back {
 #quran-wird-section :where(h1, h2),
 .reading-surface :where(h1, h2) {
   font-family: var(--font-saladin);
+}
+
+/* ---------------------------------------------------------------------------
+   Landing page (Home).
+
+   Kept at the end of the file on purpose: several rules here tie on
+   specificity with the global typography rules above and win on order.
+   --------------------------------------------------------------------------- */
+
+/* Two faces only on the landing page: SF Saladin for every heading, The Year
+   of The Camel for everything else. The app-wide rules above give h3 and the
+   small bold kickers IBM Plex; the landing page opts out of that third face. */
+.home-page :where(h1, h2, h3, h4, .hero-title, .font-display) {
+  font-family: var(--font-saladin);
+  font-weight: 400;
+}
+.home-page :where(p, li, span, a, button, label, small, strong, .section-kicker) {
+  font-family: var(--font-nizar);
+}
+.home-page :where(h1, h2, h3, h4, .hero-title) :where(span, strong, em) {
+  font-family: inherit;
+}
+
+/* Page background: warm light pooling in two corners instead of a pattern
+   over everything. The pattern lives only in the hero, the pricing card and
+   the footer. */
+.home-glow {
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, rgba(201, 164, 92, 0.18), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 40%, rgba(232, 185, 198, 0.28), transparent 60%),
+    radial-gradient(40rem 30rem at 90% 85%, rgba(143, 179, 166, 0.14), transparent 60%);
+}
+html.dark .home-glow {
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, rgba(201, 164, 92, 0.14), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 40%, rgba(122, 74, 108, 0.45), transparent 60%);
+}
+
+/* Buttons. One shape everywhere: a pill with the label and a round icon
+   well at the end that slides forward on hover. */
+.home-page .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 999px;
+  padding: 0.45rem 1.5rem 0.45rem 0.45rem;
+  padding-inline: 1.5rem 0.45rem;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+  transition:
+    transform 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+.home-page .btn:hover {
+  transform: translateY(-2px);
+}
+.home-page .btn:active {
+  transform: scale(0.97);
+}
+.home-page .btn:focus-visible {
+  outline: 2px solid #9b7b3d;
+  outline-offset: 3px;
+}
+.home-page .btn-sm {
+  font-size: 0.875rem;
+  padding-inline: 1.1rem 0.35rem;
+}
+.home-page .btn-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.home-page .btn-sm .btn-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.home-page .btn:hover .btn-icon {
+  transform: translateX(-4px);
+}
+.home-page .btn-primary {
+  background: #371931;
+  color: #fff3e5;
+  box-shadow: 0 16px 36px rgba(55, 25, 49, 0.24);
+}
+.home-page .btn-primary:hover {
+  background: #4a2442;
+  box-shadow: 0 20px 44px rgba(55, 25, 49, 0.3);
+}
+.home-page .btn-primary .btn-icon {
+  background: #c9a45c;
+  color: #371931;
+}
+.home-page .btn-secondary {
+  background: rgba(255, 243, 229, 0.7);
+  color: #371931;
+  box-shadow: inset 0 0 0 1.5px rgba(55, 25, 49, 0.18);
+  backdrop-filter: blur(8px);
+}
+.home-page .btn-secondary:hover {
+  background: #fff3e5;
+}
+.home-page .btn-secondary .btn-icon {
+  background: #ead9dd;
+  color: #371931;
+}
+.home-page .btn-cream {
+  background: #fff3e5;
+  color: #371931;
+}
+.home-page .btn-cream .btn-icon {
+  background: #371931;
+  color: #e7c291;
+}
+.home-page .btn-outline-light {
+  padding-block: 0.95rem;
+  color: #fff3e5;
+  box-shadow: inset 0 0 0 1.5px rgba(231, 194, 145, 0.45);
+}
+.home-page .btn-outline-light:hover {
+  background: rgba(255, 243, 229, 0.08);
+}
+.home-page .btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #705466;
+  text-decoration: underline;
+  text-decoration-color: rgba(155, 123, 61, 0.5);
+  text-underline-offset: 6px;
+}
+html.dark .home-page .btn-primary {
+  background: #e7c291;
+  color: #371931;
+}
+html.dark .home-page .btn-primary .btn-icon {
+  background: #371931;
+  color: #e7c291;
+}
+html.dark .home-page .btn-secondary {
+  background: rgba(255, 243, 229, 0.08);
+  color: #fff3e5;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 243, 229, 0.22);
+}
+html.dark .home-page .btn-secondary .btn-icon {
+  background: rgba(255, 243, 229, 0.12);
+  color: #fff3e5;
+}
+html.dark .home-page .btn-link {
+  color: #ead9dd;
+}
+
+/* Floating student tools behind the hero. */
+.floating-tool {
+  opacity: 0.85;
+  filter: drop-shadow(0 14px 18px rgba(55, 25, 49, 0.16));
+  transform: rotate(var(--tilt, 0deg));
+  animation-name: tool-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.floating-tool svg {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 767px) {
+  .floating-tool {
+    opacity: 0.45;
+    scale: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-tool {
+    animation: none;
+  }
+}
+
+/* Footer: a grid of blocks on deep plum. */
+.site-footer {
+  background: #260d21;
+}
+.foot-card {
+  border-radius: 2rem;
+  background: rgba(255, 243, 229, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 243, 229, 0.08);
+  transition: background-color 220ms ease;
+}
+.foot-card:hover {
+  background: rgba(255, 243, 229, 0.08);
+}
+.foot-card-gold,
+.foot-card-gold:hover {
+  background: #c9a45c;
+  color: #260d21;
+  box-shadow: none;
+}
+.foot-link {
+  color: rgba(255, 243, 229, 0.78);
+  transition: color 180ms ease, transform 180ms ease;
+}
+.foot-link:hover {
+  color: #e7c291;
+  transform: translateX(-4px);
+}
+html.dark .home-page .site-footer h3,
+html.dark .home-page .foot-card-gold :where(h3, p, span) {
+  color: inherit !important;
+}
+html.dark .home-page .site-footer h3 {
+  color: #fff3e5 !important;
+}
+html.dark .home-page .foot-card-gold h3 {
+  color: #260d21 !important;
+}
+/* The body-face rule above is unlayered, so it would beat Tailwind's
+   font-display utility on a <p> or <span>; restate the utility here. */
+.home-page .font-display {
+  font-family: var(--font-saladin);
+}
+.home-page .btn-outline-light {
+  padding-inline: 1.5rem;
+}
+/* The dark theme sets `.home-page button { color: inherit }` at a higher
+   specificity than a single button class. */
+html.dark .home-page .btn-cream {
+  color: #371931;
+}
+html.dark .home-page .btn-outline-light {
+  color: #fff3e5;
+}
+
+/* ---------------------------------------------------------------------------
+   Calligraphy signature (components/Calligraphy.tsx).
+
+   One mask, several crops. Every variant sets four things on the frame:
+     --cal-size / --cal-pos  which part of the panel shows, and how large
+     --cal-fade              a second mask that dissolves the crop's edges
+     opacity                 how strongly it reads (kept low: text comes first)
+   The ink follows the surface: plum on cream, gold on plum and in dark mode.
+   --------------------------------------------------------------------------- */
+/* The fade belongs to the frame, which stays put; the artwork inside it drifts
+   with scroll. So the calligraphy moves under a still window and the edges of
+   the window are always soft, whatever the drift. */
+.calligraphy-frame {
+  --cal-ink: #5b334f;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* The variant fade, then a feather on all four edges of the frame: whatever
+     the crop, the calligraphy dissolves before any edge of its section, so it
+     is never cut by a straight line. */
+  -webkit-mask-image: var(--cal-fade, linear-gradient(#000, #000)),
+    linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  mask-image: var(--cal-fade, linear-gradient(#000, #000)),
+    linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.calligraphy {
+  position: absolute;
+  inset: -60px 0;
+  background-color: var(--cal-ink);
+  -webkit-mask-image: url("/images/calligraphy-mask.webp");
+  mask-image: url("/images/calligraphy-mask.webp");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: var(--cal-size, 1400px auto);
+  mask-size: var(--cal-size, 1400px auto);
+  -webkit-mask-position: var(--cal-pos, right top);
+  mask-position: var(--cal-pos, right top);
+}
+.calligraphy--on-dark,
+html.dark .calligraphy-frame {
+  --cal-ink: #e7c291;
+}
+
+/* Hero: the lower cluster of the panel rises out of the bottom corner behind
+   the app preview, on the side away from the headline. */
+.calligraphy--hero {
+  opacity: 0.2;
+  --cal-size: 1500px auto;
+  --cal-pos: left -140px bottom -40px;
+  --cal-fade: radial-gradient(ellipse 65% 90% at 0% 100%, #000 20%, rgba(0, 0, 0, 0.45) 50%, transparent 82%);
+}
+html.dark .calligraphy--hero {
+  opacity: 0.14;
+}
+
+/* Section header: the upper cluster, mirrored onto the empty side of a
+   right-aligned heading, fading before it reaches the text. */
+.calligraphy--header {
+  opacity: 0.17;
+  transform: scaleX(-1);
+  --cal-size: 1300px auto;
+  --cal-pos: right -80px top -60px;
+  --cal-fade: radial-gradient(ellipse 58% 95% at 100% 0%, #000 18%, rgba(0, 0, 0, 0.45) 45%, transparent 76%);
+}
+html.dark .calligraphy--header {
+  opacity: 0.12;
+}
+
+/* Seam between two sections: a horizontal slice through the middle of the
+   panel, which has calligraphy at both ends and air in between, so it frames
+   the transition without sitting under any content. */
+.calligraphy--seam {
+  opacity: 0.2;
+  --cal-size: max(100%, 1200px) auto;
+  --cal-pos: center 52%;
+  --cal-fade: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.5) 25%, #000 45%, #000 55%, rgba(0, 0, 0, 0.5) 75%, transparent);
+}
+html.dark .calligraphy--seam {
+  opacity: 0.14;
+}
+
+/* Corner of a dark CTA block. */
+.calligraphy--corner {
+  opacity: 0.16;
+  --cal-size: 1100px auto;
+  --cal-pos: left -60px bottom -30px;
+  --cal-fade: radial-gradient(ellipse 58% 85% at 0% 100%, #000 18%, rgba(0, 0, 0, 0.45) 45%, transparent 78%);
+}
+
+/* Phones: crop, don't shrink. Each variant keeps a readable scale and moves to
+   the edge where it clears the text on a single-column layout. */
+@media (max-width: 767px) {
+  .calligraphy--hero {
+    opacity: 0.12;
+    --cal-size: 1100px auto;
+    --cal-pos: left -260px bottom -20px;
+    --cal-fade: linear-gradient(to top, #000 0%, transparent 38%);
+  }
+  .calligraphy--header {
+    opacity: 0.1;
+    --cal-size: 900px auto;
+    --cal-pos: right -220px top -40px;
+    --cal-fade: linear-gradient(to bottom, #000 0%, transparent 42%);
+  }
+  .calligraphy--seam {
+    --cal-size: 1000px auto;
+    opacity: 0.14;
+  }
+  .calligraphy--corner {
+    opacity: 0.09;
+    --cal-size: 800px auto;
+    --cal-pos: left -200px bottom -20px;
+  }
+}
+
+/* Seam spacing: the band overlaps the sections on either side instead of
+   adding a hard gap between them. */
+.calligraphy-seam {
+  position: relative;
+  isolation: isolate;
+  height: 200px;
+  margin-block: -100px;
+  pointer-events: none;
+}
+@media (max-width: 767px) {
+  .calligraphy-seam {
+    height: 160px;
+    margin-block: -80px;
+  }
+}
+
+/* Footer: a soft arc instead of a straight edge where the page meets it. */
+.footer-arc {
+  position: absolute;
+  inset-inline: 0;
+  top: -1px;
+  height: clamp(36px, 6vw, 90px);
+  width: 100%;
+  fill: #fff3e5;
+}
+html.dark .footer-arc {
+  fill: #371931;
+}
+/* The header crop covers only the top of its section. */
+.calligraphy--header {
+  bottom: auto;
+  height: 620px;
+  /* Bleed past the content column to the viewport edge; clipping at the
+     column left a hard vertical line through the calligraphy. */
+  left: calc(50% - 50vw);
+  right: calc(50% - 50vw);
+}
+
+/* ---------------------------------------------------------------------------
+   Paper notes (أجزخانتك and its landing teaser).
+
+   Lined sheets, tape, pinned photos and hand-drawn marks, kept in the brand
+   palette. Paper stays paper in dark mode: the sheet keeps its cream and ink,
+   which is why the dark-theme heading/text overrides are undone inside it.
+   --------------------------------------------------------------------------- */
+.paper {
+  --paper-ink: #371931;
+  --paper-line: rgba(91, 51, 79, 0.1);
+  --paper-margin: rgba(190, 84, 84, 0.28);
+  position: relative;
+  color: var(--paper-ink);
+  background-color: #fffaf1;
+  background-image:
+    linear-gradient(to left, transparent 2.6rem, var(--paper-margin) 2.6rem, var(--paper-margin) calc(2.6rem + 1px), transparent calc(2.6rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 2rem, var(--paper-line) 2rem, var(--paper-line) calc(2rem + 1px));
+  background-position: 0 1.2rem;
+  border-radius: 6px 6px 10px 18px / 6px 6px 14px 10px;
+  box-shadow:
+    0 1px 0 rgba(55, 25, 49, 0.05),
+    0 18px 40px -18px rgba(55, 25, 49, 0.35),
+    0 2px 6px rgba(55, 25, 49, 0.08);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 400ms ease;
+}
+.paper:hover {
+  transform: rotate(0deg) translateY(-3px);
+}
+/* Grid paper, for the engineering side of each problem. */
+.paper--grid {
+  background-color: #fbf6ee;
+  background-image:
+    linear-gradient(var(--paper-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+  background-size: 1.4rem 1.4rem;
+  background-position: -1px -1px;
+}
+/* A torn top edge for sheets ripped from a pad. */
+.paper--torn {
+  -webkit-mask: radial-gradient(7px 5px at 7px 0, transparent 98%, #000) -7px 0 / 14px 100% repeat-x;
+  mask: radial-gradient(7px 5px at 7px 0, transparent 98%, #000) -7px 0 / 14px 100% repeat-x;
+}
+html.dark .home-page .paper :where(h1, h2, h3, h4, p, span, li, strong, small, em, a) {
+  color: var(--paper-ink) !important;
+}
+html.dark .home-page .paper .paper-muted,
+.paper .paper-muted {
+  color: #705466 !important;
+}
+.paper .paper-accent {
+  color: #9b7b3d !important;
+}
+.paper .paper-red {
+  color: #b24a4a !important;
+}
+
+/* A strip of masking tape. Place with top/left and --tape-tilt. */
+.tape {
+  position: absolute;
+  z-index: 2;
+  width: 7.5rem;
+  height: 1.9rem;
+  background: rgba(233, 214, 170, 0.72);
+  box-shadow: 0 2px 5px rgba(55, 25, 49, 0.12);
+  transform: rotate(var(--tape-tilt, -4deg));
+  -webkit-mask: linear-gradient(90deg, transparent 0 3px, #000 3px calc(100% - 3px), transparent calc(100% - 3px)),
+    repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px);
+  mask: linear-gradient(90deg, transparent 0 3px, #000 3px calc(100% - 3px), transparent calc(100% - 3px)),
+    repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px);
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  pointer-events: none;
+}
+
+/* A photo pinned to the page: white border, a slight tilt, tape on top. */
+.pinned-photo {
+  position: relative;
+  padding: 0.7rem 0.7rem 2.4rem;
+  background: #fffdf8;
+  border-radius: 4px;
+  box-shadow: 0 22px 44px -20px rgba(55, 25, 49, 0.45), 0 2px 6px rgba(55, 25, 49, 0.1);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 500ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pinned-photo:hover {
+  transform: rotate(0deg) scale(1.01);
+}
+.pinned-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--photo-ratio, 4 / 3);
+  object-fit: cover;
+  border-radius: 2px;
+  filter: saturate(0.82) sepia(0.12) contrast(1.02);
+}
+.pinned-photo figcaption {
+  position: absolute;
+  inset-inline: 0.9rem;
+  bottom: 0.55rem;
+  font-size: 0.85rem;
+  color: #705466;
+}
+
+/* Hand-drawn marks. The SVGs draw themselves in (pathLength) when they
+   enter; these only set colour and stroke. */
+.scribble {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scribble--gold {
+  stroke: #c9a45c;
+}
+.scribble--red {
+  stroke: #b24a4a;
+}
+.scribble--plum {
+  stroke: #5b334f;
+}
+
+/* Sticky notes. */
+.sticky-note {
+  /* No position here: notes are placed with Tailwind (absolute) where they
+     overlap a photo, and unlayered CSS would override that utility. */
+  padding: 1.1rem 1.1rem 1.3rem;
+  border-radius: 2px 2px 14px 2px;
+  box-shadow: 0 16px 28px -16px rgba(55, 25, 49, 0.5), 0 1px 3px rgba(55, 25, 49, 0.12);
+  transform: rotate(var(--tilt, 0deg));
+  color: #371931;
+  transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.sticky-note:hover {
+  transform: rotate(0deg) translateY(-4px);
+}
+html.dark .home-page .sticky-note :where(h3, p, span, strong) {
+  color: #371931 !important;
+}
+
+/* Bento photos: one colour grade for every tile, so photos shot under very
+   different light (blue desk lamps, warm paintings) read as one family. */
+.bento-tile picture img {
+  filter: saturate(0.78) sepia(0.14) contrast(1.03) brightness(0.98);
+}
+.bento-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(201, 164, 92, 0.18), rgba(91, 51, 79, 0.22));
+  mix-blend-mode: multiply;
+}
+
+/* More calligraphy crops, for the cream stretches between blocks. */
+.calligraphy--seam-alt {
+  opacity: 0.19;
+  transform: scaleX(-1);
+  --cal-size: max(100%, 1200px) auto;
+  --cal-pos: center 38%;
+  --cal-fade: radial-gradient(ellipse 50% 70% at 50% 50%, transparent 30%, #000 70%), linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.calligraphy--rise {
+  opacity: 0.18;
+  --cal-size: max(100%, 1300px) auto;
+  --cal-pos: center 78%;
+  --cal-fade: linear-gradient(to top, #000 10%, transparent 90%);
+}
+html.dark .calligraphy--seam-alt,
+html.dark .calligraphy--rise {
+  opacity: 0.13;
+}
+@media (max-width: 767px) {
+  .calligraphy--seam-alt,
+  .calligraphy--rise {
+    --cal-size: 1000px auto;
+  }
+}
+
+/* Arc bands (components/landing/ArcBand.tsx): a tinted full-width stretch
+   whose edges are cut by the page colour in a curve, like the footer. */
+.arc-band {
+  --arc-h: clamp(32px, 5.5vw, 84px);
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(3rem, 7vw, 6.5rem);
+}
+/* The tint, cut to shape by the mask ArcBand sets inline. */
+.arc-band__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+}
+.arc-band__bg--rose {
+  background: linear-gradient(180deg, #f6e5e3 0%, #f3e0e2 50%, #f7e8e2 100%);
+}
+.arc-band__bg--sand {
+  background: linear-gradient(180deg, #f8eddc 0%, #f4e6cf 55%, #f8eddc 100%);
+}
+html.dark .arc-band__bg--rose {
+  background: linear-gradient(180deg, #42213b 0%, #3f1f39 100%);
+}
+html.dark .arc-band__bg--sand {
+  background: linear-gradient(180deg, #3d2334 0%, #432538 100%);
+}
+/* A painted arc (the footer and the app head band), for surfaces that sit on
+   a flat colour where painting the cut is exact. */
+.arc-band__edge {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  width: 100%;
+  height: clamp(32px, 5.5vw, 84px);
+  fill: #fff3e5;
+  pointer-events: none;
+}
+.arc-band__edge--bottom {
+  bottom: -1px;
+  transform: scaleY(-1);
+}
+html.dark .arc-band__edge {
+  fill: #371931;
+}
+
+/* Floating tools: smaller icons drift less. The app layout is a quiet
+   sprinkle, lighter still. */
+.floating-tool--landing,
+.floating-tool--notebook {
+  --drift: -16px;
+}
+.floating-tool--app {
+  --drift: -10px;
+  opacity: 0.5;
+}
+@keyframes tool-drift {
+  from {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  to {
+    transform: translateY(var(--drift, -26px)) rotate(calc(var(--tilt, 0deg) + 8deg));
+  }
+}
+@media (max-width: 767px) {
+  .floating-tool--landing,
+  .floating-tool--notebook {
+    opacity: 0.55;
+    scale: 0.85;
+  }
+}
+
+/* App pages: the landing identity behind every dashboard page — a tinted
+   head band with the footer's arc, the calligraphy, and a few desk tools. */
+.app-backdrop {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: -1;
+  /* Starts above the page padding and ends in its arc before the first
+     row of cards, so the curve never runs through content. */
+  top: -2rem;
+  height: 230px;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #f4e1e0 0%, #f6e8e3 100%);
+}
+html.dark .app-backdrop {
+  background: linear-gradient(180deg, #43223c 0%, #3d1e37 100%);
+}
+/* Inside the band the calligraphy frame is the band itself, so its feathered
+   edges land on the edges of the band instead of being cut by them. */
+.app-backdrop .calligraphy-frame {
+  inset: 0;
+  height: auto;
+}
+@media (max-width: 767px) {
+  .app-backdrop {
+    height: 170px;
+  }
+}
+.app-backdrop .arc-band__edge--bottom {
+  bottom: -1px;
 }

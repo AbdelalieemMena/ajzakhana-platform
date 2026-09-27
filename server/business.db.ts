@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, like, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import {
   academicProfiles,
   businessAuditLogs,
@@ -158,9 +158,23 @@ export async function getUnifiedBusinessOverview() {
   ]);
   const plansById = new Map(planRows.map((plan) => [plan.id, plan]));
   const accessByUserId = new Map<number, typeof grantRows[number]>();
+  // An active grant always wins; the later expiry only breaks ties between two
+  // grants in the same state. Otherwise a revoked grant that ran longer hid the
+  // one actually in force and the admin saw a paying user as cut off.
   for (const grant of grantRows) {
     const current = accessByUserId.get(grant.userId);
-    if (!current || (isAccessGrantActive(grant, now) && !isAccessGrantActive(current, now)) || grant.expiresAt > current.expiresAt) accessByUserId.set(grant.userId, grant);
+    const grantActive = isAccessGrantActive(grant, now);
+    const currentActive = current ? isAccessGrantActive(current, now) : false;
+    if (!current || (grantActive && !currentActive) || (grantActive === currentActive && grant.expiresAt > current.expiresAt)) accessByUserId.set(grant.userId, grant);
+  }
+
+  // The user list is the 100 most recent sign-ins; an order can belong to
+  // someone older than that, and used to show with no buyer at all.
+  const orderUsersById = new Map(userRows.map((user) => [user.id, user]));
+  const missingOrderUserIds = Array.from(new Set(orderRows.map((order) => order.userId).filter((id) => !orderUsersById.has(id))));
+  if (missingOrderUserIds.length) {
+    const extra = await db.select({ id: users.id, openId: users.openId, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).where(inArray(users.id, missingOrderUserIds));
+    for (const user of extra) orderUsersById.set(user.id, user);
   }
 
   const userSummaries = userRows.map((user) => {
@@ -196,7 +210,7 @@ export async function getUnifiedBusinessOverview() {
     orders: orderRows.map((order) => ({
       ...order,
       plan: plansById.get(order.planId) ?? null,
-      user: userRows.find((user) => user.id === order.userId) ?? null,
+      user: orderUsersById.get(order.userId) ?? null,
     })),
     paymentMethods: payments,
     audit: auditRows,
@@ -208,7 +222,7 @@ export async function listBusinessUsers(search?: string, limit = 50) {
   if (!db) throw new Error("Database unavailable");
   const normalized = search?.trim();
   const condition = normalized
-    ? or(like(users.name, `%${normalized}%`), like(users.email, `%${normalized}%`), like(users.openId, `%${normalized}%`))
+    ? or(ilike(users.name, `%${normalized}%`), ilike(users.email, `%${normalized}%`), ilike(users.openId, `%${normalized}%`))
     : undefined;
   const userRows = await db.select({ id: users.id, name: users.name, email: users.email, openId: users.openId, role: users.role, createdAt: users.createdAt, lastSignedIn: users.lastSignedIn }).from(users).where(condition).orderBy(desc(users.lastSignedIn)).limit(limit);
   const grantRows = userRows.length
@@ -342,7 +356,23 @@ export async function getUserAccessStatus(userId: number) {
   return rows[0] ? { ...rows[0].grant, plan: rows[0].plan } : null;
 }
 
-export async function ensureDefaultSaasPlans() {
+// The seed only ever adds missing rows, and plans and payment methods are never
+// deleted, so once it has succeeded in this process there is nothing left for
+// it to do. It used to run seven SELECTs on every catalog request. A failure
+// clears the memo so the next request tries again.
+let defaultSaasSeed: Promise<void> | null = null;
+
+export function ensureDefaultSaasPlans() {
+  if (!defaultSaasSeed) {
+    defaultSaasSeed = seedDefaultSaasPlans().catch((error) => {
+      defaultSaasSeed = null;
+      throw error;
+    });
+  }
+  return defaultSaasSeed;
+}
+
+async function seedDefaultSaasPlans() {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   for (const plan of DEFAULT_SAAS_PLANS) {
@@ -471,22 +501,32 @@ export async function submitSubscriptionOrder(input: {
   const catalog = await getPublicBillingCatalog();
   const method = catalog.paymentMethods.find((item) => item.provider === input.provider);
   if (!method) throw new Error("Payment method is not enabled");
-  const pending = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(and(eq(subscriptionOrders.userId, input.userId), eq(subscriptionOrders.status, "pending"))).limit(1))[0];
-  if (pending) throw new Error("لديك طلب قيد المراجعة. انتظر التأكيد أو راسل الدعم.");
-  const reusedReference = (await db.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(eq(subscriptionOrders.transferReference, input.transferReference.trim())).limit(1))[0];
-  if (reusedReference) throw new Error("رقم التحويل مستخدم من قبل.");
-  const preview = await previewCheckoutAmount(input.planId, input.discountCode, input.userEmail);
-  const result = await db.insert(subscriptionOrders).values({
-    userId: input.userId,
-    planId: preview.plan.id,
-    discountId: preview.discount?.id ?? null,
-    provider: input.provider,
-    status: "pending",
-    amountCents: preview.amountCents,
-    currency: preview.plan.currency,
-    transferReference: input.transferReference,
-  }).returning({ id: subscriptionOrders.id });
-  return { id: result[0].id, amountCents: preview.amountCents, plan: preview.plan };
+  const reference = input.transferReference.trim();
+  // Check-then-insert used to race: a double-tap made two pending orders, and
+  // two accounts could each claim the same transfer. Transaction-scoped
+  // advisory locks — one per buyer, one per reference, always in that order so
+  // two submissions cannot deadlock — make the second submission wait for the
+  // first and then see its row. They release on commit or rollback.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('subscription_orders:user'), ${input.userId}::int)`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('subscription_orders:reference'), hashtext(${reference}))`);
+    const pending = (await tx.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(and(eq(subscriptionOrders.userId, input.userId), eq(subscriptionOrders.status, "pending"))).limit(1))[0];
+    if (pending) throw new Error("لديك طلب قيد المراجعة. انتظر التأكيد أو راسل الدعم.");
+    const reusedReference = (await tx.select({ id: subscriptionOrders.id }).from(subscriptionOrders).where(eq(subscriptionOrders.transferReference, reference)).limit(1))[0];
+    if (reusedReference) throw new Error("رقم التحويل مستخدم من قبل.");
+    const preview = await previewCheckoutAmount(input.planId, input.discountCode, input.userEmail);
+    const inserted = await tx.insert(subscriptionOrders).values({
+      userId: input.userId,
+      planId: preview.plan.id,
+      discountId: preview.discount?.id ?? null,
+      provider: input.provider,
+      status: "pending",
+      amountCents: preview.amountCents,
+      currency: preview.plan.currency,
+      transferReference: input.transferReference,
+    }).returning({ id: subscriptionOrders.id });
+    return { id: inserted[0].id, amountCents: preview.amountCents, plan: preview.plan };
+  });
 }
 
 export async function listMySubscriptionOrders(userId: number) {
@@ -532,7 +572,6 @@ export async function reviewSubscriptionOrder(input: {
     if (input.decision === "confirmed") {
       const plan = (await tx.select().from(businessPlans).where(eq(businessPlans.id, order.planId)).limit(1))[0];
       if (!plan) throw new Error("Plan not found");
-      const window = grantWindowFromDuration(plan.durationDays);
       const buyer = (await tx.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, order.userId)).limit(1))[0];
       let organizationId: number | null = null;
       let source: "paid" | "org" = "paid";
@@ -541,6 +580,21 @@ export async function reviewSubscriptionOrder(input: {
         organizationId = org.id;
         source = "org";
       }
+      // A renewal bought before the current access runs out starts where that
+      // access ends, not today — otherwise the days already paid for are lost.
+      // "Current access" is what this purchase would extend: the buyer's own
+      // grants for an individual plan, the organization's for an organization
+      // plan. A grant already queued for the future counts too, so two early
+      // renewals stack instead of overlapping.
+      const now = new Date();
+      const latest = (await tx.select({ expiresAt: userAccessGrants.expiresAt }).from(userAccessGrants).where(and(
+        organizationId === null
+          ? and(eq(userAccessGrants.userId, order.userId), isNull(userAccessGrants.organizationId))
+          : eq(userAccessGrants.organizationId, organizationId),
+        eq(userAccessGrants.isRevoked, false),
+        gt(userAccessGrants.expiresAt, now),
+      )).orderBy(desc(userAccessGrants.expiresAt)).limit(1))[0];
+      const window = grantWindowFromDuration(plan.durationDays, now, latest?.expiresAt ?? null);
       await tx.insert(userAccessGrants).values({
         userId: order.userId,
         planId: plan.id,
@@ -698,7 +752,7 @@ export async function listMyAlerts(userId: number, limit = 20): Promise<AlertIte
   const grants = grantRows.map((grant): AlertItem => ({
     id: `grant-${grant.id}`,
     title: "فُتحت لك غرف المذاكرة بمنحة أجزخانة",
-    detail: `حتى ${new Date(grant.expiresAt).toLocaleDateString("ar-EG")} · الرفقة حق، لا منّة.`,
+    detail: `حتى ${new Date(grant.expiresAt).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo" })} · الرفقة حق، لا منّة.`,
     at: new Date(grant.createdAt).toISOString(),
   }));
   return [...orders, ...grants].sort((left, right) => right.at.localeCompare(left.at)).slice(0, limit);

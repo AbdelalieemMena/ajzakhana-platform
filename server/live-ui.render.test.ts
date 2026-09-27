@@ -1100,7 +1100,7 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain('aria-labelledby="hero-title"');
     expect(html).toContain("مساحة واحدة تلمّ يومك على مهل");
     expect(html).toContain("التبديل إلى الوضع الليلي");
-    expect(html).toContain("arabic-pattern");
+    expect(html).toContain("calligraphy--hero");
     expect(html).toContain("ticker-shell");
     expect(html).toContain("ticker-item");
     expect(html).toContain("/logos/wordmark-plum.png");

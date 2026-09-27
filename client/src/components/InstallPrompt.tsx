@@ -23,6 +23,16 @@ function isMobile() {
   return window.matchMedia("(max-width: 767px)").matches;
 }
 
+// Storage can throw (SecurityError) when the browser blocks it; the prompt then
+// simply does not remember the dismissal.
+function rememberDismissal() {
+  try {
+    window.localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+  } catch {
+    // Continue without persistence when storage is blocked by the browser.
+  }
+}
+
 function isIOS() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
@@ -31,14 +41,16 @@ export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const suppressedRef = useRef(false);
+  const observerRef = useRef<MutationObserver | null>(null);
   const [visible, setVisible] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const [iosDevice, setIosDevice] = useState(false);
 
   const dismiss = useCallback(() => {
-    window.localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+    rememberDismissal();
     deferredPromptRef.current = null;
     suppressedRef.current = true;
+    observerRef.current?.disconnect();
     setVisible(false);
     setShowInstructions(false);
   }, []);
@@ -55,7 +67,14 @@ export default function InstallPrompt() {
     const ios = isIOS();
     setIosDevice(ios);
     const revealIfClear = () => {
-      if (!suppressedRef.current && !document.querySelector('[role="dialog"]')) setVisible(true);
+      if (suppressedRef.current) {
+        observer.disconnect();
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+      setVisible(true);
+      // The observer only waits for dialogs to close; once shown it has done its job.
+      observer.disconnect();
     };
     const timer = window.setTimeout(() => {
       if (ios) revealIfClear();
@@ -72,13 +91,15 @@ export default function InstallPrompt() {
       suppressedRef.current = true;
       deferredPromptRef.current = null;
       setDeferredPrompt(null);
-      window.localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+      observer.disconnect();
+      rememberDismissal();
     };
 
     const observer = new MutationObserver(() => {
       if (deferredPromptRef.current || ios) revealIfClear();
     });
     observer.observe(document.body, { childList: true, subtree: true });
+    observerRef.current = observer;
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleInstalled);
     return () => {
@@ -99,7 +120,7 @@ export default function InstallPrompt() {
     deferredPromptRef.current = null;
     setDeferredPrompt(null);
     if (choice.outcome === "accepted") {
-      window.localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+      rememberDismissal();
       suppressedRef.current = true;
       setVisible(false);
     }

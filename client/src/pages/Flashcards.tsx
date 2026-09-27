@@ -76,6 +76,11 @@ export default function Flashcards() {
             <SectionGroup label="مجموعاتك" title="ذاكِر اللي استحق">
               {decks.isLoading ? (
                 <Surface><p className="text-sm text-[#705466]">جارٍ التحميل…</p></Surface>
+              ) : decks.isError ? (
+                <Surface>
+                  <p role="alert" className="text-sm font-bold text-[#371931] dark:text-[#fff3e5]">تعذر تحميل مجموعاتك.</p>
+                  <button type="button" onClick={() => void decks.refetch()} className="mt-3 rounded-full border border-current px-4 py-2 text-sm font-bold text-[#705466] dark:text-[#ead9dd]">إعادة المحاولة</button>
+                </Surface>
               ) : !decks.data?.length ? (
                 <Surface>
                   <p className="text-sm leading-7 text-[#705466] dark:text-[#ead9dd]">
