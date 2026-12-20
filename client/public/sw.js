@@ -1,22 +1,45 @@
-// Ajzakhana service worker.
+// Ajzakhana service worker (mobile + desktop PWA).
 //
-// Bumped to v2 to fix a worker that could not replace itself.
-//
-// The previous version listed "/sw.js" in its cache-first branch, so the
-// worker served its own script from cache: once a student had it installed,
-// every later deploy was invisible to them and there was no way out from the
-// app's side. That is why this file's cache name must change on any change to
-// its logic — the activate handler below deletes every cache it does not
-// recognise, which is the only thing that evicts a stale shell.
-const CACHE_NAME = "ajzakhana-shell-v2";
-const APP_SHELL = ["/", "/manifest.json"];
+// Bumped to v3: adds desktop/mobile offline fallback page and caches static
+// brand assets (/logos/, /fonts/) alongside hashed /assets/ output.
+// Never caches /sw.js, /manifest.json, or /api/* so deploys always roll out.
+const CACHE_NAME = "ajzakhana-shell-v3";
+const APP_SHELL = [
+  "/",
+  "/logos/favicon-light.png",
+  "/logos/favicon-dark.png",
+  "/logos/icon-512.png",
+];
+
+const OFFLINE_HTML = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#371931" />
+  <title>أجزخانة — بدون اتصال</title>
+  <style>
+    body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#fff3e5;color:#371931;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center}
+    main{max-width:360px;background:#ffffff;border:1px solid #ead9dd;border-radius:28px;padding:32px 24px;box-shadow:0 18px 50px rgba(55,25,49,.08)}
+    h1{margin:0 0 10px;font-size:24px}
+    p{margin:0 0 20px;line-height:1.8;color:#705466;font-size:14px}
+    button{border:0;border-radius:999px;background:#371931;color:#fff3e5;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer}
+    @media (prefers-color-scheme:dark){body{background:#371931;color:#fff3e5}main{background:#2a1525;border-color:#5b334f}p{color:#ead9dd}button{background:#9b7b3d;color:#2a1525}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>أنت بدون اتصال الآن</h1>
+    <p>مهامك المحفوظة ترجع بمجرد ما الإنترنت يشتغل. جرّب إعادة التحميل بعد لحظات.</p>
+    <button onclick="location.reload()">إعادة المحاولة</button>
+  </main>
+</body>
+</html>`;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      // One missing entry must not reject the whole install and leave the old
-      // worker in charge, so each is added on its own and failures are ignored.
       .then((cache) => Promise.all(APP_SHELL.map((url) => cache.add(url).catch(() => undefined))))
       .then(() => self.skipWaiting())
   );
@@ -31,7 +54,6 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Lets the page tell a waiting worker to take over immediately.
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
@@ -41,12 +63,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Never the API, and never this worker or the manifest: a worker that can
-  // serve its own script from cache can never be replaced.
   if (url.pathname.startsWith("/api/") || url.pathname === "/sw.js" || url.pathname === "/manifest.json") return;
 
   if (request.mode === "navigate") {
-    // Network first, cache only as an offline fallback.
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -58,9 +77,9 @@ self.addEventListener("fetch", (event) => {
           caches.match("/").then(
             (response) =>
               response ??
-              new Response("Offline", {
+              new Response(OFFLINE_HTML, {
                 status: 503,
-                headers: { "Content-Type": "text/plain; charset=utf-8" },
+                headers: { "Content-Type": "text/html; charset=utf-8" },
               })
           )
         )
@@ -68,16 +87,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Hashed build output: the filename changes whenever the contents do, so
-  // cache-first is safe here and nowhere else.
-  if (url.pathname.startsWith("/assets/")) {
+  // Hashed build output + static brand assets (logos/fonts).
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/logos/") ||
+    url.pathname.startsWith("/fonts/")
+  ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
           cached ??
           fetch(request).then((response) => {
-            const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            if (response.ok) {
+              const copy = response.clone();
+              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
             return response;
           })
       )

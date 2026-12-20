@@ -857,19 +857,21 @@ html.dark .page-motion :where([class~="bg-white/8"], [class~="bg-white/10"]) {
 html.dark [data-sidebar="sidebar"] {
   background: linear-gradient(
     180deg,
-    rgba(31, 22, 35, 0.98),
-    rgba(24, 30, 34, 0.98)
+    rgba(42, 21, 37, 0.99),
+    rgba(31, 16, 28, 0.99)
   ) !important;
   color: #fff3e5 !important;
-  border-color: rgba(246, 233, 220, 0.18) !important;
+  border-color: rgba(246, 233, 220, 0.14) !important;
 }
 html.dark
   [data-sidebar="sidebar"]
   :where([class~="text-[#705466]"], [class~="text-muted-foreground"]) {
-  color: #fff3e5 !important;
+  color: #ead9dd !important;
 }
-html.dark [data-sidebar="sidebar"] :where([class~="bg-white/60"]) {
-  background-color: rgba(255, 243, 229, 0.13) !important;
+html.dark
+  [data-sidebar="sidebar"]
+  :where([class~="bg-white/60"], [class~="bg-white/75"]) {
+  background-color: rgba(255, 243, 229, 0.11) !important;
 }
 html.dark
   [data-sidebar="sidebar"]
@@ -2955,10 +2957,7 @@ html.dark .arc-band__edge {
   inset-inline: 0;
   top: 0;
   z-index: -1;
-  /* Starts above the page padding and ends in its arc before the first
-     row of cards, so the curve never runs through content. */
-  top: -2rem;
-  height: 230px;
+  height: 210px;
   overflow: hidden;
   pointer-events: none;
   background: linear-gradient(180deg, #f4e1e0 0%, #f6e8e3 100%);
@@ -2974,7 +2973,10 @@ html.dark .app-backdrop {
 }
 @media (max-width: 767px) {
   .app-backdrop {
-    height: 170px;
+    height: 136px;
+  }
+  .app-backdrop .arc-band__edge--bottom {
+    height: 36px;
   }
 }
 .app-backdrop .arc-band__edge--bottom {

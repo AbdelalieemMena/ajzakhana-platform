@@ -6,9 +6,14 @@ describe("mobile install prompt policy", () => {
     expect(shouldOfferInstall({ mobile: true, standalone: false, dismissedAt: null, now: 10_000 })).toBe(true);
   });
 
-  it("does not offer installation on desktop or an already installed app", () => {
+  it("does not offer installation on desktop without a browser prompt or an already installed app", () => {
     expect(shouldOfferInstall({ mobile: false, standalone: false, dismissedAt: null })).toBe(false);
     expect(shouldOfferInstall({ mobile: true, standalone: true, dismissedAt: null })).toBe(false);
+    expect(shouldOfferInstall({ mobile: false, standalone: true, dismissedAt: null, desktopPromptReady: true })).toBe(false);
+  });
+
+  it("offers installation on desktop when the browser fires beforeinstallprompt", () => {
+    expect(shouldOfferInstall({ mobile: false, standalone: false, dismissedAt: null, desktopPromptReady: true })).toBe(true);
   });
 
   it("respects dismissal for two weeks and reopens after the TTL", () => {

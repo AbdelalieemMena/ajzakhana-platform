@@ -11,12 +11,15 @@ export function shouldOfferInstall({
   mobile,
   standalone,
   dismissedAt,
+  desktopPromptReady = false,
   now = Date.now(),
 }: {
   mobile: boolean;
   standalone: boolean;
   dismissedAt: string | null;
+  desktopPromptReady?: boolean;
   now?: number;
 }) {
-  return mobile && !standalone && !isRecentlyDismissed(dismissedAt, now);
+  if (standalone || isRecentlyDismissed(dismissedAt, now)) return false;
+  return mobile || desktopPromptReady;
 }

@@ -197,12 +197,15 @@ function DashboardLayoutContent({
 }: DashboardLayoutContentProps) {
   const { user, logout } = useAuth();
   const [location, setLocation] = useLocation();
-  const { state, toggleSidebar } = useSidebar();
+  const { state, toggleSidebar, setOpenMobile } = useSidebar();
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const activeMenuItem = menuItems.find(item => item.path === location);
   const isMobile = useIsMobile();
+  const closeMobileIfOpen = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   useEffect(() => {
     if (
@@ -224,8 +227,8 @@ function DashboardLayoutContent({
     const handleMouseMove = (e: MouseEvent) => {
       if (!isResizing) return;
 
-      const sidebarLeft = sidebarRef.current?.getBoundingClientRect().left ?? 0;
-      const newWidth = e.clientX - sidebarLeft;
+      const sidebarRight = sidebarRef.current?.getBoundingClientRect().right ?? window.innerWidth;
+      const newWidth = sidebarRight - e.clientX;
       if (newWidth >= MIN_WIDTH && newWidth <= MAX_WIDTH) {
         setSidebarWidth(newWidth);
       }
@@ -254,26 +257,26 @@ function DashboardLayoutContent({
     <>
       <RoomNotificationListener />
       <ReminderNotificationListener />
-      <div className="relative w-[--sidebar-width] shrink-0" ref={sidebarRef}>
+      <div className="relative shrink-0" ref={sidebarRef}>
         <Sidebar
           side="right"
           collapsible="icon"
-          className="border-l-0 border-r-0 bg-[linear-gradient(180deg,rgba(255,250,244,.97),rgba(248,237,232,.94))] text-[#371931] shadow-[0_18px_60px_rgba(55,25,49,.08)] backdrop-blur-xl"
+          className="border-l border-[#371931]/10 bg-[linear-gradient(180deg,#fffaf4_0%,#f8ede8_100%)] text-[#371931] shadow-[0_18px_60px_rgba(55,25,49,.12)] backdrop-blur-xl dark:border-white/10 dark:bg-[linear-gradient(180deg,#2a1525_0%,#1f101c_100%)] dark:text-[#fff3e5] dark:shadow-[0_18px_60px_rgba(0,0,0,.45)]"
           disableTransition={isResizing}
         >
-          <SidebarHeader className="h-20 justify-center border-b border-[#371931]/8">
-            <div className="flex items-center gap-3 px-2 transition-all w-full">
+          <SidebarHeader className="h-16 md:h-20 justify-center border-b border-[#371931]/8 dark:border-white/10">
+            <div className="flex items-center justify-between gap-3 px-2 transition-all w-full">
               <button
                 onClick={toggleSidebar}
-                className="h-9 w-9 flex items-center justify-center rounded-xl border border-[#371931]/10 bg-white/60 text-[#371931] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#ead9dd] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d] shrink-0"
-                aria-label="تبديل التنقل"
+                className="h-9 w-9 flex items-center justify-center rounded-xl border border-[#371931]/10 bg-white/75 text-[#371931] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#ead9dd] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d] shrink-0 dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]"
+                aria-label={isMobile ? "إغلاق القائمة" : "تبديل التنقل"}
               >
-                <PanelLeft className="h-4 w-4 text-muted-foreground" />
+                <PanelLeft className="h-4 w-4" />
               </button>
-              {!isCollapsed ? (
+              {!isCollapsed || isMobile ? (
                 <BrandWordmark
-                  className="min-w-0"
-                  imageClassName="h-10 w-[9.5rem]"
+                  className="min-w-0 flex-1"
+                  imageClassName="h-9 md:h-10 w-[8.5rem] md:w-[9.5rem]"
                 />
               ) : (
                 <picture className="site-logo-wrap shrink-0">
@@ -310,6 +313,7 @@ function DashboardLayoutContent({
                         isActive={isActive}
                         onClick={() => {
                           setLocation(item.path);
+                          closeMobileIfOpen();
                           if (item.hash)
                             window.setTimeout(() => {
                               window.history.replaceState(
@@ -358,6 +362,7 @@ function DashboardLayoutContent({
                       onClick={() => {
                         const [path, hash] = item.path.split("#");
                         setLocation(path);
+                        closeMobileIfOpen();
                         if (hash)
                           window.setTimeout(
                             () =>
@@ -444,31 +449,35 @@ function DashboardLayoutContent({
           </SidebarFooter>
         </Sidebar>
         <div
-          className={`absolute top-0 left-0 w-1 h-full cursor-col-resize hover:bg-primary/20 transition-colors ${isCollapsed ? "hidden" : ""}`}
+          className={`absolute top-0 left-0 w-1 h-full cursor-col-resize hover:bg-primary/20 transition-colors ${isCollapsed || isMobile ? "hidden" : ""}`}
           onMouseDown={() => {
-            if (isCollapsed) return;
+            if (isCollapsed || isMobile) return;
             setIsResizing(true);
           }}
           style={{ zIndex: 50 }}
         />
       </div>
 
-      <SidebarInset className="bg-[#fff3e5] dark:bg-[#371931]">
+      <SidebarInset className="min-w-0 overflow-x-hidden bg-[#fff3e5] dark:bg-[#371931]">
         {isMobile && (
-          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="tracking-tight text-foreground">
-                    {activeMenuItem?.label ?? "القائمة"}
-                  </span>
-                </div>
-              </div>
+          <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-[#371931]/10 bg-[#fff3e5]/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-white/10 dark:bg-[#2a1525]/95">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <SidebarTrigger className="h-10 w-10 shrink-0 rounded-xl border border-[#371931]/10 bg-white/75 text-[#371931] shadow-sm dark:border-white/10 dark:bg-white/10 dark:text-[#fff3e5]" />
+              <span className="truncate text-sm font-bold text-[#371931] dark:text-[#fff3e5]">
+                {activeMenuItem?.label ?? "أجزخانة"}
+              </span>
             </div>
-          </div>
+            <button
+              type="button"
+              onClick={() => setLocation("/today")}
+              className="shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d]"
+              aria-label="الذهاب إلى لوحة اليوم"
+            >
+              <BrandWordmark imageClassName="h-7 w-[6.5rem]" />
+            </button>
+          </header>
         )}
-        <main className="page-motion relative isolate flex-1 p-4 md:p-6 lg:p-8">
+        <main className="page-motion relative isolate flex-1 min-w-0 overflow-x-hidden px-3.5 py-4 sm:px-5 md:p-6 lg:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <AppBackdrop />
           <ProfileOnboardingModal />
           <AchievementSharePrompt />
