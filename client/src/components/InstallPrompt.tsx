@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Monitor, Share2, Smartphone, X } from "lucide-react";
 import { INSTALL_DISMISS_KEY, shouldOfferInstall } from "@/lib/installPrompt";
 import { brandLogos } from "@/lib/brandAssets";
