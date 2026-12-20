@@ -1101,12 +1101,11 @@ describe("live product UI for an authenticated learner", () => {
     expect(html).toContain("text-[#705466]");
   });
 
-  it("keeps favicon assets paired with the active theme", async () => {
+  it("uses the solid opaque app icon as favicon across both themes", async () => {
     const app = await import("node:fs/promises").then(fs =>
       fs.readFile(new URL("../client/src/App.tsx", import.meta.url), "utf8")
     );
-    expect(app).toContain("brandLogos.faviconLight");
-    expect(app).toContain("brandLogos.faviconDark");
+    expect(app).toContain("brandLogos.appIcon");
     expect(app).toContain("isOperatorPath");
     expect(app).toMatch(
       /favicon\.href\s*=\s*isDark\s*\?\s*darkThemeFavicon\s*:\s*lightThemeFavicon/

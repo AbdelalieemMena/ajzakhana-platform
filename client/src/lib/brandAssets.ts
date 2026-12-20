@@ -3,4 +3,5 @@ export const brandLogos = {
   wordmarkDark: "/logos/wordmark-teal.png",
   faviconLight: "/logos/favicon-light.png",
   faviconDark: "/logos/favicon-dark.png",
+  appIcon: "/logos/app-icon-192.png",
 } as const;

@@ -39,8 +39,8 @@ const Studio = lazy(() => import("./pages/Studio"));
 const CmsSeo = lazy(() => import("@/components/CmsSeo"));
 const CmsTracker = lazy(() => import("@/components/CmsTracker"));
 
-const lightThemeFavicon = "/logos/app-icon-192.png";
-const darkThemeFavicon = "/logos/app-icon-192.png";
+const lightThemeFavicon = brandLogos.appIcon;
+const darkThemeFavicon = brandLogos.appIcon;
 const lightThemeColor = "#fff3e5";
 const darkThemeColor = "#371931";
 
