@@ -7,32 +7,15 @@
 import type { Express, Request, Response } from "express";
 
 import {
-  secretMatches,
   TELEGRAM_DAILY_PATH,
   TELEGRAM_SECRET_HEADER,
   TELEGRAM_WEBHOOK_PATH,
   TELEGRAM_WEEKLY_PATH,
+  secretMatches,
 } from "../../shared/telegram.js";
+import { isAuthorizedCronRequest, processDueReminders } from "../reminders.js";
 import { telegramWebhookSecret } from "./api.js";
 import { handleUpdate, sendDailyMessage, sendWeeklyLeaderboard, sendWeeklyReports, type TelegramUpdate } from "./bot.js";
-
-/**
- * Vercel Cron authenticates with `Authorization: Bearer $CRON_SECRET`. Accept
- * that, and also our own header so the endpoints can be triggered by hand
- * during setup. Both are compared without leaking length.
- */
-function isAuthorizedSchedule(req: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  if (cronSecret) {
-    const header = req.headers.authorization;
-    if (typeof header === "string" && secretMatches(header.replace(/^Bearer\s+/i, ""), cronSecret)) {
-      return true;
-    }
-  }
-  const webhookSecret = telegramWebhookSecret();
-  if (webhookSecret && secretMatches(req.headers[TELEGRAM_SECRET_HEADER], webhookSecret)) return true;
-  return false;
-}
 
 export function registerTelegramRoutes(app: Express) {
   app.post(TELEGRAM_WEBHOOK_PATH, async (req: Request, res: Response) => {
@@ -65,7 +48,7 @@ export function registerTelegramRoutes(app: Express) {
     run: () => Promise<unknown>,
     label: string
   ) => async (req: Request, res: Response) => {
-    if (!isAuthorizedSchedule(req)) {
+    if (!isAuthorizedCronRequest(req)) {
       res.sendStatus(403);
       return;
     }
@@ -77,7 +60,19 @@ export function registerTelegramRoutes(app: Express) {
     }
   };
 
-  const daily = scheduled(sendDailyMessage, "daily");
+  // Daily cron sends the group morning message and sweeps academic reminders
+  // (upcoming exams & overdue room goals) so Vercel Hobby still delivers them
+  // once a day even without a separate minute-level cron.
+  const daily = scheduled(async () => {
+    const results = await Promise.allSettled([
+      sendDailyMessage(),
+      processDueReminders({ includeTimeBased: false }),
+    ]);
+    return {
+      daily: results[0].status === "fulfilled" ? results[0].value : { sent: false, reason: "failed" },
+      reminders: results[1].status === "fulfilled" ? results[1].value : { ok: false, reason: "failed" },
+    };
+  }, "daily");
   // The Friday cron does both: the group leaderboard and one personal report
   // per linked student. Reports run even if the leaderboard throws — a failure
   // to post to the group is not a reason to withhold everyone's own week.

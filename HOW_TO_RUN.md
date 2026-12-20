@@ -1,22 +1,21 @@
 # تشغيل أجزخانة محليًا
 
-هذا الملف للتجربة على جهازك (Windows). لا ترفع ملف `.env` إلى GitHub.
+هذا الملف للتجربة على جهازك (Windows أو Linux/macOS). لا ترفع ملف `.env` إلى GitHub.
 
 ## مرة واحدة قبل أول تشغيل
 
-1. ثبّت [Node.js 20+](https://nodejs.org/) إن لم يكن موجودًا.
-2. افتح PowerShell داخل مجلد المشروع:
-   `d:\About Me\ajzakhana-business-kit\ajzakhana-published`
+1. ثبّت [Node.js 20+](https://nodejs.org/).
+2. افتح PowerShell داخل مجلد المشروع (`ajzakhana-published`).
 3. ثبّت الحزم:
 
 ```powershell
-node node_modules\pnpm\bin\pnpm.cjs install
+pnpm install --frozen-lockfile
 ```
 
-لو المجلد `node_modules` مش موجود أصلًا:
+لو `pnpm` غير متاح في الـ PATH:
 
 ```powershell
-npx pnpm install
+npx pnpm install --frozen-lockfile
 ```
 
 4. انسخ البيئة المحلية:
@@ -25,17 +24,18 @@ npx pnpm install
 Copy-Item .env.example .env
 ```
 
-5. املأ `.env` بالقيم الحقيقية (من غير ما تلصقها هنا ولا في الشات):
-   - `DATABASE_URL` — رابط MySQL (Railway أو غيره)
-   - `JWT_SECRET`
-   - `OAUTH_SERVER_URL` و`VITE_APP_ID` و`VITE_OAUTH_PORTAL_URL` لو عايز تسجّل دخول
-   - `OWNER_OPEN_ID` لحساب المالك
+5. املأ `.env` بالقيم الحقيقية (من غير ما تلصقها في الشات أو في git):
+   - `DATABASE_URL` — رابط **Postgres على Neon** (pooled URL)
+   - `JWT_SECRET` — سر عشوائي قوي لتوقيع جلسات الدخول
+   - `ROOT_ADMIN_EMAILS` — بريد المشرف المالك (اختياري محليًا)
+   - `TELEGRAM_BOT_TOKEN` و`TELEGRAM_WEBHOOK_SECRET` و`TELEGRAM_GROUP_CHAT_ID` و`CRON_SECRET` — لتفعيل بوت Telegram والتذكيرات المجدولة (اختياري محليًا)
 
-6. طبّق ترحيلات القاعدة (بعد ما `DATABASE_URL` يبقى صحيح):
+6. طبّق ترحيلات القاعدة وتحقق منها:
 
 ```powershell
-node node_modules\pnpm\bin\pnpm.cjs db:migrate
-node node_modules\pnpm\bin\pnpm.cjs db:ping
+pnpm db:migrate
+pnpm db:check
+pnpm db:ping
 ```
 
 ## كل مرة تشغّل المشروع
@@ -43,18 +43,10 @@ node node_modules\pnpm\bin\pnpm.cjs db:ping
 من PowerShell داخل مجلد المشروع:
 
 ```powershell
-$env:NODE_ENV = "development"
-node node_modules\tsx\dist\cli.mjs watch server\_core\index.ts
+pnpm dev
 ```
 
-أو، لو `pnpm` شغال عندك في الـ PATH:
-
-```powershell
-$env:NODE_ENV = "development"
-pnpm exec tsx watch server/_core/index.ts
-```
-
-لا تكتب `NODE_ENV=development` في نفس السطر كما في Linux؛ PowerShell مش بيفهم الصيغة دي.
+الأمران `pnpm dev` و`pnpm start` يعملان الآن مباشرة على Windows وLinux/macOS عبر `scripts/run-with-env.mjs` دون حاجة لتعيين `NODE_ENV` يدويًا.
 
 انتظر حتى تظهر رسالة مثل:
 
@@ -62,43 +54,53 @@ pnpm exec tsx watch server/_core/index.ts
 Server running on http://localhost:3000/
 ```
 
-لو 3000 مشغول، السيرفر يختار المنفذ التالي (غالبًا 3001).
+لو المنفذ `3000` مشغول، السيرفر يختار المنفذ التالي تلقائيًا. افتح الرابط الظاهر في الطرفية، وللإيقاف اضغط `Ctrl+C`.
 
-افتح المتصفح على الرابط المكتوب في الطرفية.
+## تذكيرات Telegram والجدولة
 
-للإيقاف: في نفس نافذة PowerShell اضغط `Ctrl+C`.
+- المسار `/api/scheduled/reminders` (يدعم `GET` و`POST`) محمي بـ `Authorization: Bearer $CRON_SECRET` أو الترويسة `x-telegram-bot-api-secret-token`.
+- يكتب التذكيرات المستحقة (التركيز، الصلاة، الامتحانات القادمة، أهداف الغرف المتأخرة) في `reminder_events` ويرسل **الجديدة فقط** عبر Telegram لكل طالب ربط حسابه، بدون تكرار.
+- الكرون اليومي `/api/scheduled/telegram/daily` يشغّل فحص التذكيرات الأكاديمية تلقائيًا كل يوم (متوافق مع Vercel Hobby).
+- لو أردت تذكيرات التركيز والصلاة بدقة دقائق، اربط أي خدمة cron مجانية (مثل `cron-job.org`) تضرب `/api/scheduled/reminders?window=10` كل 5 دقائق بالترويسة السرية.
+
+## تحديد معدل الطلبات (Rate Limiting)
+
+يُحفظ العدّاد الآن في جدول Postgres `rate_limit_buckets` (الترحيل `0014_rate_limit_buckets`) ليبقى فعّالًا عبر كل نسخ Vercel. إذا لم يُطبّق الترحيل بعد، يرجع السيرفر مؤقتًا للذاكرة المحلية ويسجّل تحذيرًا واضحًا حتى تشغّل `pnpm db:migrate`.
 
 ## صفحات تجربها
 
 | الصفحة | الرابط |
-|---|---|
+| --- | --- |
 | الرئيسية | `/` |
+| أجزخانتك | `/ajzakhantak` |
 | التسعير والتحويل | `/pricing` |
 | بيان الخصوصية | `/privacy` |
-| اليوم | `/today` (بعد تسجيل الدخول) |
+| تسجيل الدخول (بريد وكلمة مرور) | `/login` |
+| اليوم | `/today` |
+| المواد / الامتحانات / البطاقات / المعدل / الجدول | `/subjects` · `/exams` · `/flashcards` · `/gpa` · `/schedule` |
 | غرف المذاكرة | `/rooms` |
+| الإعدادات (ربط Telegram وولي الأمر) | `/settings` |
 | سوبر أدمن | `/admin` (حساب مشرف) |
 | استوديو المحتوى | `/studio` (نفس حساب السوبر أدمن) |
 | التقارير | `/admin/reports` |
 
 ## تسجيل الدخول محليًا (سوبر أدمن)
 
-لو `OAUTH_SERVER_URL` و`VITE_OAUTH_PORTAL_URL` فاضيين، زر «ابدأ الدخول» يسجّلك كسوبر أدمن `abmena333@gmail.com` على نفس الجهاز فقط (من `localhost` وفي بيئة التطوير).
+في بيئة التطوير فقط ومن نفس الجهاز (`localhost`)، المسار `/api/dev/owner-login` يسجّلك كسوبر أدمن عندما يكون `OAUTH_SERVER_URL` فارغًا. هذا المسار مقفول في الإنتاج (`NODE_ENV=production`).
 
-بعد الدخول افتح `/admin` أو `/studio`. مسارات التشغيل دي مستقلة عن سايدبار الطالب ودعم الموقع.
+أما تسجيل الدخول العادي للطلاب فيتم عبر `/login` بالبريد الإلكتروني وكلمة المرور (`POST /api/auth/register` و`POST /api/auth/login`).
 
-هذا المسار مقفول في الإنتاج ومع OAuth الحقيقي.
-
-## فحوصات اختيارية
+## فحوصات الجودة
 
 ```powershell
-node node_modules\pnpm\bin\pnpm.cjs check
-node node_modules\pnpm\bin\pnpm.cjs test
+pnpm check
+pnpm test
+pnpm db:check
+pnpm build
 ```
 
 ## ملاحظات
 
 - الصور المحلية للصفحة الرئيسية في `client/public/images`.
 - الشعارات في `client/public/logos`.
-- أوامر القاعدة تحتاج `DATABASE_URL` في `.env`.
 - التفاصيل التشغيلية الأوسع في `docs/ops/RUNBOOK.md`.

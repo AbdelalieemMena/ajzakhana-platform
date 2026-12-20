@@ -1,117 +1,248 @@
 import type { Request, Response } from "express";
 import { parse as parseCookie } from "cookie";
+import { eq } from "drizzle-orm";
 import { COOKIE_NAME } from "../shared/const.js";
 import {
-  createReminderEvent,
+  evaluateDueReminders,
+  formatTelegramReminderMessage,
+  type PrayerTimingEntry,
+} from "../shared/reminders.js";
+import { notificationPreferences, users } from "../drizzle/schema.js";
+import {
   createAcademicReminderEvents,
-  getNotificationPreferenceByScheduleUid,
+  createReminderEvent,
+  getDb,
   getUnreadReminderEvents,
   markReminderEventSeen,
   setNotificationScheduleUid,
 } from "./db.js";
 import { getPrayerTimesByCity } from "./prayer.js";
+import { appUrl, sendMessage, telegramBotToken, telegramWebhookSecret } from "./telegram/api.js";
+import { secretMatches, TELEGRAM_SECRET_HEADER } from "../shared/telegram.js";
 
-const REMINDER_PATH = "/api/scheduled/reminders";
+export type ReminderDispatchResult = {
+  ok: true;
+  checked: number;
+  created: number;
+  telegramSent: number;
+  telegramSkipped: number;
+};
 
-function timeInZone(date: Date, timezone: string) {
-  const fields = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes) => fields.find((field) => field.type === type)?.value ?? "";
-  return { time: `${part("hour")}:${part("minute")}`, date: `${part("year")}-${part("month")}-${part("day")}` };
+/**
+ * Shared authorization check for scheduled cron endpoints.
+ * Accepts Vercel Cron (`Authorization: Bearer $CRON_SECRET`) or our own
+ * `x-telegram-bot-api-secret-token` header. Fails closed when neither secret
+ * is configured.
+ */
+export function isAuthorizedCronRequest(req: Request): boolean {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (cronSecret) {
+    const header = req.headers.authorization;
+    if (typeof header === "string" && secretMatches(header.replace(/^Bearer\s+/i, ""), cronSecret)) {
+      return true;
+    }
+  }
+  const webhookSecret = telegramWebhookSecret();
+  if (webhookSecret && secretMatches(req.headers[TELEGRAM_SECRET_HEADER], webhookSecret)) {
+    return true;
+  }
+  return false;
 }
 
-function minutes(time: string) {
-  const match = time.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
-function toClock(value: number) {
-  const total = (value + 1440) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-// Preferences are stored, but nothing schedules them: the cron service belonged
-// to the former identity provider and there is no replacement (a mail or push
-// provider is out of scope under NFR-CST-01). Reported honestly as not
-// configured rather than pretending a reminder was scheduled.
-export async function syncUserReminderSchedule(input: {
-  id: number;
-  userId: number;
-  focusEnabled: boolean;
-  prayerEnabled: boolean;
-  scheduleCronTaskUid: string | null;
-}, _sessionToken: string) {
+/**
+ * Syncs reminder delivery status for a user.
+ *
+ * The legacy provider's cron UID is cleared when present. Delivery now uses
+ * Telegram (free, consented channel via `telegramUserId`) plus in-app
+ * `reminder_events` rows when the scheduled endpoint runs.
+ */
+export async function syncUserReminderSchedule(
+  input: {
+    id: number;
+    userId: number;
+    focusEnabled: boolean;
+    prayerEnabled: boolean;
+    scheduleCronTaskUid: string | null;
+  },
+  _sessionToken: string
+) {
   if (input.scheduleCronTaskUid) {
     await setNotificationScheduleUid(input.userId, null);
   }
-  return { configured: false, nextExecutionAt: null };
+  const db = await getDb();
+  let telegramLinked = false;
+  if (db) {
+    const row = (
+      await db
+        .select({ telegramUserId: users.telegramUserId })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1)
+    )[0];
+    telegramLinked = Boolean(row?.telegramUserId);
+  }
+  const botReady = Boolean(telegramBotToken());
+  return {
+    configured: telegramLinked && botReady,
+    channel: telegramLinked && botReady ? ("telegram" as const) : ("in_app" as const),
+    telegramLinked,
+    nextExecutionAt: null,
+  };
 }
 
-// Kept as an endpoint so the route does not disappear from the API surface, but
-// there is no scheduler behind it any more: the cron jobs lived with the former
-// provider. Reminder preferences are still stored; nothing delivers them.
-export async function processScheduledReminder(_req: Request, res: Response) {
-  return res.status(501).json({ error: "no scheduler configured" });
-}
+/**
+ * Evaluates due focus, prayer and academic reminders for all users with saved
+ * notification preferences.
+ *
+ * Each reminder is written to `reminder_events` with `onConflictDoNothing` on
+ * `dedupeKey`; only newly inserted rows are forwarded to Telegram, so running
+ * this endpoint repeatedly (e.g. every 5 minutes from a free external cron)
+ * never sends duplicates. Messages are sent sequentially to stay comfortably
+ * below Telegram's rate limit.
+ */
+export async function processDueReminders(options?: {
+  now?: Date;
+  windowMinutes?: number;
+  includeTimeBased?: boolean;
+}): Promise<ReminderDispatchResult> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
 
-async function unusedScheduledReminder(req: Request, res: Response) {
-  try {
-    const cronUser = { isCron: false, taskUid: "" };
-    if (!cronUser.isCron || !cronUser.taskUid) return res.status(403).json({ error: "cron-only" });
-    const preference = await getNotificationPreferenceByScheduleUid(cronUser.taskUid);
-    if (!preference) return res.json({ ok: true, skipped: "orphan" });
-    const now = new Date();
-    const local = timeInZone(now, preference.timezone);
+  const now = options?.now ?? new Date();
+  const windowMinutes = Math.max(1, Math.min(60, Math.floor(options?.windowMinutes ?? 10)));
+  const includeTimeBased = options?.includeTimeBased !== false;
+  const botReady = Boolean(telegramBotToken());
+  const url = appUrl();
 
-    if (preference.focusEnabled && preference.focusTime === local.time) {
-      await createReminderEvent({
+  const rows = await db
+    .select({
+      preference: notificationPreferences,
+      telegramUserId: users.telegramUserId,
+    })
+    .from(notificationPreferences)
+    .innerJoin(users, eq(notificationPreferences.userId, users.id));
+
+  const prayerCache = new Map<string, PrayerTimingEntry[] | null>();
+  let created = 0;
+  let telegramSent = 0;
+  let telegramSkipped = 0;
+
+  const deliverTelegram = async (
+    chatId: string | null,
+    event: { kind: string; title: string; content: string }
+  ) => {
+    if (!chatId || !botReady) {
+      telegramSkipped += 1;
+      return;
+    }
+    try {
+      const msg = formatTelegramReminderMessage({
+        kind: event.kind,
+        title: event.title,
+        content: event.content,
+        appUrl: url,
+      });
+      await sendMessage({ chatId, text: msg.text, buttons: msg.buttons });
+      telegramSent += 1;
+    } catch (error) {
+      // One blocked or unreachable chat must not stop the rest of the batch.
+      console.error("[Reminders] Telegram delivery failed", error);
+      telegramSkipped += 1;
+    }
+  };
+
+  for (const { preference, telegramUserId } of rows) {
+    try {
+      let prayerTimings: PrayerTimingEntry[] | null = null;
+      if (
+        includeTimeBased &&
+        preference.prayerEnabled &&
+        preference.locationCity?.trim() &&
+        preference.locationCountry?.trim()
+      ) {
+        const cityKey = `${preference.locationCity.trim().toLowerCase()}|${preference.locationCountry.trim().toLowerCase()}`;
+        if (!prayerCache.has(cityKey)) {
+          try {
+            const data = await getPrayerTimesByCity(
+              preference.locationCity,
+              preference.locationCountry
+            );
+            prayerCache.set(cityKey, data.timings);
+          } catch (error) {
+            console.warn("[Reminders] Prayer times lookup failed", error);
+            prayerCache.set(cityKey, null);
+          }
+        }
+        prayerTimings = prayerCache.get(cityKey) ?? null;
+      }
+
+      if (includeTimeBased) {
+        const candidates = evaluateDueReminders({
+          preference,
+          prayerTimings,
+          now,
+          windowMinutes,
+        });
+        for (const candidate of candidates) {
+          const inserted = await createReminderEvent({
+            userId: preference.userId,
+            preferenceId: preference.id,
+            kind: candidate.kind,
+            title: candidate.title,
+            content: candidate.content,
+            dedupeKey: candidate.dedupeKey,
+            scheduledFor: candidate.scheduledFor,
+          });
+          if (!inserted) continue;
+          created += 1;
+          await deliverTelegram(telegramUserId, candidate);
+        }
+      }
+
+      const academic = await createAcademicReminderEvents({
         userId: preference.userId,
         preferenceId: preference.id,
-        kind: "focus",
-        title: "حان وقت جلسة التركيز",
-        content: "خذ نفسًا، افتح مهمتك الصغيرة، وابدأ جلستك بهدوء.",
-        dedupeKey: `focus:${preference.id}:${local.date}:${local.time}`,
-        scheduledFor: now,
+        timezone: preference.timezone,
+        now,
       });
-    }
-
-    if (preference.prayerEnabled && preference.locationCity && preference.locationCountry) {
-      const prayerData = await getPrayerTimesByCity(preference.locationCity, preference.locationCountry);
-      const prayers = [
-        ["Fajr", "الفجر"],
-        ["Dhuhr", "الظهر"],
-        ["Asr", "العصر"],
-        ["Maghrib", "المغرب"],
-        ["Isha", "العشاء"],
-      ] as const;
-      for (const [key, label] of prayers) {
-        const prayerMinutes = minutes(prayerData.timings.find((entry) => entry.key === key)?.time ?? "");
-        if (prayerMinutes === null || toClock(prayerMinutes - preference.prayerMinutesBefore) !== local.time) continue;
-        await createReminderEvent({
-          userId: preference.userId,
-          preferenceId: preference.id,
-          kind: "prayer",
-          title: `اقترب وقت صلاة ${label}`,
-          content: `باقي ${preference.prayerMinutesBefore} دقائق. خذ مساحة بسيطة للاستعداد.`,
-          dedupeKey: `prayer:${preference.id}:${key}:${local.date}`,
-          scheduledFor: now,
-        });
+      created += academic.created;
+      for (const event of academic.events) {
+        await deliverTelegram(telegramUserId, event);
       }
+    } catch (error) {
+      console.error(`[Reminders] Processing failed for user ${preference.userId}`, error);
     }
+  }
 
-    const academic = await createAcademicReminderEvents({ userId: preference.userId, preferenceId: preference.id, timezone: preference.timezone, now });
-    return res.json({ ok: true, academicReminders: academic.created });
+  return {
+    ok: true,
+    checked: rows.length,
+    created,
+    telegramSent,
+    telegramSkipped,
+  };
+}
+
+/**
+ * HTTP handler for GET/POST `/api/scheduled/reminders`.
+ *
+ * Protected by the same `CRON_SECRET` / `x-telegram-bot-api-secret-token`
+ * check as the Telegram cron endpoints. Accepts optional `?window=<minutes>`
+ * (default 10, clamped 1..60) and `?academicOnly=1` for daily sweeps.
+ */
+export async function processScheduledReminder(req: Request, res: Response) {
+  if (!isAuthorizedCronRequest(req)) {
+    return res.sendStatus(403);
+  }
+  const rawWindow = Number(req.query.window);
+  const windowMinutes = Number.isFinite(rawWindow) && rawWindow > 0 ? rawWindow : 10;
+  const includeTimeBased = req.query.academicOnly !== "1" && req.query.academicOnly !== "true";
+  try {
+    const result = await processDueReminders({ windowMinutes, includeTimeBased });
+    return res.json(result);
   } catch (error) {
-    const detail = error instanceof Error ? { message: error.message, stack: error.stack } : { message: String(error) };
-    return res.status(500).json({ error: detail, timestamp: new Date().toISOString() });
+    console.error("[Reminders] Scheduled run failed", error);
+    return res.status(500).json({ ok: false, error: "reminder_dispatch_failed" });
   }
 }
 

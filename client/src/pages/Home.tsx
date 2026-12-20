@@ -1174,8 +1174,10 @@ function PersonalSettingsDialog({
       }
       toast.success(
         schedule.pendingDeployment
-          ? "حفظنا إعداداتك. التذكيرات الخلفية تُفعّل عند نشر المنصة."
-          : "حفظنا إعداداتك الشخصية وربطنا تذكيراتك."
+          ? "حفظنا إعداداتك. تذكيرات Telegram تُفعّل عند نشر المنصة."
+          : schedule.configured
+            ? "حفظنا إعداداتك وربطنا تذكيراتك عبر Telegram وداخل التطبيق."
+            : "حفظنا إعداداتك. اربط Telegram من الإعدادات لو عايز التذكيرات توصلك برسالة خاصة."
       );
       onOpenChange(false);
     } catch {
@@ -1236,29 +1238,22 @@ function PersonalSettingsDialog({
                 <BellRing className="h-4 w-4 text-[#705466]" />
                 <h3 className="text-2xl">تنبيهاتك الخاصة</h3>
               </div>
-              {/* FR-NTF-03. Preferences save, but /api/scheduled/reminders
-                  returns 501 and no delivery mechanism exists inside
-                  NFR-CST-01, so nothing fires. Saying so here is the whole
-                  fix: a toggle that looks live and silently does nothing is
-                  worse than no toggle at all. */}
               <div
                 role="note"
-                className="mb-4 rounded-2xl border border-amber-400/60 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-900 dark:border-amber-300/30 dark:bg-amber-400/10 dark:text-amber-100"
+                className="mb-4 rounded-2xl border border-[#9b7b3d]/40 bg-[#fff3e5] px-4 py-3 text-sm leading-7 text-[#371931] dark:border-[#9b7b3d]/30 dark:bg-white/[.06] dark:text-[#fff3e5]"
               >
-                <p className="font-bold">⏳ التنبيهات قيد التطوير — لن تتلقى إشعارات حتى إشعار آخر.</p>
-                <p className="mt-1 text-xs leading-6">
-                  اضبط تفضيلاتك الآن؛ تُحفظ على حسابك وتعمل فور تفعيل التنبيهات.
+                <p className="font-bold">تصل تذكيراتك داخل التطبيق وعبر Telegram عند ربط حسابك.</p>
+                <p className="mt-1 text-xs leading-6 text-[#705466] dark:text-[#ead9dd]">
+                  لتفعيل الرسائل الخاصة للتركيز والصلاة والامتحانات، اربط حسابك من صفحة الإعدادات.
                 </p>
               </div>
               <div className="space-y-3">
-                {/* Still visible and still saved, so a student can set a
-                    preference today — dimmed so it does not read as live. */}
-                <div className="pointer-events-none space-y-3 opacity-60" aria-disabled="true">
+                <div className="space-y-3">
                 <ToggleRow
                   checked={focusEnabled}
                   onChange={setFocusEnabled}
                   title="ذكّرني بجلسة تركيز"
-                  description="يُحفظ الموعد الذي تختاره لتستخدمه التذكيرات عند تفعيلها."
+                  description="يُرسل لك تذكير في الموعد الذي تختاره داخل التطبيق وعبر Telegram إذا كان مربوطًا."
                 />
                 {focusEnabled && (
                   <label className="block rounded-2xl border border-[#371931]/10 bg-white/50 p-4 text-sm font-semibold">
@@ -1275,7 +1270,7 @@ function PersonalSettingsDialog({
                   checked={prayerEnabled}
                   onChange={setPrayerEnabled}
                   title="ذكّرني قبل الصلاة"
-                  description="يستخدم التطبيق مدينتك وإعداداتك لاحقًا لإرسال تذكير هادئ قبل وقت الصلاة."
+                  description="يستخدم التطبيق مدينتك وإعداداتك لإرسال تذكير هادئ قبل وقت الصلاة عبر Telegram وداخل التطبيق."
                 />
                 {prayerEnabled && (
                   <div className="grid gap-3">
@@ -1312,9 +1307,8 @@ function PersonalSettingsDialog({
                   </div>
                 )}
                 </div>
-                {/* Outside the dimmed block on purpose: the timezone sets
-                    the day boundary for the streak, the weekly report and
-                    prayer times, so it is live whatever reminders do. */}
+                {/* The timezone sets the day boundary for the streak, the
+                    weekly report and prayer times. */}
                 <label className="block text-sm font-semibold">
                   المنطقة الزمنية
                   <input
@@ -1325,8 +1319,8 @@ function PersonalSettingsDialog({
                 </label>
               </div>
               <p className="mt-3 text-xs leading-6 text-[#705466]">
-                التذكيرات التي تعمل خارج فتح الصفحة تحتاج خدمة إشعارات مدفوعة،
-                وهي خارج نطاقنا حاليًا. ما تضبطه هنا محفوظ وجاهز.
+                التذكيرات تصل مجانًا عبر بوت Telegram بعد ربط حسابك وداخل جرس
+                التنبيهات في التطبيق، دون أي خدمة إشعارات مدفوعة.
               </p>
             </section>
           </div>

@@ -99,6 +99,13 @@
       "when": 1789750643130,
       "tag": "0013_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1789750643131,
+      "tag": "0014_rate_limit_buckets",
+      "breakpoints": true
     }
   ]
 }

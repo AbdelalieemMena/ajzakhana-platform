@@ -55,7 +55,7 @@ export function TelegramLinkCard() {
           <p className="text-sm font-bold text-[#9b7b3d]">تذكير يومي</p>
           <h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ربط Telegram</h2>
           <p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">
-            اربط حسابك تستقبل رسالة الصباح في جروب أجزخانة وتقريرًا أسبوعيًا خاصًا كل جمعة، وتقدر تسأل البوت عن سلسلتك بأمر /me.
+            اربط حسابك تستقبل رسالة الصباح، وتذكيرات التركيز والصلاة والامتحانات، وتقريرًا أسبوعيًا خاصًا كل جمعة، وتقدر تسأل البوت عن سلسلتك بأمر /me.
           </p>
         </div>
       </div>

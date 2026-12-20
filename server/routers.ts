@@ -52,7 +52,7 @@ export const appRouter = router({
       const preference = await getNotificationPreference(ctx.user.id);
       if (!preference) throw new Error("Save notification preferences before syncing a schedule");
       if (process.env.NODE_ENV !== "production") {
-        return { configured: false, pendingDeployment: true, nextExecutionAt: null };
+        return { configured: false, channel: "in_app" as const, telegramLinked: false, pendingDeployment: true, nextExecutionAt: null };
       }
       const sessionToken = parseCookie(ctx.req.headers.cookie ?? "")[COOKIE_NAME] ?? "";
       const result = await syncUserReminderSchedule(preference, sessionToken);

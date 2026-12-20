@@ -790,7 +790,18 @@ export const cmsPageViews = pgTable("cms_page_views", {
   index("cms_page_views_created_idx").on(table.createdAt),
 ]);
 
+// Shared rate-limit counters for serverless instances (auth and checkout).
+// Stored in Postgres so cold starts and parallel Vercel lambdas share one window.
+export const rateLimitBuckets = pgTable("rate_limit_buckets", {
+  key: varchar("key", { length: 160 }).primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("resetAt").notNull(),
+}, (table) => [
+  index("rate_limit_buckets_reset_idx").on(table.resetAt),
+]);
+
 export type CanvasCard = typeof canvasCards.$inferSelect;
 export type CmsFieldOverride = typeof cmsFieldOverrides.$inferSelect;
 export type CmsPageSeo = typeof cmsPageSeo.$inferSelect;
 export type CmsPageView = typeof cmsPageViews.$inferSelect;
+export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;

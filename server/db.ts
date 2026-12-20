@@ -252,10 +252,15 @@ export async function createReminderEvent(input: {
   content: string;
   dedupeKey: string;
   scheduledFor: Date;
-}) {
+}): Promise<boolean> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(reminderEvents).values(input).onConflictDoUpdate({ target: reminderEvents.dedupeKey, set: { dedupeKey: input.dedupeKey } });
+  const inserted = await db
+    .insert(reminderEvents)
+    .values(input)
+    .onConflictDoNothing({ target: reminderEvents.dedupeKey })
+    .returning({ id: reminderEvents.id });
+  return inserted.length > 0;
 }
 
 export async function getUnreadReminderEvents(userId: number) {
@@ -290,20 +295,34 @@ export async function createAcademicReminderEvents(input: { userId: number; pref
       .innerJoin(studyRooms, eq(studyRoomGoals.roomId, studyRooms.id))
       .where(eq(studyRoomMembers.userId, input.userId)),
   ]);
-  let created = 0;
+  const createdEvents: Array<{ kind: string; title: string; content: string; dedupeKey: string; scheduledFor: Date }> = [];
   for (const { exam, subjectTitle } of examRows) {
     const examTime = exam.scheduledFor.getTime();
     if (exam.status === "done" || examTime < now.getTime() || examTime > nextSevenDays) continue;
     const days = Math.max(1, Math.ceil((examTime - now.getTime()) / (24 * 60 * 60 * 1000)));
-    await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, kind: "exam_upcoming", title: `امتحان قادم: ${exam.title}`, content: `باقي ${days} ${days === 1 ? "يوم" : "أيام"} على امتحان ${subjectTitle}. حدد جلسة مراجعة قصيرة اليوم.`, dedupeKey: `academic:exam:${exam.id}:${localDateKey(now, input.timezone)}`, scheduledFor: exam.scheduledFor });
-    created += 1;
+    const event = {
+      kind: "exam_upcoming",
+      title: `امتحان قادم: ${exam.title}`,
+      content: `باقي ${days} ${days === 1 ? "يوم" : "أيام"} على امتحان ${subjectTitle}. حدد جلسة مراجعة قصيرة اليوم.`,
+      dedupeKey: `academic:exam:${exam.id}:${localDateKey(now, input.timezone)}`,
+      scheduledFor: exam.scheduledFor,
+    };
+    const inserted = await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, ...event });
+    if (inserted) createdEvents.push(event);
   }
   for (const { goal, roomTitle } of goalRows) {
     if (goal.isDone || !goal.dueAt || goal.dueAt.getTime() >= now.getTime()) continue;
-    await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, kind: "capstone_overdue", title: `هدف متأخر في ${roomTitle}`, content: `هدف «${goal.title}» تجاوز موعده. افتح الغرفة وحدد الخطوة التالية مع فريقك.`, dedupeKey: `academic:goal:${goal.id}:${localDateKey(now, input.timezone)}`, scheduledFor: goal.dueAt });
-    created += 1;
+    const event = {
+      kind: "capstone_overdue",
+      title: `هدف متأخر في ${roomTitle}`,
+      content: `هدف «${goal.title}» تجاوز موعده. افتح الغرفة وحدد الخطوة التالية مع فريقك.`,
+      dedupeKey: `academic:goal:${goal.id}:${localDateKey(now, input.timezone)}`,
+      scheduledFor: goal.dueAt,
+    };
+    const inserted = await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, ...event });
+    if (inserted) createdEvents.push(event);
   }
-  return { created };
+  return { created: createdEvents.length, events: createdEvents };
 }
 
 export async function getUnreadRoomNotificationEvents(userId: number) {

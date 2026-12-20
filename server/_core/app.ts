@@ -22,12 +22,11 @@ import {
 import { registerCms } from "../cms/cms.bootstrap.js";
 import { reportConfigProblemsAtBoot } from "./config.js";
 import {
-  consumeRateLimit,
   rateLimitScope,
   readLimitEnv,
   SECURITY_HEADERS,
-  type RateBucket,
 } from "../httpLimits.js";
+import { consumePersistentRateLimit } from "../rateLimit.db.js";
 
 // On Vercel every request reaches this function; nothing else serves the client
 // build. So the function has to serve the assets itself, not just index.html.
@@ -78,7 +77,6 @@ export function createApp() {
 
   const app = express();
   const observability = createObservabilityMiddleware();
-  const rateBuckets = new Map<string, RateBucket>();
   app.use(observability.middleware);
   app.use((_req: Request, res: Response, next: NextFunction) => {
     for (const [header, value] of Object.entries(SECURITY_HEADERS)) {
@@ -88,7 +86,7 @@ export function createApp() {
   });
   registerHealthRoute(app);
   app.use(express.json({ limit: "2mb" }));
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
     const scope = rateLimitScope(req.originalUrl || req.url);
     if (!scope) {
       next();
@@ -101,8 +99,12 @@ export function createApp() {
         : readLimitEnv("RATE_LIMIT_CHECKOUT_MAX", 8);
     const ip = req.ip || req.socket.remoteAddress || "unknown";
     const key = `${scope}:${ip}`;
-    const result = consumeRateLimit(rateBuckets.get(key), Date.now(), windowMs, max);
-    rateBuckets.set(key, result.bucket);
+    const result = await consumePersistentRateLimit({
+      key,
+      now: Date.now(),
+      windowMs,
+      max,
+    });
     if (!result.allowed) {
       res.setHeader("Retry-After", String(Math.ceil(result.retryAfterMs / 1000) || 1));
       res.status(429).json({
@@ -123,6 +125,7 @@ export function createApp() {
   registerCms(app);
   registerAuthRoutes(app);
   registerLocalOwnerLogin(app);
+  app.get("/api/scheduled/reminders", processScheduledReminder);
   app.post("/api/scheduled/reminders", processScheduledReminder);
   // Webhook + the two Vercel Cron targets. No timer is started here:
   // this process does not outlive the request (see server.ts).
