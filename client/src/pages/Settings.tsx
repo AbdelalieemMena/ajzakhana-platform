@@ -8,6 +8,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { trpc } from "@/lib/trpc";
 import { TelegramLinkCard } from "@/components/TelegramLinkCard";
 import { ParentLinkCard } from "@/components/ParentLinkCard";
+import { PersonalProfileCard } from "@/components/PersonalProfileCard";
 import { IconTile, SettingToggle } from "@/components/ui/surface";
 
 const timezones = [
@@ -137,6 +138,8 @@ export default function Settings() {
         /></div></section>
 
       <section className="rounded-[2rem] border border-[#371931]/10 bg-white/55 p-6 shadow-[0_18px_50px_rgba(55,25,49,.05)] dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-start gap-3"><IconTile tone="plum"><Link2 className="h-5 w-5" /></IconTile><div><p className="text-sm font-bold text-[#9b7b3d]">روابطك المفضلة</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">شيخك وبودكاستك في متناولك</h2><p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">احفظ رابطًا موثوقًا لشيخك أو برنامجك المفضل، وافتحه مباشرة من أجزخانة دون البحث كل مرة.</p></div></div><div className="mt-6 grid gap-4 md:grid-cols-2"><div className="rounded-2xl border border-[#371931]/10 bg-[#ead9dd]/75 p-4 dark:border-white/10 dark:bg-white/[.04]"><p className="flex items-center gap-2 text-sm font-bold text-[#371931] dark:text-[#fff3e5]"><BookMarked className="h-4 w-4 text-[#9b7b3d]" /> شيخ مفضل</p><input value={favoriteSheikhName} onChange={(event) => setFavoriteSheikhName(event.target.value)} placeholder="اسم الشيخ" aria-label="اسم الشيخ المفضل" className={fieldClass} /><input type="url" value={favoriteSheikhUrl} onChange={(event) => setFavoriteSheikhUrl(event.target.value)} placeholder="https://…" aria-label="رابط الشيخ المفضل" className={fieldClass} />{favoriteSheikhUrl.trim() ? <a href={favoriteSheikhUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-[#705466] hover:text-[#371931] dark:text-[#9b7b3d]"><ExternalLink className="h-3.5 w-3.5" /> فتح الرابط المحفوظ</a> : null}</div><div className="rounded-2xl border border-[#371931]/10 bg-[#ead9dd]/75 p-4 dark:border-white/10 dark:bg-white/[.04]"><p className="flex items-center gap-2 text-sm font-bold text-[#371931] dark:text-[#fff3e5]"><Volume2 className="h-4 w-4 text-[#9b7b3d]" /> بودكاست مفضل</p><input value={favoritePodcastName} onChange={(event) => setFavoritePodcastName(event.target.value)} placeholder="اسم البودكاست" aria-label="اسم البودكاست المفضل" className={fieldClass} /><input type="url" value={favoritePodcastUrl} onChange={(event) => setFavoritePodcastUrl(event.target.value)} placeholder="https://…" aria-label="رابط البودكاست المفضل" className={fieldClass} />{favoritePodcastUrl.trim() ? <a href={favoritePodcastUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-[#705466] hover:text-[#371931] dark:text-[#9b7b3d]"><ExternalLink className="h-3.5 w-3.5" /> فتح الرابط المحفوظ</a> : null}</div></div></section>
+
+      <PersonalProfileCard />
 
       <TelegramLinkCard />
 

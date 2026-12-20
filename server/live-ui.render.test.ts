@@ -646,6 +646,7 @@ vi.mock("@/lib/trpc", () => ({
         }),
       },
       saveAcademic: { useMutation: () => mutation },
+      savePersonal: { useMutation: () => mutation },
     },
     notifications: {
       get: {

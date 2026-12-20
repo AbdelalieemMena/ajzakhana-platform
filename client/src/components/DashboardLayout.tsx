@@ -49,6 +49,7 @@ import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
+import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
 import { useAnnounceEvents } from "@/hooks/useAnnounceEvents";
@@ -469,6 +470,7 @@ function DashboardLayoutContent({
         )}
         <main className="page-motion relative isolate flex-1 p-4 md:p-6 lg:p-8">
           <AppBackdrop />
+          <ProfileOnboardingModal />
           <AchievementSharePrompt />
           {children}
         </main>

@@ -10,7 +10,8 @@ import {
 import { getSessionCookieOptions } from "./_core/cookies.js";
 import { systemRouter } from "./_core/systemRouter.js";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
-import { academicProfileInput, notificationPreferenceInput, reminderEventIdInput } from "./profile.validation.js";
+import { academicProfileInput, notificationPreferenceInput, personalProfileInput, reminderEventIdInput } from "./profile.validation.js";
+import { normalizeProfileForStorage } from "../shared/personalProfile.js";
 import { parse as parseCookie } from "cookie";
 import { syncUserReminderSchedule } from "./reminders.js";
 import { productRouter } from "./product.router.js";
@@ -42,6 +43,14 @@ export const appRouter = router({
     saveAcademic: protectedProcedure
       .input(academicProfileInput)
       .mutation(({ ctx, input }) => saveAcademicProfile({ userId: ctx.user.id, ...input })),
+    savePersonal: protectedProcedure
+      .input(personalProfileInput)
+      .mutation(({ ctx, input }) =>
+        saveAcademicProfile({
+          userId: ctx.user.id,
+          ...normalizeProfileForStorage(input),
+        })
+      ),
   }),
   notifications: router({
     get: protectedProcedure.query(async ({ ctx }) => (await getNotificationPreference(ctx.user.id)) ?? null),

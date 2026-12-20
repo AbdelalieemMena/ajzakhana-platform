@@ -58,10 +58,17 @@ export type InsertUser = typeof users.$inferInsert;
 export const academicProfiles = pgTable("academic_profiles", {
   id: serial("id").primaryKey(),
   userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userCategory: varchar("userCategory", { length: 20 }).$type<"student" | "graduate">().default("student").notNull(),
+  studentLevel: varchar("studentLevel", { length: 20 }).$type<"high_school" | "university">(),
+  university: varchar("university", { length: 180 }),
   college: varchar("college", { length: 180 }).notNull(),
   department: varchar("department", { length: 180 }).notNull(),
   academicYear: varchar("academicYear", { length: 80 }).notNull(),
   semester: varchar("semester", { length: 80 }).notNull(),
+  highSchoolTrack: varchar("highSchoolTrack", { length: 80 }),
+  jobTitle: varchar("jobTitle", { length: 160 }),
+  workplace: varchar("workplace", { length: 180 }),
+  bio: text("bio"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().$onUpdate(() => new Date()).notNull(),
 }, (table) => [

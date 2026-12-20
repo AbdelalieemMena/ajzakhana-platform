@@ -179,20 +179,64 @@ export async function getAcademicProfile(userId: number) {
 
 export async function saveAcademicProfile(input: {
   userId: number;
+  userCategory?: "student" | "graduate";
+  studentLevel?: "high_school" | "university" | null;
+  university?: string | null;
   college: string;
   department: string;
   academicYear: string;
   semester: string;
+  highSchoolTrack?: string | null;
+  jobTitle?: string | null;
+  workplace?: string | null;
+  bio?: string | null;
 }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  await db.insert(academicProfiles).values(input).onConflictDoUpdate({ target: academicProfiles.userId,
-    set: {
-      college: input.college,
-      department: input.department,
-      academicYear: input.academicYear,
-      semester: input.semester,
-    },
+  const updateSet: Record<string, unknown> = {
+    college: input.college,
+    department: input.department,
+    academicYear: input.academicYear,
+    semester: input.semester,
+  };
+  const values: typeof academicProfiles.$inferInsert = {
+    userId: input.userId,
+    college: input.college,
+    department: input.department,
+    academicYear: input.academicYear,
+    semester: input.semester,
+  };
+  if (input.userCategory !== undefined) {
+    values.userCategory = input.userCategory;
+    updateSet.userCategory = input.userCategory;
+  }
+  if (input.studentLevel !== undefined) {
+    values.studentLevel = input.studentLevel;
+    updateSet.studentLevel = input.studentLevel;
+  }
+  if (input.university !== undefined) {
+    values.university = input.university;
+    updateSet.university = input.university;
+  }
+  if (input.highSchoolTrack !== undefined) {
+    values.highSchoolTrack = input.highSchoolTrack;
+    updateSet.highSchoolTrack = input.highSchoolTrack;
+  }
+  if (input.jobTitle !== undefined) {
+    values.jobTitle = input.jobTitle;
+    updateSet.jobTitle = input.jobTitle;
+  }
+  if (input.workplace !== undefined) {
+    values.workplace = input.workplace;
+    updateSet.workplace = input.workplace;
+  }
+  if (input.bio !== undefined) {
+    values.bio = input.bio;
+    updateSet.bio = input.bio;
+  }
+  await db.insert(academicProfiles).values(values).onConflictDoUpdate({
+    target: academicProfiles.userId,
+    set: updateSet,
   });
   return getAcademicProfile(input.userId);
 }
