@@ -16,13 +16,13 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/logos/favicon-light.png",
+      "src": "/logos/app-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logos/icon-512.png",
+      "src": "/logos/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
@@ -46,28 +46,28 @@
       "short_name": "اليوم",
       "description": "افتح مهامك وصلواتك وجلسات التركيز",
       "url": "/today",
-      "icons": [{ "src": "/logos/favicon-light.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/logos/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "غرف المذاكرة",
       "short_name": "الغرف",
       "description": "ادخل غرف المذاكرة الجماعية",
       "url": "/rooms",
-      "icons": [{ "src": "/logos/favicon-light.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/logos/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "امتحاناتي",
       "short_name": "الامتحانات",
       "description": "تابع العد التنازلي وخطة المذاكرة",
       "url": "/exams",
-      "icons": [{ "src": "/logos/favicon-light.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/logos/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "البطاقات",
       "short_name": "البطاقات",
       "description": "راجع بطاقاتك بالتكرار المتباعد",
       "url": "/flashcards",
-      "icons": [{ "src": "/logos/favicon-light.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/logos/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Monitor, Share2, Smartphone, X } from "lucide-react";
 import { INSTALL_DISMISS_KEY, shouldOfferInstall } from "@/lib/installPrompt";
-import { brandLogos } from "@/lib/brandAssets";
-const appIconUrl = brandLogos.faviconLight;
+const appIconUrl = "/logos/app-icon-192.png";
 
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
