@@ -380,6 +380,20 @@ export function meMessage(input: { name: string | null; streak: number; appUrl: 
   };
 }
 
+export function passwordResetMessage(input: { resetUrl: string }): TelegramMessage {
+  return {
+    text: [
+      "🔐 *طلب إعادة تعيين كلمة المرور*",
+      "",
+      "اضغط الزر بالأسفل لتعيين كلمة مرور جديدة لحسابك في أجزخانة.",
+      "الرابط صالح *١٥ دقيقة* ولمرة واحدة فقط.",
+      "",
+      "_لو لم تطلب هذا الرابط، تجاهل الرسالة وحسابك بأمان._",
+    ].join("\n"),
+    buttons: [[{ text: "🔑 تعيين كلمة مرور جديدة", url: input.resetUrl }]],
+  };
+}
+
 export const TELEGRAM_REPLIES = {
   badToken: "❌ الرابط مش صحيح أو انتهت صلاحيته. اطلب رابط جديد من الإعدادات.",
   badRoomToken: "❌ رابط ربط الغرفة مش صحيح أو انتهت صلاحيته. اطلب رابط جديد من صفحة الغرفة.",

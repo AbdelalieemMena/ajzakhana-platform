@@ -534,6 +534,20 @@ export const telegramLinkTokens = pgTable("telegram_link_tokens", {
   index("telegram_link_tokens_expiry_idx").on(table.expiresAt),
 ]);
 
+// Single-use password reset tokens delivered over Telegram (free channel, no SMTP).
+// Only the SHA-256 hash is stored so a database read never exposes a live reset link.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull().unique(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  usedAt: timestamp("usedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("password_reset_tokens_user_idx").on(table.userId, table.createdAt),
+  index("password_reset_tokens_expiry_idx").on(table.expiresAt),
+]);
+
 // Feature 1: flashcards. SM-2 scheduling state lives on the card — the
 // algorithm needs only the last interval, ease and repetition count, so a
 // per-review history table would grow for data nothing reads.
@@ -742,6 +756,7 @@ export type BusinessPaymentMethod = typeof businessPaymentMethods.$inferSelect;
 export type BusinessAuditLog = typeof businessAuditLogs.$inferSelect;
 export type SupportTicket = typeof supportTickets.$inferSelect;
 export type TelegramLinkToken = typeof telegramLinkTokens.$inferSelect;
+export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type FlashcardDeck = typeof flashcardDecks.$inferSelect;
 export type FlashcardCard = typeof flashcardCards.$inferSelect;
 export type ExamEntry = typeof examEntries.$inferSelect;

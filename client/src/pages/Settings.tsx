@@ -10,6 +10,7 @@ import { TelegramLinkCard } from "@/components/TelegramLinkCard";
 import { ParentLinkCard } from "@/components/ParentLinkCard";
 import { PersonalProfileCard } from "@/components/PersonalProfileCard";
 import { PwaInstallCard } from "@/components/InstallPrompt";
+import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { IconTile, SettingToggle } from "@/components/ui/surface";
 
 const timezones = [
@@ -147,6 +148,8 @@ export default function Settings() {
       <ParentLinkCard />
 
       <PwaInstallCard />
+
+      <ChangePasswordCard />
 
       <div className="sticky bottom-4 z-10 flex items-center justify-between gap-4 rounded-[1.5rem] border border-[#371931]/10 bg-[#ead9dd]/90 p-3 shadow-[0_14px_40px_rgba(55,25,49,.14)] backdrop-blur dark:border-white/10 dark:bg-[#371931]/90"><p className="hidden text-sm text-[#705466] sm:block dark:text-[#fff3e5]">{saved ? "حُفظت اختياراتك ويمكنك متابعة يومك." : "لا تنسَ حفظ التغييرات قبل المغادرة."}</p><div className="mr-auto flex items-center gap-3"><a href="/privacy" className="text-xs font-bold text-[#705466] underline">بيان الخصوصية</a><button type="button" onClick={saveAll} disabled={save.isPending || saveNotifications.isPending} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#371931] px-6 py-3 text-sm font-bold text-[#fff3e5] transition hover:-translate-y-0.5 hover:bg-[#5b334f] disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" /> {save.isPending ? "جارٍ الحفظ…" : saved ? "تم الحفظ" : "حفظ الإعدادات"}</button></div></div>
     </>}
