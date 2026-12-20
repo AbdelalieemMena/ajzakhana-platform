@@ -207,7 +207,13 @@ export async function processDueReminders(options?: {
       });
       created += academic.created;
       for (const event of academic.events) {
-        await deliverTelegram(telegramUserId, event);
+        // Room-scoped alerts go to the room's own Telegram group when linked,
+        // falling back to the student's personal DM if the room has none.
+        const targetChatId =
+          event.kind === "capstone_overdue" && event.roomTelegramChatId
+            ? event.roomTelegramChatId
+            : telegramUserId;
+        await deliverTelegram(targetChatId, event);
       }
     } catch (error) {
       console.error(`[Reminders] Processing failed for user ${preference.userId}`, error);

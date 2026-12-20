@@ -290,12 +290,19 @@ export async function createAcademicReminderEvents(input: { userId: number; pref
     db.select({ exam: academicExams, subjectTitle: subjects.title }).from(academicExams)
       .innerJoin(subjects, and(eq(academicExams.subjectId, subjects.id), eq(academicExams.userId, subjects.userId)))
       .where(eq(academicExams.userId, input.userId)),
-    db.select({ goal: studyRoomGoals, roomTitle: studyRooms.title }).from(studyRoomMembers)
+    db.select({ goal: studyRoomGoals, roomTitle: studyRooms.title, roomTelegramChatId: studyRooms.telegramChatId }).from(studyRoomMembers)
       .innerJoin(studyRoomGoals, eq(studyRoomMembers.roomId, studyRoomGoals.roomId))
       .innerJoin(studyRooms, eq(studyRoomGoals.roomId, studyRooms.id))
       .where(eq(studyRoomMembers.userId, input.userId)),
   ]);
-  const createdEvents: Array<{ kind: string; title: string; content: string; dedupeKey: string; scheduledFor: Date }> = [];
+  const createdEvents: Array<{
+    kind: string;
+    title: string;
+    content: string;
+    dedupeKey: string;
+    scheduledFor: Date;
+    roomTelegramChatId?: string | null;
+  }> = [];
   for (const { exam, subjectTitle } of examRows) {
     const examTime = exam.scheduledFor.getTime();
     if (exam.status === "done" || examTime < now.getTime() || examTime > nextSevenDays) continue;
@@ -310,7 +317,7 @@ export async function createAcademicReminderEvents(input: { userId: number; pref
     const inserted = await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, ...event });
     if (inserted) createdEvents.push(event);
   }
-  for (const { goal, roomTitle } of goalRows) {
+  for (const { goal, roomTitle, roomTelegramChatId } of goalRows) {
     if (goal.isDone || !goal.dueAt || goal.dueAt.getTime() >= now.getTime()) continue;
     const event = {
       kind: "capstone_overdue",
@@ -320,7 +327,7 @@ export async function createAcademicReminderEvents(input: { userId: number; pref
       scheduledFor: goal.dueAt,
     };
     const inserted = await createReminderEvent({ userId: input.userId, preferenceId: input.preferenceId, ...event });
-    if (inserted) createdEvents.push(event);
+    if (inserted) createdEvents.push({ ...event, roomTelegramChatId });
   }
   return { created: createdEvents.length, events: createdEvents };
 }

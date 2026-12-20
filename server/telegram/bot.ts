@@ -27,12 +27,14 @@ import {
   linkPromptMessage,
   meMessage,
   parseCommand,
+  roomLinkedMessage,
   streakFromActiveDays,
   TELEGRAM_LINK_TOKEN_TTL_MS,
   TELEGRAM_REPLIES,
   weeklyLeaderboardMessage,
   weeklyReportMessage,
   type LeaderboardEntry,
+  type TelegramMessage,
   type WeeklyStats,
 } from "../../shared/telegram.js";
 import { appUrl, sendMessage, telegramGroupChatId } from "./api.js";
@@ -122,6 +124,7 @@ async function redeemLinkToken(input: { token: string; telegramUserId: string; f
   const row = (await db.select().from(telegramLinkTokens)
     .where(eq(telegramLinkTokens.token, input.token)).limit(1))[0];
   if (!row || !isLinkTokenUsable(row, now)) return TELEGRAM_REPLIES.badToken;
+  if (row.roomId !== null) return TELEGRAM_REPLIES.roomTokenInPrivate;
 
   const existing = (await db.select({ id: users.id }).from(users)
     .where(eq(users.telegramUserId, input.telegramUserId)).limit(1))[0];
@@ -142,30 +145,132 @@ async function redeemLinkToken(input: { token: string; telegramUserId: string; f
   return linkedMessage(input.firstName, appUrl());
 }
 
+async function redeemRoomLinkToken(input: { token: string; chatId: string | number }) {
+  const db = await requireDb();
+  const now = new Date();
+
+  const row = (await db.select().from(telegramLinkTokens)
+    .where(eq(telegramLinkTokens.token, input.token)).limit(1))[0];
+  if (!row || !isLinkTokenUsable(row, now) || row.roomId === null) {
+    return TELEGRAM_REPLIES.badRoomToken;
+  }
+
+  const room = (await db.select({ id: studyRooms.id, title: studyRooms.title })
+    .from(studyRooms).where(eq(studyRooms.id, row.roomId)).limit(1))[0];
+  if (!room) return TELEGRAM_REPLIES.badRoomToken;
+
+  const spent = await db.update(telegramLinkTokens)
+    .set({ usedAt: now })
+    .where(and(eq(telegramLinkTokens.id, row.id), isNull(telegramLinkTokens.usedAt)))
+    .returning({ id: telegramLinkTokens.id });
+  if (!spent.length) return TELEGRAM_REPLIES.badRoomToken;
+
+  await db.update(studyRooms)
+    .set({ telegramChatId: String(input.chatId), telegramLinkedAt: now })
+    .where(eq(studyRooms.id, room.id));
+
+  return roomLinkedMessage({ roomTitle: room.title, roomId: room.id, appUrl: appUrl() });
+}
+
 export async function createLinkToken(userId: number, token: string) {
   const db = await requireDb();
   const expiresAt = new Date(Date.now() + TELEGRAM_LINK_TOKEN_TTL_MS);
-  // Older unspent tokens for this account are retired, so a link that was
-  // requested twice cannot be redeemed from the first email/screen later.
+  // Older unspent personal tokens for this account are retired, so a link
+  // requested twice cannot be redeemed from the older screen later.
   await db.update(telegramLinkTokens).set({ usedAt: new Date() })
-    .where(and(eq(telegramLinkTokens.userId, userId), isNull(telegramLinkTokens.usedAt)));
-  await db.insert(telegramLinkTokens).values({ userId, token, expiresAt });
+    .where(and(eq(telegramLinkTokens.userId, userId), isNull(telegramLinkTokens.roomId), isNull(telegramLinkTokens.usedAt)));
+  await db.insert(telegramLinkTokens).values({ userId, roomId: null, token, expiresAt });
   return { token, expiresAt };
+}
+
+async function assertRoomLeader(userId: number, roomId: number) {
+  const db = await requireDb();
+  const membership = (await db.select({ role: studyRoomMembers.role })
+    .from(studyRoomMembers)
+    .where(and(eq(studyRoomMembers.userId, userId), eq(studyRoomMembers.roomId, roomId)))
+    .limit(1))[0];
+  if (!membership || (membership.role !== "owner" && membership.role !== "leader")) {
+    throw new Error("Room leader authorization required");
+  }
+}
+
+export async function createRoomLinkToken(userId: number, roomId: number, token: string) {
+  await assertRoomLeader(userId, roomId);
+  const db = await requireDb();
+  const expiresAt = new Date(Date.now() + TELEGRAM_LINK_TOKEN_TTL_MS);
+  await db.update(telegramLinkTokens).set({ usedAt: new Date() })
+    .where(and(eq(telegramLinkTokens.roomId, roomId), isNull(telegramLinkTokens.usedAt)));
+  await db.insert(telegramLinkTokens).values({ userId, roomId, token, expiresAt });
+  return { token, expiresAt };
+}
+
+export async function getRoomTelegramStatus(userId: number, roomId: number) {
+  const db = await getDb();
+  if (!db) return { linked: false, linkedAt: null as Date | null };
+  const membership = (await db.select({ id: studyRoomMembers.id })
+    .from(studyRoomMembers)
+    .where(and(eq(studyRoomMembers.userId, userId), eq(studyRoomMembers.roomId, roomId)))
+    .limit(1))[0];
+  if (!membership) throw new Error("Study room not found");
+  const room = (await db.select({
+    telegramChatId: studyRooms.telegramChatId,
+    telegramLinkedAt: studyRooms.telegramLinkedAt,
+  }).from(studyRooms).where(eq(studyRooms.id, roomId)).limit(1))[0];
+  return {
+    linked: Boolean(room?.telegramChatId),
+    linkedAt: room?.telegramLinkedAt ?? null,
+  };
+}
+
+export async function unlinkRoomTelegram(userId: number, roomId: number) {
+  await assertRoomLeader(userId, roomId);
+  const db = await requireDb();
+  await db.update(studyRooms)
+    .set({ telegramChatId: null, telegramLinkedAt: null })
+    .where(eq(studyRooms.id, roomId));
+  return { linked: false };
+}
+
+/**
+ * Best-effort notification to a room's own Telegram group. Never throws so a
+ * blocked bot or deleted group never breaks a room action.
+ */
+export async function notifyRoomTelegram(roomId: number, message: TelegramMessage): Promise<boolean> {
+  try {
+    const db = await getDb();
+    if (!db) return false;
+    const room = (await db.select({ telegramChatId: studyRooms.telegramChatId })
+      .from(studyRooms).where(eq(studyRooms.id, roomId)).limit(1))[0];
+    if (!room?.telegramChatId) return false;
+    await sendMessage({ chatId: room.telegramChatId, text: message.text, buttons: message.buttons });
+    return true;
+  } catch (error) {
+    console.error("[Telegram] room notification failed", error);
+    return false;
+  }
 }
 
 export async function getTelegramStatus(userId: number) {
   const db = await getDb();
-  if (!db) return { linked: false, linkedAt: null as Date | null, weeklyReport: true };
+  if (!db) return { linked: false, linkedAt: null as Date | null, dailyMessage: true, weeklyReport: true };
   const row = (await db.select({
     telegramUserId: users.telegramUserId,
     telegramLinkedAt: users.telegramLinkedAt,
+    dailyMessageEnabled: users.dailyMessageEnabled,
     weeklyReportEnabled: users.weeklyReportEnabled,
   }).from(users).where(eq(users.id, userId)).limit(1))[0];
   return {
     linked: Boolean(row?.telegramUserId),
     linkedAt: row?.telegramLinkedAt ?? null,
+    dailyMessage: row?.dailyMessageEnabled ?? true,
     weeklyReport: row?.weeklyReportEnabled ?? true,
   };
+}
+
+export async function setDailyMessageEnabled(userId: number, enabled: boolean) {
+  const db = await requireDb();
+  await db.update(users).set({ dailyMessageEnabled: enabled }).where(eq(users.id, userId));
+  return { dailyMessage: enabled };
 }
 
 export async function setWeeklyReportEnabled(userId: number, enabled: boolean) {
@@ -212,12 +317,71 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
   const firstName = message.from.first_name ?? "";
   const url = appUrl();
 
+  const isGroup = message.chat.type === "group" || message.chat.type === "supergroup";
+
   try {
+    if (parsed.command === "linkroom") {
+      if (!isGroup) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.roomTokenInPrivate });
+        return;
+      }
+      if (!parsed.payload || !isTelegramLinkToken(parsed.payload)) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.badRoomToken });
+        return;
+      }
+      const reply = await redeemRoomLinkToken({ token: parsed.payload, chatId });
+      if (typeof reply === "string") {
+        await sendMessage({ chatId, text: reply });
+      } else {
+        await sendMessage({ chatId, text: reply.text, buttons: reply.buttons });
+      }
+      return;
+    }
+
+    if (parsed.command === "unlinkroom") {
+      if (!isGroup) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.roomNotLinked });
+        return;
+      }
+      const db = await requireDb();
+      const room = (await db.select({ id: studyRooms.id })
+        .from(studyRooms).where(eq(studyRooms.telegramChatId, String(chatId))).limit(1))[0];
+      if (!room) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.roomNotLinked });
+        return;
+      }
+      const sender = (await db.select({ id: users.id }).from(users)
+        .where(eq(users.telegramUserId, telegramUserId)).limit(1))[0];
+      const member = sender
+        ? (await db.select({ role: studyRoomMembers.role }).from(studyRoomMembers)
+            .where(and(eq(studyRoomMembers.userId, sender.id), eq(studyRoomMembers.roomId, room.id))).limit(1))[0]
+        : undefined;
+      if (!member || (member.role !== "owner" && member.role !== "leader")) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.roomUnlinkForbidden });
+        return;
+      }
+      await db.update(studyRooms)
+        .set({ telegramChatId: null, telegramLinkedAt: null })
+        .where(eq(studyRooms.id, room.id));
+      await sendMessage({ chatId, text: TELEGRAM_REPLIES.roomUnlinked });
+      return;
+    }
+
     if (parsed.command === "start") {
-      // Linking happens in private chat only. Honouring /start <token> in a
-      // group would put a live credential in the group's scrollback.
-      if (message.chat.type && message.chat.type !== "private") {
-        await sendMessage({ chatId, text: "ابعتلي /start في محادثة خاصة عشان نربط حسابك." });
+      if (isGroup) {
+        // Telegram's ?startgroup=<token> deep link delivers /start@bot <token>
+        // inside the group. Only room tokens are ever accepted in a group;
+        // personal account tokens stay strictly private-chat only.
+        if (parsed.payload && isTelegramLinkToken(parsed.payload)) {
+          const reply = await redeemRoomLinkToken({ token: parsed.payload, chatId });
+          if (typeof reply === "string") {
+            await sendMessage({ chatId, text: TELEGRAM_REPLIES.personalTokenInGroup });
+          } else {
+            await sendMessage({ chatId, text: reply.text, buttons: reply.buttons });
+          }
+          return;
+        }
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.personalTokenInGroup });
         return;
       }
       if (!parsed.payload || !isTelegramLinkToken(parsed.payload)) {
@@ -263,12 +427,44 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
 // Broadcasts (called by Vercel Cron, not by a timer in this process)
 // ---------------------------------------------------------------------------
 
+/**
+ * Sends the daily morning message PRIVATELY to each student who linked their
+ * personal Telegram account and kept `dailyMessageEnabled` on.
+ *
+ * No longer posts to the community group chat by default — set
+ * `TELEGRAM_DAILY_TO_GROUP=true` only if you explicitly want a community broadcast.
+ */
 export async function sendDailyMessage() {
-  const chatId = telegramGroupChatId();
-  if (!chatId) return { sent: false, reason: "no_group_chat_id" as const };
+  const db = await requireDb();
   const message = dailyMessage({ dateKey: cairoDateKey(), appUrl: appUrl() });
-  await sendMessage({ chatId, text: message.text, buttons: message.buttons });
-  return { sent: true as const };
+
+  const recipients = await db.select({ chatId: users.telegramUserId })
+    .from(users)
+    .where(and(isNotNull(users.telegramUserId), eq(users.dailyMessageEnabled, true)));
+
+  let sent = 0;
+  let skipped = 0;
+  for (const recipient of recipients) {
+    if (!recipient.chatId) { skipped += 1; continue; }
+    try {
+      await sendMessage({ chatId: recipient.chatId, text: message.text, buttons: message.buttons });
+      sent += 1;
+    } catch (error) {
+      console.error("[Telegram] daily DM failed for a recipient", error);
+      skipped += 1;
+    }
+  }
+
+  let groupSent = false;
+  if (process.env.TELEGRAM_DAILY_TO_GROUP === "true") {
+    const groupChatId = telegramGroupChatId();
+    if (groupChatId) {
+      await sendMessage({ chatId: groupChatId, text: message.text, buttons: message.buttons });
+      groupSent = true;
+    }
+  }
+
+  return { sent: sent > 0 || groupSent, dmSent: sent, dmSkipped: skipped, groupSent };
 }
 
 export async function sendWeeklyLeaderboard() {

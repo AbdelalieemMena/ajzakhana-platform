@@ -28,6 +28,23 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
   const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
   const [editedNotes, setEditedNotes] = useState("");
   const [labelsDraft, setLabelsDraft] = useState<string | null>(null);
+  const [roomTelegramLink, setRoomTelegramLink] = useState<{ url: string; command: string } | null>(null);
+  const roomTelegram = trpc.product.rooms.telegramStatus.useQuery({ roomId: room.id });
+  const createRoomTelegramLink = trpc.product.rooms.createTelegramLink.useMutation({
+    onSuccess: (data) => {
+      setRoomTelegramLink({ url: data.url, command: data.command });
+      window.open(data.url, "_blank", "noopener,noreferrer");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const unlinkRoomTelegram = trpc.product.rooms.unlinkTelegram.useMutation({
+    onSuccess: () => {
+      setRoomTelegramLink(null);
+      toast.success("فُكّ ربط جروب الغرفة");
+      void roomTelegram.refetch();
+    },
+    onError: (error) => toast.error(error.message),
+  });
   const active = trpc.product.rooms.activeSession.useQuery({ roomId: room.id }, { refetchInterval: 10_000, refetchOnWindowFocus: true });
   const refresh = () => {
     void active.refetch();
@@ -193,6 +210,55 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           title="إظهار الغرفة في اقتراحات الكلية"
           description="عند إيقافها تبقى الغرفة خاصة ولا يراها إلا من معه كود الدعوة."
         />
+      ) : null}
+
+      {canEditLabels ? (
+        <div className="rounded-2xl bg-[#ead9dd]/60 p-3 dark:bg-white/5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-[#5b334f] dark:text-[#fff3e5]">جروب Telegram للغرفة</p>
+              <p className="mt-1 text-[11px] leading-5 text-[#705466] dark:text-[#ead9dd]">
+                {roomTelegram.data?.linked
+                  ? "مرتبط الآن — ملخصات الجلسات وتذكيرات الغرفة تصل لجروب الغرفة فقط."
+                  : "اربط جروب الغرفة الخاص لتصل تنبيهات الغرفة وملخصات الجلسات له بدل الكميونتي."}
+              </p>
+            </div>
+            {roomTelegram.data?.linked ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={unlinkRoomTelegram.isPending}
+                onClick={() => unlinkRoomTelegram.mutate({ roomId: room.id })}
+                className="h-8 border-[#A33B45]/40 text-xs text-[#A33B45]"
+              >
+                {unlinkRoomTelegram.isPending ? "جارٍ الفك…" : "فك الربط"}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={createRoomTelegramLink.isPending}
+                onClick={() => createRoomTelegramLink.mutate({ roomId: room.id })}
+                className="h-8 bg-ajzakhana-teal text-xs text-white hover:bg-ajzakhana-teal-dark"
+              >
+                {createRoomTelegramLink.isPending ? "جارٍ التجهيز…" : "اربط جروب الغرفة"}
+              </Button>
+            )}
+          </div>
+          {roomTelegramLink && !roomTelegram.data?.linked ? (
+            <div className="mt-2 space-y-1.5 rounded-xl bg-white/80 p-2.5 text-[11px] leading-5 text-[#371931] dark:bg-white/10 dark:text-[#fff3e5]">
+              <p>
+                لو Telegram مفتحش:{" "}
+                <a href={roomTelegramLink.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                  اختَر جروب الغرفة
+                </a>{" "}
+                أو ضيف البوت للجروب وابعت الأمر ده:
+              </p>
+              <code className="block break-all rounded-lg bg-[#ead9dd]/70 px-2 py-1 text-[11px] dark:bg-black/20" dir="ltr">
+                {roomTelegramLink.command}
+              </code>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="flex items-center justify-between text-xs text-[#705466] dark:text-[#fff3e5]">

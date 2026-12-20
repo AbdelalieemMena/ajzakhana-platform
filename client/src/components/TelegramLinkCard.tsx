@@ -26,6 +26,11 @@ export function TelegramLinkCard() {
     onError: (error) => toast.error(error.message),
   });
 
+  const setDaily = trpc.business.telegram.setDailyMessage.useMutation({
+    onSuccess: () => void utils.business.telegram.status.invalidate(),
+    onError: (error) => toast.error(error.message),
+  });
+
   const setWeekly = trpc.business.telegram.setWeeklyReport.useMutation({
     onSuccess: () => void utils.business.telegram.status.invalidate(),
     onError: (error) => toast.error(error.message),
@@ -55,7 +60,7 @@ export function TelegramLinkCard() {
           <p className="text-sm font-bold text-[#9b7b3d]">تذكير يومي</p>
           <h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">ربط Telegram</h2>
           <p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">
-            اربط حسابك تستقبل رسالة الصباح، وتذكيرات التركيز والصلاة والامتحانات، وتقريرًا أسبوعيًا خاصًا كل جمعة، وتقدر تسأل البوت عن سلسلتك بأمر /me.
+            اربط حسابك تستقبل رسالة الصباح، وتذكيرات التركيز والصلاة والامتحانات، وتقريرًا أسبوعيًا في <strong>محادثتك الخاصة</strong> مع البوت (مش جروب الكميونتي)، وتقدر تسأله عن سلسلتك بأمر /me.
           </p>
         </div>
       </div>
@@ -77,7 +82,13 @@ export function TelegramLinkCard() {
       ) : null}
 
       {linked ? (
-        <div className="mt-3">
+        <div className="mt-3 space-y-2">
+          <SettingToggle
+            checked={status.data?.dailyMessage !== false}
+            onChange={(next) => setDaily.mutate({ enabled: next })}
+            title="رسالة الصباح الخاصة"
+            description="كل يوم الصبح في محادثتك الخاصة مع البوت، مش في جروب الكميونتي."
+          />
           <SettingToggle
             checked={status.data?.weeklyReport !== false}
             onChange={(next) => setWeekly.mutate({ enabled: next })}

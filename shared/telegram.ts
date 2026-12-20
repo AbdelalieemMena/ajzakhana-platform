@@ -54,6 +54,10 @@ export function telegramDeepLink(token: string, username = TELEGRAM_BOT_USERNAME
   return `https://t.me/${username}?start=${token}`;
 }
 
+export function telegramGroupDeepLink(token: string, username = TELEGRAM_BOT_USERNAME): string {
+  return `https://t.me/${username}?startgroup=${token}`;
+}
+
 export function isLinkTokenUsable(
   token: { expiresAt: Date; usedAt: Date | null },
   now: Date = new Date()
@@ -286,9 +290,43 @@ export function linkedMessage(firstName: string, appUrl: string): TelegramMessag
   return {
     text: [
       `✅ تم الربط يا ${escapeMarkdown(firstName)}!`,
-      "هتوصلك رسالة كل يوم الصبح عشان تبدأ يومك. 🌅",
+      "هتوصلك رسالة الصباح وتذكيراتك هنا في المحادثة الخاصة، مش في جروب الكميونتي. 🌅",
     ].join("\n"),
     buttons: [[{ text: "📅 افتح أجزخانة", url: appUrl }]],
+  };
+}
+
+export function roomLinkedMessage(input: {
+  roomTitle: string;
+  roomId: number;
+  appUrl: string;
+}): TelegramMessage {
+  return {
+    text: [
+      `✅ تم ربط جروب *${escapeMarkdown(input.roomTitle)}*!`,
+      "أي ملخص جلسة أو تذكير يخص الغرفة هيوصل هنا بدل ما يزعج الكميونتي.",
+    ].join("\n"),
+    buttons: [[{ text: "📚 افتح الغرفة", url: `${input.appUrl}/rooms/${input.roomId}` }]],
+  };
+}
+
+export function roomSessionCompletedMessage(input: {
+  roomTitle: string;
+  goal: string;
+  durationMinutes: number;
+  roomId: number;
+  appUrl: string;
+}): TelegramMessage {
+  return {
+    text: [
+      `🏁 *انتهت جلسة في ${escapeMarkdown(input.roomTitle)}*`,
+      "",
+      `🎯 ${escapeMarkdown(input.goal)}`,
+      `⏱ ${input.durationMinutes} دقيقة تركيز`,
+      "",
+      "_اكتبوا ملخص الجلسة داخل الغرفة عشان الكل يستفيد._",
+    ].join("\n"),
+    buttons: [[{ text: "📚 افتح الغرفة", url: `${input.appUrl}/rooms/${input.roomId}` }]],
   };
 }
 
@@ -304,13 +342,21 @@ export function meMessage(input: { name: string | null; streak: number; appUrl: 
 
 export const TELEGRAM_REPLIES = {
   badToken: "❌ الرابط مش صحيح أو انتهت صلاحيته. اطلب رابط جديد من الإعدادات.",
+  badRoomToken: "❌ رابط ربط الغرفة مش صحيح أو انتهت صلاحيته. اطلب رابط جديد من صفحة الغرفة.",
   alreadyLinkedElsewhere: "⚠️ حساب Telegram ده مربوط بحساب أجزخانة تاني.",
+  roomTokenInPrivate: "الأمر ده لربط جروب الغرفة. ضيف البوت للجروب وابعت /linkroom <الرابط> هناك.",
+  personalTokenInGroup: "ابعتلي /start في محادثة خاصة عشان نربط حسابك الشخصي. لربط جروب غرفة استخدم زر «اربط جروب الغرفة» من داخل الغرفة.",
+  roomNotLinked: "الجروب ده مش مربوط بأي غرفة في أجزخانة.",
+  roomUnlinked: "✅ اتفك ربط الجروب بالغرفة. مش هتوصله تنبيهات الغرفة تاني.",
+  roomUnlinkForbidden: "⚠️ فقط صاحب الغرفة أو قائدها يقدر يفك ربط الجروب.",
   notLinked: "مش مربوط بعد. افتح الإعدادات في أجزخانة واطلب رابط الربط.",
-  unknownCommand: "الأوامر المتاحة: /start للربط، /me لإحصائياتك.",
+  unknownCommand: "الأوامر المتاحة: /start للربط الشخصي، /me لإحصائياتك، /linkroom لربط جروب غرفة، /unlinkroom لفك ربط الجروب.",
 } as const;
 
 /** The commands registered with BotFather. */
 export const TELEGRAM_BOT_COMMANDS = [
   { command: "start", description: "ربط حسابك بأجزخانة" },
   { command: "me", description: "اعرف streak وإحصائياتك" },
+  { command: "linkroom", description: "ربط جروب الغرفة بأجزخانة" },
+  { command: "unlinkroom", description: "فك ربط جروب الغرفة" },
 ] as const;

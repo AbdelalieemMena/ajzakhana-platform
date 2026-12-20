@@ -1,4 +1,17 @@
+import { randomBytes } from "node:crypto";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
+import {
+  createRoomLinkToken,
+  getRoomTelegramStatus,
+  notifyRoomTelegram,
+  unlinkRoomTelegram,
+} from "./telegram/bot.js";
+import {
+  roomSessionCompletedMessage,
+  TELEGRAM_LINK_TOKEN_BYTES,
+  telegramGroupDeepLink,
+} from "../shared/telegram.js";
+import { appUrl } from "./telegram/api.js";
 import { TRPCError } from "@trpc/server";
 import { getRoomAccessSnapshot } from "./business.db.js";
 import { ROOM_PAYWALL_MESSAGE } from "./saas.js";
@@ -374,6 +387,24 @@ export const productRouter = router({
       .mutation(({ ctx, input }) =>
         setStudyRoomDiscoverable({ userId: ctx.user.id, ...input })
       ),
+    telegramStatus: requireRoomAccess
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => getRoomTelegramStatus(ctx.user.id, input.roomId)),
+    createTelegramLink: requireRoomAccess
+      .input(studyRoomIdInput)
+      .mutation(async ({ ctx, input }) => {
+        const token = randomBytes(TELEGRAM_LINK_TOKEN_BYTES).toString("base64url");
+        const created = await createRoomLinkToken(ctx.user.id, input.roomId, token);
+        return {
+          token,
+          url: telegramGroupDeepLink(token),
+          command: `/linkroom ${token}`,
+          expiresAt: created.expiresAt,
+        };
+      }),
+    unlinkTelegram: requireRoomAccess
+      .input(studyRoomIdInput)
+      .mutation(({ ctx, input }) => unlinkRoomTelegram(ctx.user.id, input.roomId)),
     setLeader: requireRoomAccess
       .input(studyRoomLeaderInput)
       .mutation(({ ctx, input }) =>
@@ -446,6 +477,21 @@ export const productRouter = router({
           await ensureSessionSummary({ userId: ctx.user.id, roomId: input.roomId, sessionId: input.sessionId });
         } catch (error) {
           console.error("[Rooms] Session summary failed", error);
+        }
+        try {
+          const room = await getStudyRoom(ctx.user.id, input.roomId);
+          await notifyRoomTelegram(
+            input.roomId,
+            roomSessionCompletedMessage({
+              roomTitle: room.title,
+              goal: session.goal,
+              durationMinutes: Math.max(1, Math.round((session.elapsedSeconds || session.durationSeconds) / 60)),
+              roomId: input.roomId,
+              appUrl: appUrl(),
+            })
+          );
+        } catch (error) {
+          console.error("[Rooms] Telegram session notification failed", error);
         }
         return session;
       }),

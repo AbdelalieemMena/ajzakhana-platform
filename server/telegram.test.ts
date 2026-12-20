@@ -16,11 +16,14 @@ import {
   meMessage,
   parseCommand,
   previousDateKey,
+  roomLinkedMessage,
+  roomSessionCompletedMessage,
   secretMatches,
   streakFromActiveDays,
   TELEGRAM_BOT_COMMANDS,
   TELEGRAM_BOT_USERNAME,
   telegramDeepLink,
+  telegramGroupDeepLink,
   weeklyLeaderboardMessage,
   weeklyReportMessage,
 } from "../shared/telegram";
@@ -86,6 +89,7 @@ describe("link tokens", () => {
     // the wrong bot fails silently: Telegram opens something that is not ours
     // and the student never links.
     expect(telegramDeepLink(valid)).toBe(`https://t.me/ajzakhana_bot?start=${valid}`);
+    expect(telegramGroupDeepLink(valid)).toBe(`https://t.me/ajzakhana_bot?startgroup=${valid}`);
     expect(TELEGRAM_BOT_USERNAME).toBe("ajzakhana_bot");
   });
 });
@@ -203,8 +207,26 @@ describe("message building", () => {
 });
 
 describe("BotFather command list", () => {
+  it("builds room link and session summary messages with escaped Markdown", () => {
+    const linked = roomLinkedMessage({ roomTitle: "دفعة_الطب*", roomId: 12, appUrl: APP });
+    expect(linked.text).toContain("دفعة\\_الطب\\*");
+    expect(linked.buttons[0][0].url).toBe(`${APP}/rooms/12`);
+
+    const done = roomSessionCompletedMessage({
+      roomTitle: "مراجعة *تشريح*",
+      goal: "فصل_3",
+      durationMinutes: 50,
+      roomId: 12,
+      appUrl: APP,
+    });
+    expect(done.text).toContain("\\*تشريح\\*");
+    expect(done.text).toContain("فصل\\_3");
+    expect(done.text).toContain("50");
+    expect(done.buttons[0][0].url).toBe(`${APP}/rooms/12`);
+  });
+
   it("registers exactly the commands the bot implements", () => {
-    expect(TELEGRAM_BOT_COMMANDS.map((c) => c.command)).toEqual(["start", "me"]);
+    expect(TELEGRAM_BOT_COMMANDS.map((c) => c.command)).toEqual(["start", "me", "linkroom", "unlinkroom"]);
     for (const entry of TELEGRAM_BOT_COMMANDS) {
       expect(entry.description).toMatch(/[؀-ۿ]/);
     }

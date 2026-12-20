@@ -34,6 +34,8 @@ export const users = pgTable("users", {
   /** Telegram numeric id, as text: it exceeds 2^31 and must not become a number. */
   telegramUserId: text("telegramUserId"),
   telegramLinkedAt: timestamp("telegramLinkedAt"),
+  /** Daily morning message delivered privately over Telegram (not the community group). */
+  dailyMessageEnabled: boolean("dailyMessageEnabled").default(true).notNull(),
   /** Feature 8: the weekly report, delivered over Telegram rather than mail. */
   weeklyReportEnabled: boolean("weeklyReportEnabled").default(true).notNull(),
 }, (table) => [
@@ -166,6 +168,9 @@ export const studyRooms = pgTable("study_rooms", {
   // Controls whether the room appears in college-scoped suggestions.
   // Hiding it never changes invite-code joining or existing membership.
   isDiscoverable: boolean("isDiscoverable").default(true).notNull(),
+  // Optional Telegram group chat ID linked by the room owner/leader for room-only alerts.
+  telegramChatId: text("telegramChatId"),
+  telegramLinkedAt: timestamp("telegramLinkedAt"),
   inviteCode: varchar("inviteCode", { length: 16 }).notNull().unique(),
   isActive: boolean("isActive").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -507,6 +512,8 @@ export const supportTickets = pgTable("support_tickets", {
 export const telegramLinkTokens = pgTable("telegram_link_tokens", {
   id: serial("id").primaryKey(),
   userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  // Null for a personal account link token; set when linking a study room's Telegram group.
+  roomId: integer("roomId").references(() => studyRooms.id, { onDelete: "cascade" }),
   token: varchar("token", { length: 64 }).notNull().unique(),
   expiresAt: timestamp("expiresAt").notNull(),
   usedAt: timestamp("usedAt"),
