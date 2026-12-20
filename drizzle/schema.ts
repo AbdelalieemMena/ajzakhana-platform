@@ -163,6 +163,9 @@ export const studyRooms = pgTable("study_rooms", {
   goal: varchar("goal", { length: 220 }).notNull(),
   // Specialization labels as a JSON string, the pattern blocksJson already set.
   labelsJson: text("labelsJson").default("[]").notNull(),
+  // Controls whether the room appears in college-scoped suggestions.
+  // Hiding it never changes invite-code joining or existing membership.
+  isDiscoverable: boolean("isDiscoverable").default(true).notNull(),
   inviteCode: varchar("inviteCode", { length: 16 }).notNull().unique(),
   isActive: boolean("isActive").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SettingToggle } from "@/components/ui/surface";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { activityLabels, copyInviteCode, formatRoomTime, type RoomSummary } from "./roomTypes";
@@ -61,6 +62,17 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
     onSuccess: () => {
       setLabelsDraft(null);
       toast.success("حُدّثت تخصصات الغرفة");
+      refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const setDiscoverable = trpc.product.rooms.setDiscoverable.useMutation({
+    onSuccess: (result) => {
+      toast.success(
+        result.isDiscoverable
+          ? "الغرفة ظاهرة الآن في اقتراحات الكلية"
+          : "أُخفيت الغرفة من اقتراحات الكلية"
+      );
       refresh();
     },
     onError: (error) => toast.error(error.message),
@@ -172,6 +184,16 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
           </div>
         )}
       </div>
+
+      {canEditLabels ? (
+        <SettingToggle
+          checked={room.isDiscoverable !== false}
+          disabled={setDiscoverable.isPending}
+          onChange={(next) => setDiscoverable.mutate({ roomId: room.id, isDiscoverable: next })}
+          title="إظهار الغرفة في اقتراحات الكلية"
+          description="عند إيقافها تبقى الغرفة خاصة ولا يراها إلا من معه كود الدعوة."
+        />
+      ) : null}
 
       <div className="flex items-center justify-between text-xs text-[#705466] dark:text-[#fff3e5]">
         <span className="flex items-center gap-1"><Users className="h-4 w-4" />{room.memberCount} أعضاء</span>

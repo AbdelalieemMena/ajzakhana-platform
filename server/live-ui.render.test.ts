@@ -406,6 +406,7 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
         setLabels: { useMutation: () => mutation },
+        setDiscoverable: { useMutation: () => mutation },
 
         // Feature 7: shared room resources.
         resources: {

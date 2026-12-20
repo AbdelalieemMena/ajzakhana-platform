@@ -118,6 +118,11 @@ export const studyRoomLabelsInput = z.object({
   labels: z.array(z.string().max(ROOM_LABEL_MAX_LENGTH * 2)).max(ROOM_LABEL_MAX_COUNT),
 });
 
+export const studyRoomDiscoverableInput = z.object({
+  roomId: z.number().int().positive(),
+  isDiscoverable: z.boolean(),
+});
+
 export const studyRoomGoalInput = z.object({
   roomId: z.number().int().positive(),
   title: z.string().trim().min(2).max(220),

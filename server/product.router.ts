@@ -53,6 +53,7 @@ import {
   createStudyRoomGoal,
   toggleStudyRoomGoal,
   setStudyRoomLabels,
+  setStudyRoomDiscoverable,
   setStudyRoomLeader,
   updateCompletedRoomSessionNotes,
   getStudyRoom,
@@ -106,6 +107,7 @@ import {
   subjectItemTargetInput,
   subjectDetailInput,
   studyRoomLabelsInput,
+  studyRoomDiscoverableInput,
   studyRoomLeaderInput,
   studyRoomSessionNotesInput,
   studyRoomBoardPageInput,
@@ -366,6 +368,11 @@ export const productRouter = router({
       .input(studyRoomLabelsInput)
       .mutation(({ ctx, input }) =>
         setStudyRoomLabels({ userId: ctx.user.id, ...input })
+      ),
+    setDiscoverable: requireRoomAccess
+      .input(studyRoomDiscoverableInput)
+      .mutation(({ ctx, input }) =>
+        setStudyRoomDiscoverable({ userId: ctx.user.id, ...input })
       ),
     setLeader: requireRoomAccess
       .input(studyRoomLeaderInput)

@@ -11,6 +11,34 @@ export function getAchievementDefinition(achievementId: string) {
   return ACHIEVEMENT_DEFINITIONS[achievementId as AchievementId] ?? null;
 }
 
+/**
+ * Picks the next unlocked achievement that has neither been shared publicly
+ * nor dismissed by the student on this device. Prefers the latest unlocked
+ * badge so newer milestones are celebrated ahead of older ones.
+ */
+export function pickSharePromptAchievement<
+  T extends { id: string; unlocked: boolean },
+>(
+  achievements: readonly T[] | undefined | null,
+  shares: readonly { achievementId: string; shareToken?: string | null; visibility: string }[] | undefined | null,
+  dismissedIds: ReadonlySet<string>
+): T | null {
+  if (!achievements?.length) return null;
+  const sharedPublicly = new Set(
+    (shares ?? [])
+      .filter((share) => Boolean(share.shareToken) && share.visibility !== "private")
+      .map((share) => share.achievementId)
+  );
+  for (let i = achievements.length - 1; i >= 0; i -= 1) {
+    const candidate = achievements[i];
+    if (!candidate.unlocked) continue;
+    if (sharedPublicly.has(candidate.id)) continue;
+    if (dismissedIds.has(candidate.id)) continue;
+    return candidate;
+  }
+  return null;
+}
+
 export function toPublicAchievementShare(input: {
   achievementId: string;
   title: string;

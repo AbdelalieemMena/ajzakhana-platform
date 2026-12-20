@@ -598,6 +598,15 @@ export async function setStudyRoomLabels(input: { userId: number; roomId: number
   return { roomId: input.roomId, labels: parseRoomLabels(labelsJson) };
 }
 
+export async function setStudyRoomDiscoverable(input: { userId: number; roomId: number; isDiscoverable: boolean }) {
+  const membership = await assertRoomMembership(input.userId, input.roomId);
+  if (membership.role !== "owner" && membership.role !== "leader") throw new Error("Room leader authorization required");
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.update(studyRooms).set({ isDiscoverable: input.isDiscoverable }).where(eq(studyRooms.id, input.roomId));
+  return { roomId: input.roomId, isDiscoverable: input.isDiscoverable };
+}
+
 // FR-ROM-08: rooms a classmate leads, shown so they can be found — never so
 // they can be entered. The payload carries no invite code on purpose; joining
 // still goes through `joinStudyRoom` with the code, unchanged by this feature.
@@ -634,6 +643,7 @@ export async function listSuggestedStudyRooms(userId: number, limit = 12) {
     // Same college only — scoped in the query, never widened afterwards.
     .where(and(
       eq(studyRooms.isActive, true),
+      eq(studyRooms.isDiscoverable, true),
       sql`lower(btrim(${academicProfiles.college})) = ${viewer.college.replace(/\s+/g, " ").trim().toLowerCase()}`,
       // Already a member? Then it is not a suggestion, it is one of yours.
       mine.length ? notInArray(studyRooms.id, mine) : undefined

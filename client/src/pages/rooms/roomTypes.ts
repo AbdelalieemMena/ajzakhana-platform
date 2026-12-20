@@ -27,6 +27,7 @@ export type RoomSummary = {
   roomType: "course" | "capstone";
   goal: string;
   labels: string[];
+  isDiscoverable?: boolean;
   inviteCode: string;
   myRole: "owner" | "leader" | "member";
   memberCount: number;
