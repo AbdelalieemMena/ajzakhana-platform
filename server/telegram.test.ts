@@ -18,7 +18,9 @@ import {
   previousDateKey,
   resolveTelegramTarget,
   roomLinkedMessage,
+  roomSessionCancelledMessage,
   roomSessionCompletedMessage,
+  roomSessionScheduledMessage,
   secretMatches,
   streakFromActiveDays,
   TELEGRAM_BOT_COMMANDS,
@@ -224,6 +226,24 @@ describe("BotFather command list", () => {
     expect(done.text).toContain("فصل\\_3");
     expect(done.text).toContain("50");
     expect(done.buttons[0][0].url).toBe(`${APP}/rooms/12`);
+
+    const scheduled = roomSessionScheduledMessage({
+      roomTitle: "مراجعة *تشريح*",
+      scheduledAt: new Date("2026-12-21T19:00:00Z"),
+      roomId: 12,
+      appUrl: APP,
+    });
+    expect(scheduled.text).toContain("\\*تشريح\\*");
+    expect(scheduled.text).toContain("بتوقيت القاهرة");
+    expect(scheduled.buttons[0][0].url).toBe(`${APP}/rooms/12`);
+
+    const cancelled = roomSessionCancelledMessage({
+      roomTitle: "مراجعة *تشريح*",
+      roomId: 12,
+      appUrl: APP,
+    });
+    expect(cancelled.text).toContain("\\*تشريح\\*");
+    expect(cancelled.buttons[0][0].url).toBe(`${APP}/rooms/12`);
   });
 
   it("registers exactly the commands the bot implements", () => {

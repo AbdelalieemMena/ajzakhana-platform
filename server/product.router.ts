@@ -9,7 +9,9 @@ import {
   unlinkRoomTelegram,
 } from "./telegram/bot.js";
 import {
+  roomSessionCancelledMessage,
   roomSessionCompletedMessage,
+  roomSessionScheduledMessage,
   TELEGRAM_LINK_TOKEN_BYTES,
   telegramGroupDeepLink,
 } from "../shared/telegram.js";
@@ -603,10 +605,43 @@ export const productRouter = router({
     upcomingSessions: protectedProcedure.query(({ ctx }) => listUpcomingRoomSessions(ctx.user.id)),
     scheduleSession: requireRoomAccess
       .input(roomScheduleInput)
-      .mutation(({ ctx, input }) => scheduleSession({ userId: ctx.user.id, ...input })),
+      .mutation(async ({ ctx, input }) => {
+        const result = await scheduleSession({ userId: ctx.user.id, ...input });
+        try {
+          const room = await getStudyRoom(ctx.user.id, input.roomId);
+          await notifyRoomTelegram(
+            input.roomId,
+            roomSessionScheduledMessage({
+              roomTitle: room.title,
+              scheduledAt: input.scheduledAt,
+              roomId: input.roomId,
+              appUrl: appUrl(),
+            })
+          );
+        } catch (error) {
+          console.error("[Rooms] Telegram schedule notification failed", error);
+        }
+        return result;
+      }),
     cancelScheduledSession: requireRoomAccess
       .input(studyRoomIdInput)
-      .mutation(({ ctx, input }) => cancelScheduledSession({ userId: ctx.user.id, roomId: input.roomId })),
+      .mutation(async ({ ctx, input }) => {
+        const result = await cancelScheduledSession({ userId: ctx.user.id, roomId: input.roomId });
+        try {
+          const room = await getStudyRoom(ctx.user.id, input.roomId);
+          await notifyRoomTelegram(
+            input.roomId,
+            roomSessionCancelledMessage({
+              roomTitle: room.title,
+              roomId: input.roomId,
+              appUrl: appUrl(),
+            })
+          );
+        } catch (error) {
+          console.error("[Rooms] Telegram cancel notification failed", error);
+        }
+        return result;
+      }),
 
     memberStatuses: protectedProcedure
       .input(studyRoomIdInput)

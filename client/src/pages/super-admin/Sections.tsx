@@ -217,14 +217,88 @@ function ReportsSection() {
 
 
 function AdminsSection({ users }: { users: SuperAdminSectionsProps["liveUsers"] }) {
+  const utils = trpc.useUtils();
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const setRole = trpc.business.admin.setAdminRole.useMutation({
+    onSuccess: async (_result, variables) => {
+      setErrorMessage(null);
+      setStatusMessage(
+        variables.makeAdmin
+          ? "تمت ترقية المستخدم إلى مشرف."
+          : "تم سحب صلاحية الإشراف من المستخدم."
+      );
+      setSelectedUserId("");
+      await utils.business.admin.overview.invalidate();
+      await utils.business.admin.users.invalidate();
+    },
+    onError: (error) => {
+      setStatusMessage(null);
+      setErrorMessage(error.message || "تعذر تعديل الدور الآن.");
+    },
+  });
+
   const admins = users.filter((user) => user.role === "admin");
+  const candidates = users.filter((user) => user.role !== "admin");
+
   return (
-    <Page title="إدارة المشرفين" sub="المالك فقط يضيف أو يسحب دور مدير.">
+    <Page title="إدارة المشرفين" sub="المالك فقط يضيف أو يسحب دور مشرف. كل عملية تُسجّل في سجل التدقيق.">
       <AdminCard>
+        <SectionTitle kicker="صلاحية المالك" title="ترقية مستخدم إلى مشرف" />
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="اختر مستخدمًا">
+            <select
+              className={fieldClass}
+              value={selectedUserId}
+              onChange={(event) => setSelectedUserId(event.target.value)}
+            >
+              <option value="">اختر من القائمة…</option>
+              {candidates.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {(user.name || "بدون اسم") + (user.email ? ` — ${user.email}` : "")}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <button
+            type="button"
+            className={primaryBtn}
+            disabled={!selectedUserId || setRole.isPending}
+            onClick={() => {
+              const id = Number(selectedUserId);
+              if (Number.isInteger(id) && id > 0) {
+                setRole.mutate({ userId: id, makeAdmin: true });
+              }
+            }}
+          >
+            {setRole.isPending ? "جارٍ التحديث…" : "ترقية إلى مشرف"}
+          </button>
+        </div>
+        {statusMessage ? <p className="mt-3 text-xs font-bold text-[#2F6B4F]">{statusMessage}</p> : null}
+        {errorMessage ? <p className="mt-3 text-xs font-bold text-red-700">{errorMessage}</p> : null}
+      </AdminCard>
+
+      <AdminCard>
+        <SectionTitle title="المشرفون الحاليون" />
         {admins.length ? (
           <AdminTable
-            headers={["الاسم", "البريد", "الدور"]}
-            rows={admins.map((user) => [user.name || "—", user.email || "—", "مشرف"])}
+            headers={["الاسم", "البريد", "الدور", "إجراء"]}
+            rows={admins.map((user) => [
+              user.name || "—",
+              user.email || "—",
+              "مشرف",
+              <button
+                key={user.id}
+                type="button"
+                disabled={setRole.isPending}
+                onClick={() => setRole.mutate({ userId: user.id, makeAdmin: false })}
+                className="rounded-lg border border-[#A33B45]/40 px-3 py-1.5 text-xs font-bold text-[#A33B45] transition hover:bg-[#A33B45]/10 disabled:opacity-50"
+              >
+                سحب الصلاحية
+              </button>,
+            ])}
           />
         ) : <EmptyState title="لا مشرفون ظاهرون في هذه الجلسة" text="بعد تسجيل سوبر أدمن ستظهر الأسماء هنا." />}
       </AdminCard>

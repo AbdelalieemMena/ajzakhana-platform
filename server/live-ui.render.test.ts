@@ -894,7 +894,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       business: {
         telegram: { status: { invalidate: vi.fn() } },
-        admin: { overview: { invalidate: vi.fn() } },
+        admin: { overview: { invalidate: vi.fn() }, users: { invalidate: vi.fn() } },
         checkout: { mine: { invalidate: vi.fn() } },
         organization: { mine: { invalidate: vi.fn() } },
       },

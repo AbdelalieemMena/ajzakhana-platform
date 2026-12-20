@@ -330,6 +330,46 @@ export function roomSessionCompletedMessage(input: {
   };
 }
 
+export function roomSessionScheduledMessage(input: {
+  roomTitle: string;
+  scheduledAt: Date;
+  roomId: number;
+  appUrl: string;
+}): TelegramMessage {
+  const formatted = new Intl.DateTimeFormat("ar-EG", {
+    timeZone: "Africa/Cairo",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(input.scheduledAt);
+  return {
+    text: [
+      `📅 *موعد جلسة جديدة في ${escapeMarkdown(input.roomTitle)}*`,
+      "",
+      `⏰ ${escapeMarkdown(formatted)} (بتوقيت القاهرة)`,
+      "",
+      "_جهّز هدفك واستعد نبدأ سوا!_",
+    ].join("\n"),
+    buttons: [[{ text: "📚 افتح الغرفة", url: `${input.appUrl}/rooms/${input.roomId}` }]],
+  };
+}
+
+export function roomSessionCancelledMessage(input: {
+  roomTitle: string;
+  roomId: number;
+  appUrl: string;
+}): TelegramMessage {
+  return {
+    text: [
+      `ℹ️ *تم إلغاء الجلسة القادمة في ${escapeMarkdown(input.roomTitle)}*`,
+      "هيتحدد موعد جديد قريب داخل الغرفة.",
+    ].join("\n"),
+    buttons: [[{ text: "📚 افتح الغرفة", url: `${input.appUrl}/rooms/${input.roomId}` }]],
+  };
+}
+
 export function meMessage(input: { name: string | null; streak: number; appUrl: string }): TelegramMessage {
   return {
     text: [
