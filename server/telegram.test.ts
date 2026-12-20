@@ -16,6 +16,7 @@ import {
   meMessage,
   parseCommand,
   previousDateKey,
+  resolveTelegramTarget,
   roomLinkedMessage,
   roomSessionCompletedMessage,
   secretMatches,
@@ -279,5 +280,75 @@ describe("weekly report (feature 8)", () => {
   it("falls back to a warm address when there is no name", () => {
     const message = weeklyReportMessage({ stats: { ...base, name: null }, appUrl: APP });
     expect(message!.text).toContain("يا بطل");
+  });
+});
+
+describe("telegram delivery mode switcher", () => {
+  it("never sends over Telegram when mode is in_app", () => {
+    expect(
+      resolveTelegramTarget({
+        mode: "in_app",
+        personalChatId: "123",
+        roomApproval: "approved",
+        roomChatId: "-100999",
+      })
+    ).toEqual({ channel: "in_app", chatId: null });
+  });
+
+  it("routes to personal DM when mode is bot", () => {
+    expect(
+      resolveTelegramTarget({
+        mode: "bot",
+        personalChatId: "123",
+        roomApproval: "none",
+        roomChatId: null,
+      })
+    ).toEqual({ channel: "bot", chatId: "123" });
+    expect(
+      resolveTelegramTarget({
+        mode: "bot",
+        personalChatId: null,
+        roomApproval: "none",
+        roomChatId: null,
+      })
+    ).toEqual({ channel: "in_app", chatId: null });
+  });
+
+  it("routes to room group only when leader approved and group is linked", () => {
+    expect(
+      resolveTelegramTarget({
+        mode: "room",
+        personalChatId: "123",
+        roomApproval: "pending",
+        roomChatId: "-100999",
+      })
+    ).toEqual({ channel: "in_app", chatId: null });
+
+    expect(
+      resolveTelegramTarget({
+        mode: "room",
+        personalChatId: "123",
+        roomApproval: "rejected",
+        roomChatId: "-100999",
+      })
+    ).toEqual({ channel: "in_app", chatId: null });
+
+    expect(
+      resolveTelegramTarget({
+        mode: "room",
+        personalChatId: "123",
+        roomApproval: "approved",
+        roomChatId: null,
+      })
+    ).toEqual({ channel: "in_app", chatId: null });
+
+    expect(
+      resolveTelegramTarget({
+        mode: "room",
+        personalChatId: "123",
+        roomApproval: "approved",
+        roomChatId: "-100999",
+      })
+    ).toEqual({ channel: "room", chatId: "-100999" });
   });
 });

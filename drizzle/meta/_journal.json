@@ -120,6 +120,13 @@
       "when": 1789750643133,
       "tag": "0016_room_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1789750643134,
+      "tag": "0017_telegram_delivery_mode",
+      "breakpoints": true
     }
   ]
 }

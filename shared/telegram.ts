@@ -360,3 +360,36 @@ export const TELEGRAM_BOT_COMMANDS = [
   { command: "linkroom", description: "ربط جروب الغرفة بأجزخانة" },
   { command: "unlinkroom", description: "فك ربط جروب الغرفة" },
 ] as const;
+
+// ---------------------------------------------------------------------------
+// Per-user delivery mode switcher (in_app / bot / room)
+// ---------------------------------------------------------------------------
+
+export type TelegramDeliveryMode = "in_app" | "bot" | "room";
+export type TelegramRoomApproval = "none" | "pending" | "approved" | "rejected";
+
+/**
+ * Decides where a user's Telegram notifications are actually delivered.
+ *
+ * - `in_app`: never sends over Telegram (stays inside Ajzakhana's bell).
+ * - `bot`: sends privately to the user's linked Telegram DM.
+ * - `room`: sends to the selected room's linked Telegram group ONLY once the
+ *   room owner/leader has approved the request; while pending/rejected or if
+ *   the room has no linked group, nothing leaks out.
+ */
+export function resolveTelegramTarget(input: {
+  mode: TelegramDeliveryMode;
+  personalChatId: string | null;
+  roomApproval: TelegramRoomApproval;
+  roomChatId: string | null;
+}): { channel: "in_app" | "bot" | "room"; chatId: string | null } {
+  if (input.mode === "in_app") return { channel: "in_app", chatId: null };
+  if (input.mode === "room") {
+    if (input.roomApproval === "approved" && input.roomChatId) {
+      return { channel: "room", chatId: input.roomChatId };
+    }
+    return { channel: "in_app", chatId: null };
+  }
+  if (input.personalChatId) return { channel: "bot", chatId: input.personalChatId };
+  return { channel: "in_app", chatId: null };
+}

@@ -123,6 +123,12 @@ export const studyRoomDiscoverableInput = z.object({
   isDiscoverable: z.boolean(),
 });
 
+export const roomTelegramRequestDecisionInput = z.object({
+  roomId: z.number().int().positive(),
+  targetUserId: z.number().int().positive(),
+  approve: z.boolean(),
+});
+
 export const studyRoomGoalInput = z.object({
   roomId: z.number().int().positive(),
   title: z.string().trim().min(2).max(220),

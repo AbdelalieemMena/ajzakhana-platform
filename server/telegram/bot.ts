@@ -27,6 +27,7 @@ import {
   linkPromptMessage,
   meMessage,
   parseCommand,
+  resolveTelegramTarget,
   roomLinkedMessage,
   streakFromActiveDays,
   TELEGRAM_LINK_TOKEN_TTL_MS,
@@ -34,7 +35,9 @@ import {
   weeklyLeaderboardMessage,
   weeklyReportMessage,
   type LeaderboardEntry,
+  type TelegramDeliveryMode,
   type TelegramMessage,
+  type TelegramRoomApproval,
   type WeeklyStats,
 } from "../../shared/telegram.js";
 import { appUrl, sendMessage, telegramGroupChatId } from "./api.js";
@@ -252,19 +255,132 @@ export async function notifyRoomTelegram(roomId: number, message: TelegramMessag
 
 export async function getTelegramStatus(userId: number) {
   const db = await getDb();
-  if (!db) return { linked: false, linkedAt: null as Date | null, dailyMessage: true, weeklyReport: true };
-  const row = (await db.select({
-    telegramUserId: users.telegramUserId,
-    telegramLinkedAt: users.telegramLinkedAt,
-    dailyMessageEnabled: users.dailyMessageEnabled,
-    weeklyReportEnabled: users.weeklyReportEnabled,
-  }).from(users).where(eq(users.id, userId)).limit(1))[0];
+  if (!db) {
+    return {
+      linked: false,
+      linkedAt: null as Date | null,
+      dailyMessage: true,
+      weeklyReport: true,
+      deliveryMode: "bot" as TelegramDeliveryMode,
+      targetRoomId: null as number | null,
+      targetRoomTitle: null as string | null,
+      roomApproval: "none" as TelegramRoomApproval,
+      rooms: [] as Array<{ id: number; title: string; role: string; telegramLinked: boolean }>,
+    };
+  }
+  const [row, memberships] = await Promise.all([
+    db.select({
+      telegramUserId: users.telegramUserId,
+      telegramLinkedAt: users.telegramLinkedAt,
+      dailyMessageEnabled: users.dailyMessageEnabled,
+      weeklyReportEnabled: users.weeklyReportEnabled,
+      telegramDeliveryMode: users.telegramDeliveryMode,
+      telegramTargetRoomId: users.telegramTargetRoomId,
+      telegramRoomApproval: users.telegramRoomApproval,
+    }).from(users).where(eq(users.id, userId)).limit(1).then((r) => r[0]),
+    db.select({
+      id: studyRooms.id,
+      title: studyRooms.title,
+      role: studyRoomMembers.role,
+      telegramChatId: studyRooms.telegramChatId,
+    })
+      .from(studyRoomMembers)
+      .innerJoin(studyRooms, eq(studyRoomMembers.roomId, studyRooms.id))
+      .where(eq(studyRoomMembers.userId, userId)),
+  ]);
+  const targetRoomId = row?.telegramTargetRoomId ?? null;
+  const targetRoomTitle = targetRoomId
+    ? memberships.find((room) => room.id === targetRoomId)?.title ?? null
+    : null;
   return {
     linked: Boolean(row?.telegramUserId),
     linkedAt: row?.telegramLinkedAt ?? null,
     dailyMessage: row?.dailyMessageEnabled ?? true,
     weeklyReport: row?.weeklyReportEnabled ?? true,
+    deliveryMode: (row?.telegramDeliveryMode ?? "bot") as TelegramDeliveryMode,
+    targetRoomId,
+    targetRoomTitle,
+    roomApproval: (row?.telegramRoomApproval ?? "none") as TelegramRoomApproval,
+    rooms: memberships.map((room) => ({
+      id: room.id,
+      title: room.title,
+      role: room.role,
+      telegramLinked: Boolean(room.telegramChatId),
+    })),
   };
+}
+
+export async function setTelegramDeliveryMode(input: {
+  userId: number;
+  mode: TelegramDeliveryMode;
+  roomId?: number | null;
+}) {
+  const db = await requireDb();
+  if (input.mode !== "room") {
+    await db.update(users).set({
+      telegramDeliveryMode: input.mode,
+      telegramTargetRoomId: null,
+      telegramRoomApproval: "none",
+    }).where(eq(users.id, input.userId));
+    return { deliveryMode: input.mode, targetRoomId: null, roomApproval: "none" as TelegramRoomApproval };
+  }
+
+  if (!input.roomId) throw new Error("اختر الغرفة أولًا");
+  const membership = (await db.select({ role: studyRoomMembers.role })
+    .from(studyRoomMembers)
+    .where(and(eq(studyRoomMembers.userId, input.userId), eq(studyRoomMembers.roomId, input.roomId)))
+    .limit(1))[0];
+  if (!membership) throw new Error("لا يمكنك اختيار غرفة لست عضوًا فيها");
+
+  // Room owner/leader self-approves immediately; members wait for approval.
+  const isLeader = membership.role === "owner" || membership.role === "leader";
+  const nextApproval: TelegramRoomApproval = isLeader ? "approved" : "pending";
+
+  await db.update(users).set({
+    telegramDeliveryMode: "room",
+    telegramTargetRoomId: input.roomId,
+    telegramRoomApproval: nextApproval,
+  }).where(eq(users.id, input.userId));
+
+  return { deliveryMode: "room" as const, targetRoomId: input.roomId, roomApproval: nextApproval };
+}
+
+export async function listRoomTelegramRequests(userId: number, roomId: number) {
+  await assertRoomLeader(userId, roomId);
+  const db = await requireDb();
+  return db.select({
+    userId: users.id,
+    name: users.name,
+    status: users.telegramRoomApproval,
+  })
+    .from(users)
+    .where(and(
+      eq(users.telegramDeliveryMode, "room"),
+      eq(users.telegramTargetRoomId, roomId),
+      inArray(users.telegramRoomApproval, ["pending", "approved"])
+    ));
+}
+
+export async function decideRoomTelegramRequest(input: {
+  actorUserId: number;
+  roomId: number;
+  targetUserId: number;
+  approve: boolean;
+}) {
+  await assertRoomLeader(input.actorUserId, input.roomId);
+  const db = await requireDb();
+  const target = (await db.select({
+    id: users.id,
+    telegramTargetRoomId: users.telegramTargetRoomId,
+  }).from(users).where(eq(users.id, input.targetUserId)).limit(1))[0];
+  if (!target || target.telegramTargetRoomId !== input.roomId) {
+    throw new Error("لا يوجد طلب مرتبط بهذه الغرفة");
+  }
+  const nextStatus: TelegramRoomApproval = input.approve ? "approved" : "rejected";
+  await db.update(users)
+    .set({ telegramRoomApproval: nextStatus })
+    .where(eq(users.id, input.targetUserId));
+  return { userId: input.targetUserId, status: nextStatus };
 }
 
 export async function setDailyMessageEnabled(userId: number, enabled: boolean) {
@@ -438,19 +554,52 @@ export async function sendDailyMessage() {
   const db = await requireDb();
   const message = dailyMessage({ dateKey: cairoDateKey(), appUrl: appUrl() });
 
-  const recipients = await db.select({ chatId: users.telegramUserId })
+  const recipients = await db.select({
+    name: users.name,
+    telegramUserId: users.telegramUserId,
+    mode: users.telegramDeliveryMode,
+    roomApproval: users.telegramRoomApproval,
+    targetRoomId: users.telegramTargetRoomId,
+  })
     .from(users)
-    .where(and(isNotNull(users.telegramUserId), eq(users.dailyMessageEnabled, true)));
+    .where(eq(users.dailyMessageEnabled, true));
+
+  const targetRoomIds = Array.from(new Set(
+    recipients
+      .filter((r) => r.mode === "room" && r.roomApproval === "approved" && r.targetRoomId)
+      .map((r) => r.targetRoomId!)
+  ));
+  const roomChatMap = new Map<number, string>();
+  if (targetRoomIds.length) {
+    const rooms = await db.select({ id: studyRooms.id, chatId: studyRooms.telegramChatId })
+      .from(studyRooms).where(inArray(studyRooms.id, targetRoomIds));
+    for (const room of rooms) {
+      if (room.chatId) roomChatMap.set(room.id, room.chatId);
+    }
+  }
 
   let sent = 0;
   let skipped = 0;
+  const sentRoomChats = new Set<string>();
   for (const recipient of recipients) {
-    if (!recipient.chatId) { skipped += 1; continue; }
+    const roomChatId = recipient.targetRoomId ? roomChatMap.get(recipient.targetRoomId) ?? null : null;
+    const target = resolveTelegramTarget({
+      mode: (recipient.mode ?? "bot") as TelegramDeliveryMode,
+      personalChatId: recipient.telegramUserId,
+      roomApproval: (recipient.roomApproval ?? "none") as TelegramRoomApproval,
+      roomChatId,
+    });
+    if (!target.chatId) { skipped += 1; continue; }
+    // Avoid sending the same generic morning greeting repeatedly into one room group.
+    if (target.channel === "room") {
+      if (sentRoomChats.has(target.chatId)) continue;
+      sentRoomChats.add(target.chatId);
+    }
     try {
-      await sendMessage({ chatId: recipient.chatId, text: message.text, buttons: message.buttons });
+      await sendMessage({ chatId: target.chatId, text: message.text, buttons: message.buttons });
       sent += 1;
     } catch (error) {
-      console.error("[Telegram] daily DM failed for a recipient", error);
+      console.error("[Telegram] daily message failed for a recipient", error);
       skipped += 1;
     }
   }

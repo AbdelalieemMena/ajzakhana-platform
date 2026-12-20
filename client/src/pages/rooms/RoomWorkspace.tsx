@@ -30,6 +30,22 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
   const [labelsDraft, setLabelsDraft] = useState<string | null>(null);
   const [roomTelegramLink, setRoomTelegramLink] = useState<{ url: string; command: string } | null>(null);
   const roomTelegram = trpc.product.rooms.telegramStatus.useQuery({ roomId: room.id });
+  const canEditLabels = room.myRole === "owner" || room.myRole === "leader";
+  const telegramRequests = trpc.product.rooms.telegramRequests.useQuery(
+    { roomId: room.id },
+    { enabled: canEditLabels }
+  );
+  const decideTelegramRequest = trpc.product.rooms.decideTelegramRequest.useMutation({
+    onSuccess: (result) => {
+      toast.success(
+        result.status === "approved"
+          ? "تمت الموافقة على إرسال رسائل العضو لجروب الغرفة"
+          : "تم رفض الطلب"
+      );
+      void telegramRequests.refetch();
+    },
+    onError: (error) => toast.error(error.message),
+  });
   const createRoomTelegramLink = trpc.product.rooms.createTelegramLink.useMutation({
     onSuccess: (data) => {
       setRoomTelegramLink({ url: data.url, command: data.command });
@@ -94,7 +110,6 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
     },
     onError: (error) => toast.error(error.message),
   });
-  const canEditLabels = room.myRole === "owner" || room.myRole === "leader";
   const start = trpc.product.rooms.startSession.useMutation({ onSuccess: () => { toast.success("بدأ المؤقت للجميع"); refresh(); }, onError: (error) => toast.error(error.message) });
   const resume = trpc.product.rooms.resumeSession.useMutation({ onSuccess: () => { toast.success("استؤنف المؤقت للجميع"); refresh(); }, onError: (error) => toast.error(error.message) });
   const pause = trpc.product.rooms.pauseSession.useMutation({ onSuccess: () => { toast.success("تم إيقاف المؤقت مؤقتًا"); refresh(); }, onError: (error) => toast.error(error.message) });
@@ -256,6 +271,47 @@ export function RoomWorkspace({ room }: { room: RoomSummary }) {
               <code className="block break-all rounded-lg bg-[#ead9dd]/70 px-2 py-1 text-[11px] dark:bg-black/20" dir="ltr">
                 {roomTelegramLink.command}
               </code>
+            </div>
+          ) : null}
+          {(telegramRequests.data?.length ?? 0) > 0 ? (
+            <div className="mt-3 space-y-2 border-t border-[#371931]/10 pt-3 dark:border-white/10">
+              <p className="text-[11px] font-bold text-[#5b334f] dark:text-[#fff3e5]">
+                طلبات الأعضاء لتوجيه رسائلهم لجروب الغرفة
+              </p>
+              {telegramRequests.data?.map((req) => (
+                <div
+                  key={req.userId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/75 px-3 py-2 text-xs dark:bg-white/10"
+                >
+                  <div>
+                    <span className="font-bold text-[#371931] dark:text-[#fff3e5]">{req.name?.trim() || "طالب"}</span>
+                    <span className="mr-2 text-[11px] text-[#705466] dark:text-[#ead9dd]">
+                      {req.status === "pending" ? "بانتظار الموافقة" : "معتمد"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {req.status === "pending" ? (
+                      <Button
+                        size="sm"
+                        disabled={decideTelegramRequest.isPending}
+                        onClick={() => decideTelegramRequest.mutate({ roomId: room.id, targetUserId: req.userId, approve: true })}
+                        className="h-7 bg-ajzakhana-teal px-2.5 text-[11px] text-white"
+                      >
+                        موافقة
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={decideTelegramRequest.isPending}
+                      onClick={() => decideTelegramRequest.mutate({ roomId: room.id, targetUserId: req.userId, approve: false })}
+                      className="h-7 border-[#A33B45]/40 px-2.5 text-[11px] text-[#A33B45]"
+                    >
+                      {req.status === "pending" ? "رفض" : "إيقاف"}
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </div>
           ) : null}
         </div>

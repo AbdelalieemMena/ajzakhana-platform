@@ -49,7 +49,7 @@ import {
 } from "./product.validation.js";
 import { loadOperatorMetrics } from "./metrics.js";
 import { randomBytes } from "node:crypto";
-import { createLinkToken, getTelegramStatus, setDailyMessageEnabled, setWeeklyReportEnabled, unlinkTelegram } from "./telegram/bot.js";
+import { createLinkToken, getTelegramStatus, setDailyMessageEnabled, setTelegramDeliveryMode, setWeeklyReportEnabled, unlinkTelegram } from "./telegram/bot.js";
 import { TELEGRAM_LINK_TOKEN_BYTES, telegramDeepLink } from "../shared/telegram.js";
 import {
   getActivityLog,
@@ -173,6 +173,18 @@ export const businessRouter = router({
         asTrpc(error);
       }
     }),
+    setDeliveryMode: protectedProcedure
+      .input(z.object({
+        mode: z.enum(["in_app", "bot", "room"]),
+        roomId: z.number().int().positive().nullable().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await setTelegramDeliveryMode({ userId: ctx.user.id, mode: input.mode, roomId: input.roomId ?? null });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
     setDailyMessage: protectedProcedure
       .input(z.object({ enabled: z.boolean() }))
       .mutation(async ({ ctx, input }) => {

@@ -410,6 +410,8 @@ vi.mock("@/lib/trpc", () => ({
         telegramStatus: { useQuery: () => ({ data: { linked: false, linkedAt: null }, isLoading: false, refetch: vi.fn() }) },
         createTelegramLink: { useMutation: () => mutation },
         unlinkTelegram: { useMutation: () => mutation },
+        telegramRequests: { useQuery: () => ({ data: [], isLoading: false, refetch: vi.fn() }) },
+        decideTelegramRequest: { useMutation: () => mutation },
 
         // Feature 7: shared room resources.
         resources: {
@@ -675,9 +677,25 @@ vi.mock("@/lib/trpc", () => ({
       // what matters here is that the card mounts without throwing.
       telegram: {
         status: {
-          useQuery: () => ({ data: { linked: false, linkedAt: null, dailyMessage: true, weeklyReport: true }, isLoading: false, isError: false, refetch: vi.fn() }),
+          useQuery: () => ({
+            data: {
+              linked: false,
+              linkedAt: null,
+              dailyMessage: true,
+              weeklyReport: true,
+              deliveryMode: "bot",
+              targetRoomId: null,
+              targetRoomTitle: null,
+              roomApproval: "none",
+              rooms: [],
+            },
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+          }),
         },
         createLink: { useMutation: () => mutation },
+        setDeliveryMode: { useMutation: () => mutation },
         setDailyMessage: { useMutation: () => mutation },
         setWeeklyReport: { useMutation: () => mutation },
         unlink: { useMutation: () => mutation },

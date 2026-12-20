@@ -38,6 +38,10 @@ export const users = pgTable("users", {
   dailyMessageEnabled: boolean("dailyMessageEnabled").default(true).notNull(),
   /** Feature 8: the weekly report, delivered over Telegram rather than mail. */
   weeklyReportEnabled: boolean("weeklyReportEnabled").default(true).notNull(),
+  /** Where Telegram notifications go: in_app (no Telegram), bot (private DM), or room (leader-approved room group). */
+  telegramDeliveryMode: varchar("telegramDeliveryMode", { length: 12 }).$type<"in_app" | "bot" | "room">().default("bot").notNull(),
+  telegramTargetRoomId: integer("telegramTargetRoomId"),
+  telegramRoomApproval: varchar("telegramRoomApproval", { length: 12 }).$type<"none" | "pending" | "approved" | "rejected">().default("none").notNull(),
 }, (table) => [
   index("users_createdAt_idx").on(table.createdAt),
   index("users_lastSignedIn_idx").on(table.lastSignedIn),

@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import {
   createRoomLinkToken,
+  decideRoomTelegramRequest,
   getRoomTelegramStatus,
+  listRoomTelegramRequests,
   notifyRoomTelegram,
   unlinkRoomTelegram,
 } from "./telegram/bot.js";
@@ -121,6 +123,7 @@ import {
   subjectDetailInput,
   studyRoomLabelsInput,
   studyRoomDiscoverableInput,
+  roomTelegramRequestDecisionInput,
   studyRoomLeaderInput,
   studyRoomSessionNotesInput,
   studyRoomBoardPageInput,
@@ -405,6 +408,19 @@ export const productRouter = router({
     unlinkTelegram: requireRoomAccess
       .input(studyRoomIdInput)
       .mutation(({ ctx, input }) => unlinkRoomTelegram(ctx.user.id, input.roomId)),
+    telegramRequests: requireRoomAccess
+      .input(studyRoomIdInput)
+      .query(({ ctx, input }) => listRoomTelegramRequests(ctx.user.id, input.roomId)),
+    decideTelegramRequest: requireRoomAccess
+      .input(roomTelegramRequestDecisionInput)
+      .mutation(({ ctx, input }) =>
+        decideRoomTelegramRequest({
+          actorUserId: ctx.user.id,
+          roomId: input.roomId,
+          targetUserId: input.targetUserId,
+          approve: input.approve,
+        })
+      ),
     setLeader: requireRoomAccess
       .input(studyRoomLeaderInput)
       .mutation(({ ctx, input }) =>

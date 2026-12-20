@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
 import { parse as parseCookie } from "cookie";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { COOKIE_NAME } from "../shared/const.js";
 import {
   evaluateDueReminders,
   formatTelegramReminderMessage,
   type PrayerTimingEntry,
 } from "../shared/reminders.js";
-import { notificationPreferences, users } from "../drizzle/schema.js";
+import { notificationPreferences, studyRooms, users } from "../drizzle/schema.js";
 import {
   createAcademicReminderEvents,
   createReminderEvent,
@@ -18,7 +18,13 @@ import {
 } from "./db.js";
 import { getPrayerTimesByCity } from "./prayer.js";
 import { appUrl, sendMessage, telegramBotToken, telegramWebhookSecret } from "./telegram/api.js";
-import { secretMatches, TELEGRAM_SECRET_HEADER } from "../shared/telegram.js";
+import {
+  resolveTelegramTarget,
+  secretMatches,
+  TELEGRAM_SECRET_HEADER,
+  type TelegramDeliveryMode,
+  type TelegramRoomApproval,
+} from "../shared/telegram.js";
 
 export type ReminderDispatchResult = {
   ok: true;
@@ -117,10 +123,32 @@ export async function processDueReminders(options?: {
   const rows = await db
     .select({
       preference: notificationPreferences,
+      userName: users.name,
       telegramUserId: users.telegramUserId,
+      deliveryMode: users.telegramDeliveryMode,
+      targetRoomId: users.telegramTargetRoomId,
+      roomApproval: users.telegramRoomApproval,
     })
     .from(notificationPreferences)
     .innerJoin(users, eq(notificationPreferences.userId, users.id));
+
+  const targetRoomIds = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.deliveryMode === "room" && r.roomApproval === "approved" && r.targetRoomId)
+        .map((r) => r.targetRoomId!)
+    )
+  );
+  const roomChatMap = new Map<number, string>();
+  if (targetRoomIds.length) {
+    const rooms = await db
+      .select({ id: studyRooms.id, chatId: studyRooms.telegramChatId })
+      .from(studyRooms)
+      .where(inArray(studyRooms.id, targetRoomIds));
+    for (const room of rooms) {
+      if (room.chatId) roomChatMap.set(room.id, room.chatId);
+    }
+  }
 
   const prayerCache = new Map<string, PrayerTimingEntry[] | null>();
   let created = 0;
@@ -129,16 +157,18 @@ export async function processDueReminders(options?: {
 
   const deliverTelegram = async (
     chatId: string | null,
-    event: { kind: string; title: string; content: string }
+    event: { kind: string; title: string; content: string },
+    labelForGroup?: string | null
   ) => {
     if (!chatId || !botReady) {
       telegramSkipped += 1;
       return;
     }
     try {
+      const title = labelForGroup ? `${event.title} (${labelForGroup})` : event.title;
       const msg = formatTelegramReminderMessage({
         kind: event.kind,
-        title: event.title,
+        title,
         content: event.content,
         appUrl: url,
       });
@@ -151,7 +181,16 @@ export async function processDueReminders(options?: {
     }
   };
 
-  for (const { preference, telegramUserId } of rows) {
+  for (const { preference, userName, telegramUserId, deliveryMode, targetRoomId, roomApproval } of rows) {
+    const targetRoomChatId = targetRoomId ? roomChatMap.get(targetRoomId) ?? null : null;
+    const routed = resolveTelegramTarget({
+      mode: (deliveryMode ?? "bot") as TelegramDeliveryMode,
+      personalChatId: telegramUserId,
+      roomApproval: (roomApproval ?? "none") as TelegramRoomApproval,
+      roomChatId: targetRoomChatId,
+    });
+    const firstName = userName?.trim().split(/\s+/)[0] || null;
+    const groupLabel = routed.channel === "room" ? firstName : null;
     try {
       let prayerTimings: PrayerTimingEntry[] | null = null;
       if (
@@ -195,7 +234,7 @@ export async function processDueReminders(options?: {
           });
           if (!inserted) continue;
           created += 1;
-          await deliverTelegram(telegramUserId, candidate);
+          await deliverTelegram(routed.chatId, candidate, groupLabel);
         }
       }
 
@@ -207,13 +246,14 @@ export async function processDueReminders(options?: {
       });
       created += academic.created;
       for (const event of academic.events) {
-        // Room-scoped alerts go to the room's own Telegram group when linked,
-        // falling back to the student's personal DM if the room has none.
-        const targetChatId =
-          event.kind === "capstone_overdue" && event.roomTelegramChatId
-            ? event.roomTelegramChatId
-            : telegramUserId;
-        await deliverTelegram(targetChatId, event);
+        // Room-scoped alerts go to the room's own Telegram group when linked;
+        // personal exam reminders follow the student's chosen delivery mode.
+        const useRoomAlertGroup =
+          event.kind === "capstone_overdue" && Boolean(event.roomTelegramChatId);
+        const targetChatId = useRoomAlertGroup
+          ? event.roomTelegramChatId ?? null
+          : routed.chatId;
+        await deliverTelegram(targetChatId, event, useRoomAlertGroup ? null : groupLabel);
       }
     } catch (error) {
       console.error(`[Reminders] Processing failed for user ${preference.userId}`, error);
