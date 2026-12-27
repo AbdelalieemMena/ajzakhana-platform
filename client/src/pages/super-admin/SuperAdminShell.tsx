@@ -61,7 +61,7 @@ export default function SuperAdminShell({
           <BrandWordmark imageClassName="h-9 w-40 brightness-0 invert" />
           <p className="mt-3 text-[11px] font-bold tracking-wide text-[#9b7b3d]">مركز تحكم سوبر أدمن</p>
         </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="admin-sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4">
           <div>
             <p className="mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-[#9b7b3d]">التشغيل</p>
             <div className="space-y-0.5">

@@ -1047,9 +1047,10 @@ describe("live product UI for an authenticated learner", () => {
       fs.readFile(new URL("../client/src/index.css", import.meta.url), "utf8")
     );
     expect(css).toContain('font-family: "SF Saladin"');
+    expect(css).toContain('font-family: "Uber Move AR"');
     expect(css).toContain('font-family: "The Year of The Camel"');
     expect(css).toContain('--font-saladin: "SF Saladin"');
-    expect(css).toContain('--font-nizar: "The Year of The Camel"');
+    expect(css).toContain('--font-nizar: "Uber Move AR"');
     expect(css).toContain('--font-display: "SF Saladin"');
 
     // Small headings (h3 and below) use IBM Plex Sans Arabic; the large tier
@@ -1057,7 +1058,7 @@ describe("live product UI for an authenticated learner", () => {
     expect(css).toContain('font-family: "IBM Plex Sans Arabic"');
     expect(css).toContain('--font-plex: "IBM Plex Sans Arabic"');
     expect(css).toMatch(/h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-family:\s*var\(--font-plex\);/);
-    expect(css).toContain('--font-reading: "The Year of The Camel"');
+    expect(css).toContain('--font-reading: "Uber Move AR"');
     // Fully replaced: no stack may still name the old face.
     expect(css).not.toContain('"SF Nizar"');
 
@@ -1072,8 +1073,8 @@ describe("live product UI for an authenticated learner", () => {
     );
 
     // RTL: neither new face may carry a unicode-range, which would clip Arabic.
-    const faces = css.match(/@font-face\s*\{[^}]*(?:SF Saladin|The Year of The Camel|IBM Plex Sans Arabic)[^}]*\}/g) ?? [];
-    expect(faces.length).toBeGreaterThanOrEqual(3);
+    const faces = css.match(/@font-face\s*\{[^}]*(?:SF Saladin|Uber Move AR|The Year of The Camel|IBM Plex Sans Arabic)[^}]*\}/g) ?? [];
+    expect(faces.length).toBeGreaterThanOrEqual(4);
     for (const block of faces) expect(block).not.toContain("unicode-range");
   });
 

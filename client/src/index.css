@@ -79,6 +79,14 @@
  * design, which would smear the letterforms.
  */
 @font-face {
+  font-family: "Uber Move AR";
+  src: url("/fonts/UberMoveAR-Medium.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "The Year of The Camel";
   src:
     url("/fonts/alfont_com_TheYearofTheCamel-Bold.woff2") format("woff2"),
@@ -114,11 +122,11 @@
      `font-saladin`, --color-ajzakhana-teal gives `bg-ajzakhana-teal`,
      `text-ajzakhana-teal`, `border-ajzakhana-teal` and so on. */
   --font-saladin: "SF Saladin", "Ajzakhana Zain", ui-serif, serif;
-  --font-nizar: "The Year of The Camel", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
-  --font-plex: "IBM Plex Sans Arabic", "The Year of The Camel", ui-sans-serif, sans-serif;
+  --font-nizar: "Uber Move AR", "The Year of The Camel", "Ajzakhana Lyon", ui-sans-serif, sans-serif;
+  --font-plex: "IBM Plex Sans Arabic", "Uber Move AR", "The Year of The Camel", ui-sans-serif, sans-serif;
   --font-display: "SF Saladin", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-arabic: "The Year of The Camel", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
-  --font-reading: "The Year of The Camel", "Ajzakhana Lyon", sans-serif;
+  --font-arabic: "Uber Move AR", "The Year of The Camel", "Ajzakhana Zain", "Ajzakhana Lyon", sans-serif;
+  --font-reading: "Uber Move AR", "The Year of The Camel", "Ajzakhana Lyon", sans-serif;
   /* Study-room identity. Not part of the brand plum: teal marks room context
      only (FR-ROM surfaces), never the app chrome. */
   --color-ajzakhana-teal: #1d6b62;
@@ -2981,4 +2989,23 @@ html.dark .app-backdrop {
 }
 .app-backdrop .arc-band__edge--bottom {
   bottom: -1px;
+}
+
+/* Subtle dark scrollbar matching the plum operator sidebar. */
+.admin-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(234, 217, 221, 0.25) transparent;
+}
+.admin-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(234, 217, 221, 0.24);
+  border-radius: 9999px;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(234, 217, 221, 0.42);
 }
