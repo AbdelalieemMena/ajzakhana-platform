@@ -44,10 +44,81 @@ export default function SuperAdminSections({
 
 function UsersSection({ users, query, onGrant }: { users: SuperAdminSectionsProps["liveUsers"]; query: string; onGrant: (id: number) => void }) {
   const [page, setPage] = useState(1);
+  const [resetResult, setResetResult] = useState<{ resetUrl: string; expiresAt: Date | string; email: string | null; name: string | null } | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const issueReset = trpc.business.admin.issuePasswordResetLink.useMutation({
+    onSuccess: (data) => {
+      setResetError(null);
+      setCopied(false);
+      setResetResult({
+        resetUrl: data.resetUrl,
+        expiresAt: data.expiresAt,
+        email: data.user.email,
+        name: data.user.name,
+      });
+    },
+    onError: (error) => {
+      setResetResult(null);
+      setResetError(error.message || "تعذّر إنشاء رابط الاسترجاع الآن.");
+    },
+  });
+
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   const filtered = users.filter((user) => `${user.name ?? ""} ${user.email ?? ""}`.toLowerCase().includes(query.toLowerCase()));
   const slice = filtered.slice((page - 1) * 8, page * 8);
   return (
     <Page title="المستخدمون" sub="حسابات المنصة، آخر دخول، وحالة وصول الغرف.">
+      {resetError ? (
+        <div role="alert" className="rounded-2xl border border-[#A33B45]/25 bg-[#A33B45]/10 px-4 py-3 text-xs font-bold text-[#8a2f38]">
+          {resetError}
+        </div>
+      ) : null}
+
+      {resetResult ? (
+        <AdminCard>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-[#371931]">
+                رابط استرجاع مؤقت لـ {resetResult.name || resetResult.email || "المستخدم"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setResetResult(null)}
+                className="text-xs font-bold text-[#705466] hover:text-[#371931]"
+              >
+                إغلاق
+              </button>
+            </div>
+            <p className="text-xs leading-6 text-[#705466]">
+              صالح لمرة واحدة لمدة ١٥ دقيقة (مُسجَّل في سجل التدقيق). أرسله لصاحب الحساب فقط بعد التأكد من هويته.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                dir="ltr"
+                value={resetResult.resetUrl}
+                className={`${fieldClass} flex-1 min-w-[220px] font-mono text-xs`}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button type="button" onClick={() => void copyLink(resetResult.resetUrl)} className={primaryBtn}>
+                {copied ? "تم النسخ ✓" : "نسخ الرابط"}
+              </button>
+            </div>
+          </div>
+        </AdminCard>
+      ) : null}
+
       <AdminCard>
         <AdminTable
           headers={["المستخدم", "البريد", "آخر دخول", "الدور", "الوصول", "إجراء"]}
@@ -58,7 +129,17 @@ function UsersSection({ users, query, onGrant }: { users: SuperAdminSectionsProp
             new Date(user.lastSignedIn).toLocaleString("ar-EG"),
             user.role === "admin" ? "مشرف" : "طالب",
             user.access?.active ? <StatusBadge label={user.access.plan?.name || "منحة"} tone="success" /> : <StatusBadge label="بدون وصول" tone="neutral" />,
-            <button type="button" onClick={() => onGrant(user.id)} className="text-xs font-bold">منح وصول</button>,
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => onGrant(user.id)} className="text-xs font-bold text-[#371931] hover:underline">منح وصول</button>
+              <button
+                type="button"
+                disabled={issueReset.isPending}
+                onClick={() => issueReset.mutate({ userId: user.id })}
+                className="text-xs font-bold text-[#6b5027] hover:underline disabled:opacity-50"
+              >
+                رابط استرجاع
+              </button>
+            </div>,
           ])}
         />
         <Pager page={page} total={filtered.length} onPage={setPage} />

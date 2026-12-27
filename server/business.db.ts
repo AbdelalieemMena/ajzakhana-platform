@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import {
   academicProfiles,
@@ -7,10 +8,13 @@ import {
   businessPlans,
   organizationMembers,
   organizations,
+  passwordResetTokens,
   subscriptionOrders,
   userAccessGrants,
   users,
 } from "../drizzle/schema.js";
+import { PASSWORD_RESET_TTL_MS } from "../shared/authHelpers.js";
+import { appUrl } from "./telegram/api.js";
 import { getDb } from "./db.js";
 import { isRootAdmin } from "../shared/rootAdmin.js";
 import { buildSupportContact, DEFAULT_SUPPORT_CONTACT } from "../shared/support.js";
@@ -346,6 +350,71 @@ export async function setAdminRole(input: { actorUserId: number; targetUserId: n
     await writeAudit({ actorUserId: input.actorUserId, action: input.makeAdmin ? "promote_admin" : "revoke_admin", targetType: "user", targetId: target.id, metadata: { email: target.email, role: input.makeAdmin ? "admin" : "user" } }, tx);
   });
   return { success: true } as const;
+}
+
+/**
+ * Generates a single-use, 15-minute password reset link for a user who cannot
+ * receive one over Telegram (zero SMTP cost under NFR-CST-01). Only the
+ * SHA-256 hash is persisted, never the raw token, and the audit log records
+ * who issued it without ever storing the link itself.
+ */
+export async function issueOperatorPasswordResetLink(input: {
+  actorUserId: number;
+  actorEmail?: string | null;
+  targetUserId: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rawToken = randomBytes(24).toString("base64url");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TTL_MS);
+
+  const target = await db.transaction(async (tx) => {
+    const row = (
+      await tx
+        .select({ id: users.id, name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, input.targetUserId))
+        .limit(1)
+    )[0];
+    if (!row) throw new Error("المستخدم غير موجود");
+    // Defense against privilege escalation: a delegated admin must never mint
+    // a reset link for a root owner account.
+    if (isRootAdmin(row) && !isRootAdmin({ email: input.actorEmail })) {
+      throw new Error("لا يمكن إصدار رابط استرجاع لمالك أجزخانة إلا من المالك نفسه");
+    }
+
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: now })
+      .where(and(eq(passwordResetTokens.userId, row.id), isNull(passwordResetTokens.usedAt)));
+
+    await tx.insert(passwordResetTokens).values({
+      userId: row.id,
+      tokenHash,
+      expiresAt,
+    });
+
+    await writeAudit(
+      {
+        actorUserId: input.actorUserId,
+        action: "issue_password_reset",
+        targetType: "user",
+        targetId: row.id,
+        metadata: { email: row.email, expiresAt: expiresAt.toISOString() },
+      },
+      tx
+    );
+
+    return row;
+  });
+
+  return {
+    resetUrl: `${appUrl()}/login?reset=${encodeURIComponent(rawToken)}`,
+    expiresAt,
+    user: target,
+  };
 }
 
 export async function getUserAccessStatus(userId: number) {

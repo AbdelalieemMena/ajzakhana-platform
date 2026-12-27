@@ -1,9 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { hash } from "bcryptjs";
+import { afterEach, describe, expect, it } from "vitest";
 import { CMS_PAGES, getCmsDefault } from "../shared/cmsCatalog";
 import { mergeCmsPage, toPublicCmsPage } from "../shared/cmsMerge";
 import { verifyCmsPassword } from "./cms/cms.auth";
-import { cmsAdminEmail, LOCAL_CMS_PASSWORD } from "./cms/cms.constants";
+import { cmsAdminEmail } from "./cms/cms.constants";
 import { normalizeCmsViewPath, shouldRecordCmsView } from "./cms/cms.store";
+
+const ORIGINAL_CMS_PASSWORD = process.env.CMS_ADMIN_PASSWORD;
+const ORIGINAL_CMS_HASH = process.env.CMS_ADMIN_PASSWORD_HASH;
+const ORIGINAL_ROSTER = process.env.ROOT_ADMIN_EMAILS;
+
+afterEach(() => {
+  if (ORIGINAL_CMS_PASSWORD === undefined) delete process.env.CMS_ADMIN_PASSWORD;
+  else process.env.CMS_ADMIN_PASSWORD = ORIGINAL_CMS_PASSWORD;
+  if (ORIGINAL_CMS_HASH === undefined) delete process.env.CMS_ADMIN_PASSWORD_HASH;
+  else process.env.CMS_ADMIN_PASSWORD_HASH = ORIGINAL_CMS_HASH;
+  if (ORIGINAL_ROSTER === undefined) delete process.env.ROOT_ADMIN_EMAILS;
+  else process.env.ROOT_ADMIN_EMAILS = ORIGINAL_ROSTER;
+});
 
 describe("cms studio", () => {
   it("keeps the locked home marketing lines as defaults", () => {
@@ -22,13 +36,28 @@ describe("cms studio", () => {
     expect(CMS_PAGES.map(item => item.key)).toEqual(["home", "pricing", "rooms", "ajzakhantak", "notfound"]);
   });
 
-  it("accepts only the super admin email and studio password", async () => {
-    expect(await verifyCmsPassword(cmsAdminEmail(), LOCAL_CMS_PASSWORD)).toBe(true);
-    expect(await verifyCmsPassword("someone@example.com", LOCAL_CMS_PASSWORD)).toBe(false);
-    expect(await verifyCmsPassword(cmsAdminEmail(), "wrong")).toBe(false);
-    // A blank submission must not satisfy the gate when no roster is set.
-    expect(await verifyCmsPassword("", LOCAL_CMS_PASSWORD)).toBe(false);
-    expect(await verifyCmsPassword("   ", LOCAL_CMS_PASSWORD)).toBe(false);
+  it("accepts only the super admin email and configured env password or hash", async () => {
+    process.env.ROOT_ADMIN_EMAILS = "owner@example.com";
+    delete process.env.CMS_ADMIN_PASSWORD;
+    delete process.env.CMS_ADMIN_PASSWORD_HASH;
+
+    // Fails closed when no studio password env var is configured.
+    expect(await verifyCmsPassword("owner@example.com", "anything")).toBe(false);
+
+    // Works with plaintext env password (timing-safe).
+    process.env.CMS_ADMIN_PASSWORD = "env-test-password-123";
+    expect(await verifyCmsPassword("owner@example.com", "env-test-password-123")).toBe(true);
+    expect(await verifyCmsPassword("OWNER@example.com", "env-test-password-123")).toBe(true);
+    expect(await verifyCmsPassword("someone@example.com", "env-test-password-123")).toBe(false);
+    expect(await verifyCmsPassword("owner@example.com", "wrong")).toBe(false);
+    expect(await verifyCmsPassword("", "env-test-password-123")).toBe(false);
+    expect(await verifyCmsPassword("   ", "env-test-password-123")).toBe(false);
+
+    // Prefers bcrypt hash when configured.
+    delete process.env.CMS_ADMIN_PASSWORD;
+    process.env.CMS_ADMIN_PASSWORD_HASH = await hash("hashed-test-password-456", 4);
+    expect(await verifyCmsPassword("owner@example.com", "hashed-test-password-456")).toBe(true);
+    expect(await verifyCmsPassword("owner@example.com", "wrong")).toBe(false);
   });
 
   it("treats the app super admin session as a studio operator", async () => {

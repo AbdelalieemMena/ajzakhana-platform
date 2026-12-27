@@ -134,7 +134,7 @@ export default function AdminDashboard() {
   }
 
   if (!user) {
-    return <OperatorLogin />;
+    return <OperatorLogin surface="admin" />;
   }
 
   return (

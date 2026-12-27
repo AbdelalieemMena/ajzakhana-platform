@@ -24,6 +24,7 @@ import {
   saveBusinessPlan,
   getUserAccessStatus,
   isRootAdmin,
+  issueOperatorPasswordResetLink,
   setAdminRole,
   submitSubscriptionOrder,
   recordAdminAudit,
@@ -320,5 +321,18 @@ export const businessRouter = router({
           makeAdmin: input.makeAdmin,
         })
       ),
+    issuePasswordResetLink: adminProcedure
+      .input(z.object({ userId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await issueOperatorPasswordResetLink({
+            actorUserId: ctx.user.id,
+            actorEmail: ctx.user.email,
+            targetUserId: input.userId,
+          });
+        } catch (error) {
+          asTrpc(error);
+        }
+      }),
   }),
 });

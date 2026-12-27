@@ -21,6 +21,7 @@ export type AuditActionKey =
   | "update_discount"
   | "promote_admin"
   | "revoke_admin"
+  | "issue_password_reset"
   | "invite_org_member"
   | "save_payment_method"
   | "resolve_ticket"
@@ -40,6 +41,7 @@ const ACTION_LABELS: Record<string, string> = {
   update_discount: "عدّل كود خصم",
   promote_admin: "عيّن مشرفًا",
   revoke_admin: "سحب صلاحية مشرف",
+  issue_password_reset: "أنشأ رابط استرجاع كلمة مرور",
   invite_org_member: "دعا عضوًا لدائرة",
   save_payment_method: "حدّث وسيلة تحويل",
   resolve_ticket: "حلّ تذكرة دعم",

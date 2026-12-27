@@ -30,6 +30,7 @@ describe("audit action labels", () => {
       "create_plan", "update_plan",
       "create_discount", "update_discount",
       "promote_admin", "revoke_admin",
+      "issue_password_reset",
       "invite_org_member",
       "resolve_ticket", "update_ticket",
     ];

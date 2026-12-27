@@ -870,6 +870,7 @@ vi.mock("@/lib/trpc", () => ({
           }),
         },
         setAdminRole: { useMutation: () => mutation },
+        issuePasswordResetLink: { useMutation: () => mutation },
       },
     },
     useUtils: () => ({

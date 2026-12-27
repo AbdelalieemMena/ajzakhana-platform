@@ -7,7 +7,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { cmsApi } from "@/lib/cmsApi";
 import { canAccessAdmin } from "@shared/rootAdmin";
 import { brandLogos } from "@/lib/brandAssets";
-import { OperatorLoginCard } from "./super-admin/OperatorLogin";
+import OperatorLogin from "./super-admin/OperatorLogin";
 import SuperAdminShell from "./super-admin/SuperAdminShell";
 
 type StudioUser = { email: string; role: string };
@@ -49,7 +49,7 @@ export default function Studio() {
   }
 
   if (!isOperator) {
-    return <StudioLogin onReady={setCmsUser} />;
+    return <OperatorLogin surface="studio" onCmsReady={setCmsUser} />;
   }
 
   return (
@@ -69,66 +69,6 @@ export default function Studio() {
     >
       {pageKey ? <StudioEditor pageKey={pageKey} /> : <StudioOverview />}
     </SuperAdminShell>
-  );
-}
-
-function StudioLogin({ onReady }: { onReady: (user: StudioUser) => void }) {
-  // Not prefilled: the owner address is configuration on the server, and
-  // hardcoding it here would ship it in the public client bundle.
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [pending, setPending] = useState(false);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setPending(true);
-    void cmsApi
-      .login(email, password)
-      .then(onReady)
-      .catch(error => toast.error(error instanceof Error ? error.message : "تعذر الدخول"))
-      .finally(() => setPending(false));
-  };
-
-  return (
-    <div className="grid min-h-screen place-items-center bg-[#F6F3F5] px-4 py-10" dir="rtl">
-      <div className="w-full max-w-md space-y-4">
-        <OperatorLoginCard
-          title="سجّل دخول المشرف"
-          text="الاستوديو ولوحة التشغيل لنفس السوبر أدمن. ابدأ الدخول بحساب التشغيل، أو استخدم كلمة مرور الاستوديو إن كانت مضبوطة."
-        />
-        <form onSubmit={submit} className="rounded-2xl border border-[#371931]/10 bg-white p-6">
-          <p className="text-sm font-bold text-[#9b7b3d]">أو كلمة مرور الاستوديو</p>
-          <label className="mt-4 block text-sm font-bold text-[#371931]">
-            البريد
-            <input
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              type="email"
-              placeholder="بريد المشرف"
-              className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
-              autoComplete="username"
-            />
-          </label>
-          <label className="mt-4 block text-sm font-bold text-[#371931]">
-            كلمة المرور
-            <input
-              type="password"
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl bg-[#fff3e5] px-3 py-3 text-[#371931]"
-              autoComplete="current-password"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={pending}
-            className="mt-5 w-full rounded-xl bg-[#371931] py-3 text-sm font-bold text-white"
-          >
-            {pending ? "جارٍ الدخول…" : "ادخل الاستوديو"}
-          </button>
-        </form>
-      </div>
-    </div>
   );
 }
 

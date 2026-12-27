@@ -1,10 +1,10 @@
 import { compare } from "bcryptjs";
+import { timingSafeEqual } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "../_core/env.js";
 import { canAccessAdmin } from "../../shared/rootAdmin.js";
 import {
   cmsAdminEmail,
-  LOCAL_CMS_PASSWORD,
   cmsPasswordFromEnv,
   cmsPasswordHashFromEnv,
 } from "./cms.constants.js";
@@ -30,14 +30,23 @@ function secret() {
   return new TextEncoder().encode("ajzakhana-cms-local");
 }
 
+function safeEqualText(provided: string, expected: string) {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * Verifies standalone studio password login against environment configuration.
+ * Fails closed when ROOT_ADMIN_EMAILS or CMS_ADMIN_PASSWORD(_HASH) is unset —
+ * no password is ever hardcoded in source control.
+ */
 export async function verifyCmsPassword(email: string, password: string) {
   const owner = cmsAdminEmail();
-  // No roster configured means no password login, rather than a login that
-  // any blank email would satisfy.
-  if (!owner) return false;
+  if (!owner || !password) return false;
   if (email.trim().toLowerCase() !== owner) return false;
-  const fromEnv = cmsPasswordFromEnv();
-  if (fromEnv && password === fromEnv) return true;
+
   const hash = cmsPasswordHashFromEnv();
   if (hash) {
     try {
@@ -46,7 +55,12 @@ export async function verifyCmsPassword(email: string, password: string) {
       return false;
     }
   }
-  if (process.env.NODE_ENV !== "production" && password === LOCAL_CMS_PASSWORD) return true;
+
+  const fromEnv = cmsPasswordFromEnv();
+  if (fromEnv) {
+    return safeEqualText(password, fromEnv);
+  }
+
   return false;
 }
 
