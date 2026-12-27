@@ -1090,9 +1090,21 @@ type WeeklyWorshipRow = {
 type WeeklyFocusRow = { completedAt: Date; durationMinutes: number };
 
 function dateKeyInTimezone(value: Date, timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(value);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    if (values.year && values.month && values.day) {
+      return `${values.year}-${values.month}-${values.day}`;
+    }
+  } catch {
+    // Fall back to Africa/Cairo / UTC ISO if an unexpected timezone reaches DB.
+  }
+  return cairoDateKey(value);
 }
 
 function calculateCurrentStreak(activeDateKeys: Set<string>, anchorDate: string) {
@@ -1173,15 +1185,27 @@ export function calculateWeeklyAnalytics(input: {
   days: Array<{ dateKey: string; focusMinutes: number; worshipScore: number; prayerCount: number; wirdPages: number }>;
   restCounts: Map<string, number>;
 }) {
-  const days = input.days.map((day) => ({
-    dateKey: day.dateKey,
-    label: new Intl.DateTimeFormat("ar-EG", { timeZone: input.timezone, weekday: "short" }).format(new Date(`${day.dateKey}T12:00:00Z`)),
-    studyMinutes: day.focusMinutes,
-    worshipScore: day.worshipScore,
-    prayerCount: day.prayerCount,
-    wirdPages: day.wirdPages,
-    restSelections: input.restCounts.get(day.dateKey) ?? 0,
-  }));
+  const days = input.days.map((day) => {
+    let label = day.dateKey;
+    try {
+      label = new Intl.DateTimeFormat("ar-EG", { timeZone: input.timezone, weekday: "short" }).format(
+        new Date(`${day.dateKey}T12:00:00Z`)
+      );
+    } catch {
+      label = new Intl.DateTimeFormat("ar-EG", { timeZone: "Africa/Cairo", weekday: "short" }).format(
+        new Date(`${day.dateKey}T12:00:00Z`)
+      );
+    }
+    return {
+      dateKey: day.dateKey,
+      label,
+      studyMinutes: day.focusMinutes,
+      worshipScore: day.worshipScore,
+      prayerCount: day.prayerCount,
+      wirdPages: day.wirdPages,
+      restSelections: input.restCounts.get(day.dateKey) ?? 0,
+    };
+  });
   return {
     weekStartDate: input.weekStartDate,
     weekEndDate: input.weekEndDate,

@@ -36,8 +36,8 @@ export default function Profile() {
   const [tourOpen, setTourOpen] = useState(false);
 
   useEffect(() => {
-    if (user.data?.id && !hasSeenProfileTour()) {
-      const timer = window.setTimeout(() => setTourOpen(true), 350);
+    if (user.data?.id && !hasSeenProfileTour(user.data.id)) {
+      const timer = window.setTimeout(() => setTourOpen(true), 250);
       return () => window.clearTimeout(timer);
     }
   }, [user.data?.id]);
@@ -74,8 +74,10 @@ export default function Profile() {
       <ProfileOnboardingTour
         open={tourOpen}
         onClose={() => setTourOpen(false)}
+        userId={user.data?.id}
         userName={user.data?.name}
         experience={experience}
+        onEditIdentity={() => setLocation("/settings")}
       />
       <main dir="rtl" className="min-h-screen bg-[#fff3e5] px-4 py-8 dark:bg-[#371931] md:px-8">
         <div className="mx-auto max-w-6xl space-y-8">

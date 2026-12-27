@@ -4,10 +4,15 @@
 // replayed anytime from the Profile header. Text reveals line by line with a
 // calm typewriter rhythm instead of dumping a block of copy at once.
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Award, Flame, Sparkles, UserRound, X } from "lucide-react";
 import type { UserExperience } from "@shared/userExperience";
 
-export const PROFILE_TOUR_KEY = "ajzakhana-profile-tour-seen-v1";
+export const PROFILE_TOUR_KEY = "ajzakhana-profile-tour-seen-v2";
+
+function storageKeyForUser(userId?: number | null): string {
+  return userId ? `${PROFILE_TOUR_KEY}:${userId}` : PROFILE_TOUR_KEY;
+}
 
 type TourStep = {
   id: string;
@@ -84,19 +89,19 @@ function buildSteps(firstName: string | null, experience: UserExperience): TourS
   ];
 }
 
-export function hasSeenProfileTour(): boolean {
+export function hasSeenProfileTour(userId?: number | null): boolean {
   if (typeof window === "undefined") return true;
   try {
-    return window.localStorage.getItem(PROFILE_TOUR_KEY) === "true";
+    return window.localStorage.getItem(storageKeyForUser(userId)) === "true";
   } catch {
     return false;
   }
 }
 
-export function markProfileTourSeen() {
+export function markProfileTourSeen(userId?: number | null) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PROFILE_TOUR_KEY, "true");
+    window.localStorage.setItem(storageKeyForUser(userId), "true");
   } catch {
     /* storage may be unavailable */
   }
@@ -110,13 +115,17 @@ function prefersReducedMotion(): boolean {
 export function ProfileOnboardingTour({
   open,
   onClose,
+  userId,
   userName,
   experience,
+  onEditIdentity,
 }: {
   open: boolean;
   onClose: () => void;
+  userId?: number | null;
   userName?: string | null;
   experience: UserExperience;
+  onEditIdentity?: () => void;
 }) {
   const firstName = userName?.trim().split(/\s+/)[0] || null;
   const steps = useMemo(() => buildSteps(firstName, experience), [firstName, experience]);
@@ -172,7 +181,7 @@ export function ProfileOnboardingTour({
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        markProfileTourSeen();
+        markProfileTourSeen(userId);
         onClose();
       } else if (event.key === "ArrowLeft" || event.key === "Enter") {
         if (!allRevealed) {
@@ -181,7 +190,7 @@ export function ProfileOnboardingTour({
         }
         if (stepIndex < steps.length - 1) setStepIndex((prev) => prev + 1);
         else {
-          markProfileTourSeen();
+          markProfileTourSeen(userId);
           onClose();
         }
       } else if (event.key === "ArrowRight" && stepIndex > 0) {
@@ -190,16 +199,16 @@ export function ProfileOnboardingTour({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, allRevealed, stepIndex, steps.length, step.lines.length, onClose]);
+  }, [open, allRevealed, stepIndex, steps.length, step.lines.length, onClose, userId]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const Icon = step.icon;
   const isLast = stepIndex === steps.length - 1;
   const progress = ((stepIndex + 1) / steps.length) * 100;
 
   const finish = () => {
-    markProfileTourSeen();
+    markProfileTourSeen(userId);
     onClose();
   };
 
@@ -212,9 +221,9 @@ export function ProfileOnboardingTour({
     else setStepIndex((prev) => prev + 1);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[90] grid place-items-center bg-[#1c0c19]/70 p-4 backdrop-blur-md transition-opacity sm:p-6"
+      className="fixed inset-0 z-[120] grid place-items-center bg-[#1c0c19]/70 p-4 backdrop-blur-md transition-opacity sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-tour-title"
@@ -312,7 +321,19 @@ export function ProfileOnboardingTour({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isLast && onEditIdentity ? (
+              <button
+                type="button"
+                onClick={() => {
+                  finish();
+                  onEditIdentity();
+                }}
+                className="rounded-full border border-[#d4af5a]/40 px-4 py-2.5 text-xs font-bold text-[#d4af5a] transition hover:bg-white/10"
+              >
+                عدّل هويتي
+              </button>
+            ) : null}
             {stepIndex > 0 ? (
               <button
                 type="button"
@@ -332,6 +353,7 @@ export function ProfileOnboardingTour({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
