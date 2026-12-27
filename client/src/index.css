@@ -3009,3 +3009,57 @@ html.dark .app-backdrop {
 .admin-sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background-color: rgba(234, 217, 221, 0.42);
 }
+
+/* Profile onboarding tour: gentle focus entrance + line-by-line caret. */
+@keyframes tourCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tourLineEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tourCaretBlink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.tour-card-enter {
+  animation: tourCardEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-line-enter {
+  animation: tourLineEnter 260ms ease-out both;
+}
+
+.tour-caret {
+  animation: tourCaretBlink 900ms steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-card-enter,
+  .tour-line-enter,
+  .tour-caret {
+    animation: none;
+  }
+}

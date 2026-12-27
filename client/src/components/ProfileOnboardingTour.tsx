@@ -1,0 +1,337 @@
+// Cinematic, blurred, line-by-line onboarding tour for the Profile page.
+//
+// Shows once automatically on a user's first visit to /profile, and can be
+// replayed anytime from the Profile header. Text reveals line by line with a
+// calm typewriter rhythm instead of dumping a block of copy at once.
+import React, { useEffect, useMemo, useState } from "react";
+import { Award, Flame, Sparkles, UserRound, X } from "lucide-react";
+import type { UserExperience } from "@shared/userExperience";
+
+export const PROFILE_TOUR_KEY = "ajzakhana-profile-tour-seen-v1";
+
+type TourStep = {
+  id: string;
+  kicker: string;
+  title: string;
+  icon: typeof Sparkles;
+  lines: string[];
+  ctaHint?: string;
+};
+
+function buildSteps(firstName: string | null, experience: UserExperience): TourStep[] {
+  const greet = firstName ? `أهلًا بيك يا ${firstName}` : "أهلًا بيك في مساحتك";
+  const identityLines =
+    experience === "graduate"
+      ? [
+          "النسخة دي اتظبطت ليك كخريج…",
+          "مساراتك، أهدافك، وساعة تطويرك اليومية.",
+          "وكل كلمة في السايدبار بتتكلم بلغتك إنت.",
+        ]
+      : experience === "high_school"
+        ? [
+            "مساحتك اتظبطت لرحلتك في الثانوي…",
+            "جدول حصصك، جلسات تركيزك، وصلواتك في مكان واحد.",
+            "بلا دوشة ولا تشتيت — خطوة واحدة كل يوم.",
+          ]
+        : [
+            "هنا تلاقي صورتك الكاملة كطالب…",
+            "ساعات تركيزك، جلسات غرفك، ومهامك المنجزة.",
+            "تقدر تعدّل كليتك وجامعتك في أي وقت من الإعدادات.",
+          ];
+
+  return [
+    {
+      id: "welcome",
+      kicker: "٠١ · بدايتك",
+      title: greet,
+      icon: Sparkles,
+      lines: [
+        "أجزخانة مش قائمة مهام وخلاص…",
+        "دي مساحتك الهادئة اللي بتلمّ تعبك وعبادتك.",
+        "كل رقم هنا شاهد على محاولة حقيقية عملتها.",
+      ],
+    },
+    {
+      id: "identity",
+      kicker: "٠٢ · على مقاسك",
+      title: "المكان ده بتاعك إنت",
+      icon: UserRound,
+      lines: identityLines,
+    },
+    {
+      id: "achievements",
+      kicker: "٠٣ · خصوصيتك أولًا",
+      title: "إنجازاتك… بإرادتك",
+      icon: Award,
+      lines: [
+        "كل شارة بتتفتح لك بتفضل «خاصة» لوحدك.",
+        "لما تحب تشاركها، اسمك الظاهر فقط هو اللي بيبان.",
+        "لا ورد ولا صلاة بيطلعوا برّه أبدًا.",
+      ],
+    },
+    {
+      id: "rhythm",
+      kicker: "٠٤ · استمراريتك",
+      title: "خليك متصل بإيقاعك",
+      icon: Flame,
+      lines: [
+        "تابع سلسلتك من السايدبار في أي صفحة.",
+        "ومع ربط Telegram، رسالتك الصباحية بتوصلك باسمك.",
+        "خطوة صغيرة النهارده… وأجزخانة معاك كل يوم.",
+      ],
+      ctaHint: "جاهز نبدأ؟",
+    },
+  ];
+}
+
+export function hasSeenProfileTour(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(PROFILE_TOUR_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function markProfileTourSeen() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PROFILE_TOUR_KEY, "true");
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function ProfileOnboardingTour({
+  open,
+  onClose,
+  userName,
+  experience,
+}: {
+  open: boolean;
+  onClose: () => void;
+  userName?: string | null;
+  experience: UserExperience;
+}) {
+  const firstName = userName?.trim().split(/\s+/)[0] || null;
+  const steps = useMemo(() => buildSteps(firstName, experience), [firstName, experience]);
+
+  const [stepIndex, setStepIndex] = useState(0);
+  const [lineIndex, setLineIndex] = useState(0);
+  const [charCount, setCharCount] = useState(0);
+
+  const step = steps[stepIndex] ?? steps[0];
+  const allRevealed =
+    lineIndex >= step.lines.length ||
+    (lineIndex === step.lines.length - 1 && charCount >= step.lines[lineIndex].length);
+
+  // Reset typing whenever the tour opens or changes step.
+  useEffect(() => {
+    if (!open) return;
+    if (prefersReducedMotion()) {
+      setLineIndex(step.lines.length);
+      setCharCount(0);
+      return;
+    }
+    setLineIndex(0);
+    setCharCount(0);
+  }, [open, stepIndex, step.lines.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    setStepIndex(0);
+  }, [open]);
+
+  // Smooth character-by-character typewriter progression with a natural pause between lines.
+  useEffect(() => {
+    if (!open || allRevealed) return;
+    const currentLine = step.lines[lineIndex];
+    if (!currentLine) return;
+
+    if (charCount < currentLine.length) {
+      const timer = window.setTimeout(() => {
+        setCharCount((prev) => prev + 1);
+      }, 28);
+      return () => window.clearTimeout(timer);
+    }
+
+    const pause = window.setTimeout(() => {
+      setLineIndex((prev) => prev + 1);
+      setCharCount(0);
+    }, 340);
+    return () => window.clearTimeout(pause);
+  }, [open, allRevealed, lineIndex, charCount, step.lines]);
+
+  // Keyboard navigation (RTL: ArrowLeft advances, ArrowRight goes back).
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        markProfileTourSeen();
+        onClose();
+      } else if (event.key === "ArrowLeft" || event.key === "Enter") {
+        if (!allRevealed) {
+          setLineIndex(step.lines.length);
+          return;
+        }
+        if (stepIndex < steps.length - 1) setStepIndex((prev) => prev + 1);
+        else {
+          markProfileTourSeen();
+          onClose();
+        }
+      } else if (event.key === "ArrowRight" && stepIndex > 0) {
+        setStepIndex((prev) => prev - 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, allRevealed, stepIndex, steps.length, step.lines.length, onClose]);
+
+  if (!open) return null;
+
+  const Icon = step.icon;
+  const isLast = stepIndex === steps.length - 1;
+  const progress = ((stepIndex + 1) / steps.length) * 100;
+
+  const finish = () => {
+    markProfileTourSeen();
+    onClose();
+  };
+
+  const revealOrNext = () => {
+    if (!allRevealed) {
+      setLineIndex(step.lines.length);
+      return;
+    }
+    if (isLast) finish();
+    else setStepIndex((prev) => prev + 1);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[90] grid place-items-center bg-[#1c0c19]/70 p-4 backdrop-blur-md transition-opacity sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-tour-title"
+      dir="rtl"
+    >
+      <div className="tour-card-enter relative w-full max-w-xl overflow-hidden rounded-[2.25rem] border border-[#d4af5a]/30 bg-[linear-gradient(160deg,#371931_0%,#241021_62%,#1b0c18_100%)] p-6 text-[#fff3e5] shadow-[0_32px_100px_rgba(0,0,0,.55)] sm:p-9">
+        {/* Soft decorative glow behind the spotlighted text */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-[#9b7b3d]/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-[#705466]/25 blur-3xl"
+        />
+
+        {/* Progress bar */}
+        <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-[#d4af5a] transition-all duration-500 ease-out"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        {/* Header row */}
+        <div className="relative mt-5 flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#d4af5a]/30 bg-white/5 px-3 py-1 text-[11px] font-bold tracking-wide text-[#d4af5a]">
+            <Icon className="h-3.5 w-3.5" />
+            {step.kicker}
+          </span>
+          <button
+            type="button"
+            onClick={finish}
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-[#ead9dd]/80 transition hover:bg-white/10 hover:text-white"
+            aria-label="تخطي الجولة"
+          >
+            <span>تخطي</span>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Title */}
+        <h2
+          id="profile-tour-title"
+          className="relative mt-6 font-display text-3xl leading-snug text-[#fff3e5] sm:text-4xl"
+        >
+          {step.title}
+        </h2>
+
+        {/* Line-by-line typewriter canvas (click to finish revealing the lines) */}
+        <div
+          onClick={() => { if (!allRevealed) setLineIndex(step.lines.length); }}
+          className="relative mt-6 min-h-[156px] cursor-pointer select-none space-y-4 rounded-2xl border border-white/10 bg-white/[.04] p-5 sm:p-6"
+          title={allRevealed ? undefined : "اضغط لعرض باقي السطور"}
+        >
+          {step.lines.map((line, index) => {
+            if (index > lineIndex) return null;
+            const isActive = index === lineIndex && !allRevealed;
+            const text = index < lineIndex ? line : line.slice(0, charCount);
+            return (
+              <p
+                key={`${step.id}-${index}`}
+                className="tour-line-enter flex items-baseline gap-2.5 text-base leading-8 text-[#f7ece0] sm:text-lg"
+              >
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d4af5a]" aria-hidden="true" />
+                <span>
+                  {text}
+                  {isActive ? (
+                    <span className="tour-caret mr-1 inline-block h-[1.05em] w-[2px] translate-y-[2px] bg-[#d4af5a]" aria-hidden="true" />
+                  ) : null}
+                </span>
+              </p>
+            );
+          })}
+          {allRevealed && step.ctaHint ? (
+            <p className="tour-line-enter pt-1 text-sm font-bold text-[#d4af5a]">
+              {step.ctaHint}
+            </p>
+          ) : null}
+        </div>
+
+        {/* Stepper & actions */}
+        <div className="relative mt-7 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-1.5" aria-label={`الخطوة ${stepIndex + 1} من ${steps.length}`}>
+            {steps.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setStepIndex(index)}
+                aria-label={`اذهب إلى ${item.title}`}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  index === stepIndex ? "w-7 bg-[#d4af5a]" : "w-2 bg-white/25 hover:bg-white/45"
+                }`}
+              />
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {stepIndex > 0 ? (
+              <button
+                type="button"
+                onClick={() => setStepIndex((prev) => prev - 1)}
+                className="rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-[#ead9dd] transition hover:bg-white/10"
+              >
+                السابق
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={revealOrNext}
+              className="rounded-full bg-[#d4af5a] px-6 py-2.5 text-sm font-bold text-[#241021] shadow-[0_10px_28px_rgba(212,175,90,.28)] transition hover:-translate-y-0.5 hover:bg-[#e5c77c]"
+            >
+              {!allRevealed ? "أكمل القراءة" : isLast ? "ابدأ رحلتي" : "التالي"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
