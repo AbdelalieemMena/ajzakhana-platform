@@ -5,9 +5,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildLast7DaysStrip,
   buildSessionSummary,
   cairoDateKey,
   CHALLENGE_STATUS_DISPLAY,
+  computeCohortStreak,
   currentWeekStart,
   describeCohortRhythm,
   describeScheduledSession,
@@ -18,6 +20,8 @@ import {
   normalizeReflection,
   parseSessionSummary,
   REFLECTION_MAX_LENGTH,
+  roomDayQualifies,
+  shiftDateKey,
   shouldUnlockBoard,
   SILENT_MODE_TIMEOUT_MS,
   summarizeCohortRhythm,
@@ -261,5 +265,29 @@ describe("session summary stub (FR-ROM-14)", () => {
   it("returns null for a corrupt record rather than throwing at the caller", () => {
     expect(parseSessionSummary("{not json")).toBeNull();
     expect(parseSessionSummary('{"durationMinutes":5}')).toBeNull();
+  });
+});
+
+describe("collective room cohort streak", () => {
+  it("qualifies a day when at least half of non-absent members complete rhythm", () => {
+    expect(roomDayQualifies({ complete: 2, total: 4, absent: 0 })).toBe(true);
+    expect(roomDayQualifies({ complete: 1, total: 4, absent: 0 })).toBe(false);
+    expect(roomDayQualifies({ complete: 1, total: 2, absent: 2 })).toBe(true);
+    expect(roomDayQualifies({ complete: 0, total: 0, absent: 2 })).toBe(false);
+  });
+
+  it("counts consecutive qualifying days with morning grace for today", () => {
+    expect(computeCohortStreak(["2026-12-27", "2026-12-26", "2026-12-25"], "2026-12-27")).toBe(3);
+    expect(computeCohortStreak(["2026-12-26", "2026-12-25"], "2026-12-27")).toBe(2);
+    expect(computeCohortStreak(["2026-12-24", "2026-12-23"], "2026-12-27")).toBe(0);
+    expect(shiftDateKey("2026-12-01", -1)).toBe("2026-11-30");
+  });
+
+  it("builds a 7-day strip ordered oldest to today", () => {
+    const strip = buildLast7DaysStrip(["2026-12-27", "2026-12-25"], "2026-12-27");
+    expect(strip).toHaveLength(7);
+    expect(strip[0]).toEqual({ dateKey: "2026-12-21", active: false });
+    expect(strip[4]).toEqual({ dateKey: "2026-12-25", active: true });
+    expect(strip[6]).toEqual({ dateKey: "2026-12-27", active: true });
   });
 });

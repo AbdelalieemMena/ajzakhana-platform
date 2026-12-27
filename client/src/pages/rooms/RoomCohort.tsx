@@ -44,14 +44,36 @@ export function CohortRhythmStat({ roomId, className = "" }: { roomId: number; c
     { refetchInterval: RHYTHM_POLL_INTERVAL_MS, refetchOnWindowFocus: true }
   );
   if (!score.data) return null;
+  const streak = score.data.streak ?? 0;
+  const strip = score.data.last7Days ?? [];
   return (
-    <span
-      className={`room-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${className}`}
-      title={describeCohortRhythm(score.data)}
-    >
-      <Flame className="h-3.5 w-3.5" />
-      {score.data.complete} / {score.data.total} إيقاع اليوم
-    </span>
+    <div className="inline-flex flex-wrap items-center gap-1.5">
+      <span
+        className={`room-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${className}`}
+        title={describeCohortRhythm(score.data)}
+      >
+        <Flame className="h-3.5 w-3.5" />
+        {score.data.complete} / {score.data.total} إيقاع اليوم
+      </span>
+      {streak > 0 ? (
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#9b7b3d]/18 px-2.5 py-1 text-[11px] font-bold text-[#6b5027] dark:bg-[#d4af5a]/20 dark:text-[#d4af5a]"
+          title="سلسلة أيام الغرفة المتواصلة (على الأقل نصف الأعضاء أكملوا الإيقاع اليومي)"
+        >
+          <span>🔥 سلسلة الغرفة: {streak} يوم</span>
+          {strip.length === 7 ? (
+            <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+              {strip.map((day) => (
+                <span
+                  key={day.dateKey}
+                  className={`h-1.5 w-1.5 rounded-full ${day.active ? "bg-[#9b7b3d] dark:bg-[#d4af5a]" : "bg-[#371931]/20 dark:bg-white/20"}`}
+                />
+              ))}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

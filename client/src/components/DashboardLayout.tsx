@@ -50,6 +50,7 @@ import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { ProfileOnboardingModal } from "./PersonalProfileCard";
+import { SidebarStreakPulse } from "./SidebarStreakPulse";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
 import { useAnnounceEvents } from "@/hooks/useAnnounceEvents";
@@ -407,6 +408,20 @@ function DashboardLayoutContent({
           </SidebarContent>
 
           <SidebarFooter className="p-3">
+            <SidebarStreakPulse
+              collapsed={isCollapsed && !isMobile}
+              onOpenToday={() => {
+                setLocation("/today");
+                closeMobileIfOpen();
+                window.setTimeout(
+                  () =>
+                    document
+                      .getElementById("focus-timer")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  60
+                );
+              }}
+            />
             {!isCollapsed ? (
               <a
                 href="https://t.me/Ajzak7hana"

@@ -553,9 +553,12 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
  */
 export async function sendDailyMessage() {
   const db = await requireDb();
-  const message = dailyMessage({ dateKey: cairoDateKey(), appUrl: appUrl() });
+  const todayKey = cairoDateKey();
+  const url = appUrl();
+  const genericMessage = dailyMessage({ dateKey: todayKey, appUrl: url });
 
   const recipients = await db.select({
+    id: users.id,
     name: users.name,
     telegramUserId: users.telegramUserId,
     mode: users.telegramDeliveryMode,
@@ -579,6 +582,13 @@ export async function sendDailyMessage() {
     }
   }
 
+  // Batch-load active days for personal-DM recipients so each student gets a
+  // tailored streak reminder without N round trips.
+  const personalIds = recipients
+    .filter((r) => (r.mode ?? "bot") === "bot" && r.telegramUserId)
+    .map((r) => r.id);
+  const activeByUser = personalIds.length ? await activeDaysByUser(personalIds) : new Map<number, Set<string>>();
+
   let sent = 0;
   let skipped = 0;
   const sentRoomChats = new Set<string>();
@@ -596,6 +606,15 @@ export async function sendDailyMessage() {
       if (sentRoomChats.has(target.chatId)) continue;
       sentRoomChats.add(target.chatId);
     }
+    const message =
+      target.channel === "bot"
+        ? dailyMessage({
+            dateKey: todayKey,
+            appUrl: url,
+            firstName: recipient.name?.trim().split(/\s+/)[0] || null,
+            streak: streakFromActiveDays(activeByUser.get(recipient.id) ?? [], todayKey),
+          })
+        : genericMessage;
     try {
       await sendMessage({ chatId: target.chatId, text: message.text, buttons: message.buttons });
       sent += 1;
@@ -609,7 +628,7 @@ export async function sendDailyMessage() {
   if (process.env.TELEGRAM_DAILY_TO_GROUP === "true") {
     const groupChatId = telegramGroupChatId();
     if (groupChatId) {
-      await sendMessage({ chatId: groupChatId, text: message.text, buttons: message.buttons });
+      await sendMessage({ chatId: groupChatId, text: genericMessage.text, buttons: genericMessage.buttons });
       groupSent = true;
     }
   }

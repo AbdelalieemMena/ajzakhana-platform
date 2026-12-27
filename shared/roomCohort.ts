@@ -266,3 +266,51 @@ export const ABSENCE_LABELS = {
   markPresent: "حاضر",
   absentToday: "غائب اليوم",
 } as const;
+
+// ---------------------------------------------------------------------------
+// Collective Room Cohort Streak (zero individual exposure)
+// ---------------------------------------------------------------------------
+
+/** Shifts a YYYY-MM-DD key by `deltaDays` in UTC so DST never shifts a day. */
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + deltaDays);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * A collective room day qualifies when at least half of non-absent members
+ * complete a rhythm day (focus + worship). Keeps safe absence penalty-free.
+ */
+export function roomDayQualifies(score: CohortRhythmScore): boolean {
+  return score.total > 0 && score.complete * 2 >= score.total;
+}
+
+/**
+ * Consecutive qualifying days ending today — or ending yesterday so the
+ * streak never falsely resets every morning before members start studying.
+ */
+export function computeCohortStreak(
+  qualifyingDateKeys: Iterable<string>,
+  today: string
+): number {
+  const active = new Set(qualifyingDateKeys);
+  let cursor = active.has(today) ? today : shiftDateKey(today, -1);
+  let streak = 0;
+  while (active.has(cursor)) {
+    streak += 1;
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
+}
+
+export function buildLast7DaysStrip(
+  qualifyingDateKeys: Iterable<string>,
+  today: string
+): Array<{ dateKey: string; active: boolean }> {
+  const active = new Set(qualifyingDateKeys);
+  return Array.from({ length: 7 }, (_, index) => {
+    const dateKey = shiftDateKey(today, index - 6);
+    return { dateKey, active: active.has(dateKey) };
+  });
+}

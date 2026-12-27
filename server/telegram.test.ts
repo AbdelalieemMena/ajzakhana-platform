@@ -160,11 +160,20 @@ describe("message building", () => {
     expect(message.text).toContain("طالب\\_مجتهد");
   });
 
-  it("builds the daily message with both app buttons", () => {
+  it("builds the daily message with both app buttons and optional streak nudge", () => {
     const message = dailyMessage({ dateKey: "2026-09-25", appUrl: APP });
     expect(message.text).toContain("صباح الخير");
     expect(message.text).toContain("الجمعة");
     expect(message.buttons[0].map((b) => b.url)).toEqual([`${APP}/today`, `${APP}/rooms`]);
+
+    const personalized = dailyMessage({
+      dateKey: "2026-09-25",
+      appUrl: APP,
+      firstName: "أحمد_",
+      streak: 5,
+    });
+    expect(personalized.text).toContain("يا أحمد\\_");
+    expect(personalized.text).toContain("سلسلة *5 يوم*");
   });
 
   it("ranks the leaderboard, caps it at five and medals each place", () => {

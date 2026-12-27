@@ -176,17 +176,28 @@ export type TelegramMessage = {
   buttons: TelegramButton[][];
 };
 
-export function dailyMessage(input: { dateKey: string; appUrl: string }): TelegramMessage {
+export function dailyMessage(input: {
+  dateKey: string;
+  appUrl: string;
+  firstName?: string | null;
+  streak?: number;
+}): TelegramMessage {
+  const safeName = input.firstName?.trim() ? ` يا ${escapeMarkdown(input.firstName.trim())}` : "";
+  const streakLine =
+    typeof input.streak === "number" && input.streak > 0
+      ? `🔥 عندك سلسلة *${input.streak} يوم* — خطوة واحدة النهارده وتكمّلها!`
+      : "افتح يومك وحط أهدافك دلوقتي. 💪";
+
   return {
     text: [
-      "🌅 صباح الخير يا أجزخانة!",
+      `🌅 صباح الخير${safeName}!`,
       "",
       `النهارده *${arabicWeekday(input.dateKey)}* — يوم جديد وفرصة جديدة.`,
-      "افتح يومك وحط أهدافك دلوقتي. 💪",
+      streakLine,
     ].join("\n"),
     buttons: [[
       { text: "📅 ابدأ يومك", url: `${input.appUrl}/today` },
-      { text: "📚 غرف المذاكرة", url: `${input.appUrl}/rooms` },
+      { text: "📚 غرف الإنجاز", url: `${input.appUrl}/rooms` },
     ]],
   };
 }

@@ -28,11 +28,15 @@ import {
   users,
 } from "../drizzle/schema.js";
 import {
+  buildLast7DaysStrip,
   buildSessionSummary,
   cairoDateKey,
+  computeCohortStreak,
   currentWeekStart,
   isFutureSchedule,
   normalizeReflection,
+  roomDayQualifies,
+  shiftDateKey,
   shouldUnlockBoard,
   summarizeCohortRhythm,
   type ChallengeStatus,
@@ -489,15 +493,29 @@ export async function getMemberStatuses(userId: number, roomId: number) {
  * half the year. A generous UTC window is fetched and the Cairo day is decided
  * in JS instead.
  */
-export async function getCohortRhythmScore(userId: number, roomId: number): Promise<CohortRhythmScore & { today: string }> {
+export async function getCohortRhythmScore(
+  userId: number,
+  roomId: number
+): Promise<CohortRhythmScore & { today: string; streak: number; last7Days: Array<{ dateKey: string; active: boolean }> }> {
   await assertRoomMembership(userId, roomId);
   const db = await requireDb();
   const now = new Date();
   const today = cairoDateKey(now);
   const memberIds = await listMemberIds(roomId);
-  if (!memberIds.length) return { complete: 0, total: 0, absent: 0, today };
+  if (!memberIds.length) {
+    return {
+      complete: 0,
+      total: 0,
+      absent: 0,
+      today,
+      streak: 0,
+      last7Days: buildLast7DaysStrip([], today),
+    };
+  }
 
-  const windowFrom = new Date(`${today}T00:00:00Z`);
+  // Fetch 14 days so the collective room streak and 7-day strip share one query.
+  const streakSinceKey = shiftDateKey(today, -14);
+  const windowFrom = new Date(`${streakSinceKey}T00:00:00Z`);
   windowFrom.setUTCDate(windowFrom.getUTCDate() - 1);
   const windowTo = new Date(`${today}T00:00:00Z`);
   windowTo.setUTCDate(windowTo.getUTCDate() + 2);
@@ -510,21 +528,66 @@ export async function getCohortRhythmScore(userId: number, roomId: number): Prom
         gte(focusSessions.completedAt, windowFrom),
         lt(focusSessions.completedAt, windowTo)
       )),
-    db.select({ userId: dailyWorship.userId })
+    db.select({ userId: dailyWorship.userId, dateKey: dailyWorship.dateKey })
       .from(dailyWorship)
-      .where(and(inArray(dailyWorship.userId, memberIds), eq(dailyWorship.dateKey, today))),
-    db.select({ userId: roomAbsences.userId })
+      .where(and(
+        inArray(dailyWorship.userId, memberIds),
+        gte(dailyWorship.dateKey, streakSinceKey),
+        lte(dailyWorship.dateKey, today)
+      )),
+    db.select({ userId: roomAbsences.userId, absenceDate: roomAbsences.absenceDate })
       .from(roomAbsences)
-      .where(and(eq(roomAbsences.roomId, roomId), eq(roomAbsences.absenceDate, today))),
+      .where(and(
+        eq(roomAbsences.roomId, roomId),
+        gte(roomAbsences.absenceDate, streakSinceKey),
+        lte(roomAbsences.absenceDate, today)
+      )),
   ]);
+
+  const focusByDay = new Map<string, number[]>();
+  for (const row of focus) {
+    const key = cairoDateKey(row.completedAt);
+    const list = focusByDay.get(key) ?? [];
+    list.push(row.userId);
+    focusByDay.set(key, list);
+  }
+  const worshipByDay = new Map<string, number[]>();
+  for (const row of worship) {
+    const list = worshipByDay.get(row.dateKey) ?? [];
+    list.push(row.userId);
+    worshipByDay.set(row.dateKey, list);
+  }
+  const absencesByDay = new Map<string, number[]>();
+  for (const row of absences) {
+    const list = absencesByDay.get(row.absenceDate) ?? [];
+    list.push(row.userId);
+    absencesByDay.set(row.absenceDate, list);
+  }
+
+  const qualifyingDays: string[] = [];
+  for (let offset = -14; offset <= 0; offset += 1) {
+    const key = shiftDateKey(today, offset);
+    const dayScore = summarizeCohortRhythm({
+      memberIds,
+      absentMemberIds: absencesByDay.get(key) ?? [],
+      focusMemberIds: focusByDay.get(key) ?? [],
+      worshipMemberIds: worshipByDay.get(key) ?? [],
+    });
+    if (roomDayQualifies(dayScore)) qualifyingDays.push(key);
+  }
 
   const score = summarizeCohortRhythm({
     memberIds,
-    absentMemberIds: absences.map((row) => row.userId),
-    focusMemberIds: focus.filter((row) => cairoDateKey(row.completedAt) === today).map((row) => row.userId),
-    worshipMemberIds: worship.map((row) => row.userId),
+    absentMemberIds: absencesByDay.get(today) ?? [],
+    focusMemberIds: focusByDay.get(today) ?? [],
+    worshipMemberIds: worshipByDay.get(today) ?? [],
   });
-  return { ...score, today };
+  return {
+    ...score,
+    today,
+    streak: computeCohortStreak(qualifyingDays, today),
+    last7Days: buildLast7DaysStrip(qualifyingDays, today),
+  };
 }
 
 /** The same score for every room on the list page, without N round trips. */
