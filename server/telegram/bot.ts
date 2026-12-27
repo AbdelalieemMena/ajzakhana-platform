@@ -10,6 +10,7 @@ import { and, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { getDb } from "../db.js";
 import {
+  academicProfiles,
   dailyTasks,
   dailyWorship,
   focusSessions,
@@ -666,7 +667,7 @@ export async function sendWeeklyReports() {
   const sinceKey = cairoDateKey(since);
   const todayKey = cairoDateKey();
 
-  const [tasks, focus, worship, memberships] = await Promise.all([
+  const [tasks, focus, worship, memberships, profiles] = await Promise.all([
     db.select({ userId: dailyTasks.userId }).from(dailyTasks)
       .where(and(inArray(dailyTasks.userId, ids), eq(dailyTasks.isDone, true), gte(dailyTasks.dateKey, sinceKey))),
     db.select({ userId: focusSessions.userId, minutes: focusSessions.durationMinutes, completedAt: focusSessions.completedAt })
@@ -678,7 +679,11 @@ export async function sendWeeklyReports() {
       .from(studyRoomMembers)
       .innerJoin(studyRooms, eq(studyRoomMembers.roomId, studyRooms.id))
       .where(inArray(studyRoomMembers.userId, ids)),
+    db.select({ userId: academicProfiles.userId, userCategory: academicProfiles.userCategory })
+      .from(academicProfiles)
+      .where(inArray(academicProfiles.userId, ids)),
   ]);
+  const graduateIds = new Set(profiles.filter((row) => row.userCategory === "graduate").map((row) => row.userId));
 
   const url = appUrl();
   let sent = 0;
@@ -699,6 +704,7 @@ export async function sendWeeklyReports() {
       streak: streakFromActiveDays(byUser.get(person.id) ?? [], todayKey),
       rhythmDays,
       topRoom: memberships.find((row) => row.userId === person.id)?.title ?? null,
+      isGraduate: graduateIds.has(person.id),
     };
 
     const message = weeklyReportMessage({ stats, appUrl: url });

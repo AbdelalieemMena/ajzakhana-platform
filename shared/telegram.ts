@@ -233,6 +233,7 @@ export type WeeklyStats = {
   streak: number;
   rhythmDays: number;
   topRoom: string | null;
+  isGraduate?: boolean;
 };
 
 /**
@@ -251,16 +252,18 @@ export function weeklyReportMessage(input: { stats: WeeklyStats; appUrl: string 
   if (!didSomething) return null;
 
   const name = escapeMarkdown(stats.name?.trim().split(/\s+/)[0] || "يا بطل");
+  const hoursLabel = stats.isGraduate ? "ساعة تطوير" : "ساعة مذاكرة";
+  const roomLabel = stats.isGraduate ? "أكتر غرفة إنجاز" : "أكتر غرفة";
   const lines = [
     `\u2728 *\u062a\u0642\u0631\u064a\u0631\u0643 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064a* \u2014 ${name}`,
     "",
     `\u2705 ${stats.tasksCompleted} \u0645\u0647\u0645\u0629 \u062e\u0644\u0651\u0635\u062a\u0647\u0627`,
-    `\u23f1 ${stats.studyHours} \u0633\u0627\u0639\u0629 \u0645\u0630\u0627\u0643\u0631\u0629`,
+    `\u23f1 ${stats.studyHours} ${hoursLabel}`,
     `\ud83d\udd25 ${stats.streak} \u064a\u0648\u0645 \u0645\u062a\u0648\u0627\u0635\u0644`,
     `\ud83c\udf19 ${stats.rhythmDays} \u064a\u0648\u0645 \u0627\u0643\u062a\u0645\u0644 \u0625\u064a\u0642\u0627\u0639\u0647`,
   ];
   if (stats.topRoom) {
-    lines.push(`\ud83d\udc65 \u0623\u0643\u062a\u0631 \u063a\u0631\u0641\u0629: ${escapeMarkdown(stats.topRoom)}`);
+    lines.push(`\ud83d\udc65 ${roomLabel}: ${escapeMarkdown(stats.topRoom)}`);
   }
   lines.push("", "_\u0627\u0644\u0623\u0633\u0628\u0648\u0639 \u0627\u0644\u062c\u0627\u064a \u0635\u0641\u062d\u0629 \u0628\u064a\u0636\u0627. \u0627\u0628\u062f\u0623\u0647\u0627 \u0628\u062e\u0637\u0648\u0629 \u0648\u0627\u062d\u062f\u0629._");
 

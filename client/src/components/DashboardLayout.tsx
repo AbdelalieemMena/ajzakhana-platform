@@ -57,6 +57,11 @@ import { AppBackdrop } from "@/components/landing/AppBackdrop";
 import { Calligraphy } from "@/components/Calligraphy";
 import { FloatingTools } from "@/components/FloatingTools";
 import { Button } from "./ui/button";
+import {
+  adaptSidebarLabel,
+  resolveUserExperience,
+  shouldShowSidebarPath,
+} from "@shared/userExperience";
 
 const menuItems = [
   { icon: Home, label: "الرئيسية", path: "/" },
@@ -201,7 +206,19 @@ function DashboardLayoutContent({
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const activeMenuItem = menuItems.find(item => item.path === location);
+  const profileQuery = trpc.profile.getAcademic.useQuery(undefined, {
+    enabled: Boolean(user),
+  });
+  const experience = resolveUserExperience(
+    profileQuery.data as { userCategory?: string | null; studentLevel?: string | null } | null | undefined
+  );
+  const visibleMenuItems = menuItems
+    .filter(item => shouldShowSidebarPath(experience, item.path))
+    .map(item => ({
+      ...item,
+      label: adaptSidebarLabel(experience, item.path, item.label),
+    }));
+  const activeMenuItem = visibleMenuItems.find(item => item.path === location);
   const isMobile = useIsMobile();
   const closeMobileIfOpen = () => {
     if (isMobile) setOpenMobile(false);
@@ -297,7 +314,7 @@ function DashboardLayoutContent({
 
           <SidebarContent className="gap-0">
             <SidebarMenu className="px-2 py-1">
-              {menuItems
+              {visibleMenuItems
                 .map(item => {
                   const isActive = item.hash
                     ? location === item.path &&

@@ -46,6 +46,10 @@ export function narrowSuggestions<T extends { scope: DiscoveryScope }>(
 }
 
 export function describeNarrowing(narrowedBy: DiscoveryNarrowing, scope: DiscoveryScope) {
+  if (normalizeScopeValue(scope.college) === "خريج") {
+    if (narrowedBy === "college") return "مجتمع الخريجين";
+    return `مجال ${scope.department}`;
+  }
   if (narrowedBy === "year") return `${scope.department} · ${scope.academicYear}`;
   if (narrowedBy === "department") return scope.department;
   return scope.college;

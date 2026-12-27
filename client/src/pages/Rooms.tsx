@@ -96,7 +96,7 @@ function SuggestedRooms({
         <h2 className="font-display text-2xl font-bold text-[#371931] dark:text-[#fff3e5]">مقترحة لك</h2>
         <Card className="border-dashed bg-transparent dark:border-white/15">
           <CardContent className="py-8 text-center text-sm text-[#705466]">
-            أكمل كليتك وقسمك في الإعدادات لنعرض لك غرف دفعتك.
+            أكمل كليتك أو مجالك المهني في الإعدادات لنعرض لك غرف دفعتك أو مجتمع مجالك.
           </CardContent>
         </Card>
       </section>
