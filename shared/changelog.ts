@@ -19,6 +19,15 @@ export type AppUpdateEntry = {
 
 export const APP_UPDATES: readonly AppUpdateEntry[] = [
   {
+    id: "2026-12-27-welcome-dua",
+    date: "2026-12-27",
+    badge: "جديد",
+    title: "رسالة ترحيب ودعاء نبوي بالكاركتر",
+    summary: "أول ما مستخدم جديد ينضم لأجزخانة، رفيقنا بيستقبله بترحيب دافئ ودعاء من أدعية النبي ﷺ يفرح قلبه — وكمان عند ربط بوت Telegram.",
+    href: "/today",
+    ctaLabel: "افتح لوحة اليوم",
+  },
+  {
     id: "2026-12-27-ctrl-k-search",
     date: "2026-12-27",
     badge: "جديد",

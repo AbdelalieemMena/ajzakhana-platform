@@ -55,6 +55,7 @@ import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
 import { QuickSearchPalette } from "./QuickSearchPalette";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
+import { WelcomeDuaModal, hasSeenWelcomeDua } from "./WelcomeDuaModal";
 import { WhatsNewBell } from "./WhatsNewBell";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
@@ -220,6 +221,7 @@ function DashboardLayoutContent({
     staleTime: 60_000,
   });
   const [navbarTourOpen, setNavbarTourOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const experience = resolveUserExperience(
     profileQuery.data as { userCategory?: string | null; studentLevel?: string | null } | null | undefined
@@ -247,16 +249,26 @@ function DashboardLayoutContent({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // Show the joyful mascot + prophetic dua welcome once after the user's
+  // personal profile is saved. The navbar spotlight tour waits until it closes.
+  useEffect(() => {
+    if (!user?.id || !profileQuery.data) return;
+    if (!hasSeenWelcomeDua(user.id)) {
+      const timer = window.setTimeout(() => setWelcomeOpen(true), 300);
+      return () => window.clearTimeout(timer);
+    }
+  }, [user?.id, profileQuery.data]);
+
   // Auto-run the interactive navbar spotlight tour once on /today after the
-  // user's personal profile already exists (so it never stacks over the
-  // first-entry student/graduate modal).
+  // user's personal profile already exists AND the welcome dua has been seen.
   useEffect(() => {
     if (location !== "/today") return;
     if (!user?.id || !profileQuery.data) return;
+    if (!hasSeenWelcomeDua(user.id)) return;
     if (hasSeenNavbarTour(user.id)) return;
     const timer = window.setTimeout(() => setNavbarTourOpen(true), 450);
     return () => window.clearTimeout(timer);
-  }, [location, user?.id, profileQuery.data]);
+  }, [location, user?.id, profileQuery.data, welcomeOpen]);
 
   useEffect(() => {
     if (
@@ -611,6 +623,19 @@ function DashboardLayoutContent({
         <main className="page-motion relative isolate flex-1 min-w-0 overflow-x-hidden px-3.5 py-4 sm:px-5 md:p-6 lg:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <AppBackdrop />
           <ProfileOnboardingModal />
+          <WelcomeDuaModal
+            open={welcomeOpen}
+            onClose={() => setWelcomeOpen(false)}
+            onStartTour={
+              user?.id && !hasSeenNavbarTour(user.id)
+                ? () => setNavbarTourOpen(true)
+                : undefined
+            }
+            userId={user?.id}
+            userName={user?.name}
+            soundEnabled={settingsQuery.data?.soundEnabled ?? true}
+            soundVolume={settingsQuery.data?.soundVolume ?? 70}
+          />
           <NavbarOnboardingTour
             open={navbarTourOpen}
             onClose={() => setNavbarTourOpen(false)}

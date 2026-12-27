@@ -340,7 +340,11 @@ export function linkPromptMessage(appUrl: string): TelegramMessage {
 export function linkedMessage(firstName: string, appUrl: string): TelegramMessage {
   return {
     text: [
-      `✅ تم الربط يا ${escapeMarkdown(firstName)}!`,
+      `✅ تم الربط يا ${escapeMarkdown(firstName)}! نوّرت أجزخانة 🌟`,
+      "",
+      "🤲 *دعاء من القلب ليك:*",
+      "«اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا»",
+      "",
       "هتوصلك رسالة الصباح وتذكيراتك هنا في المحادثة الخاصة، مش في جروب الكميونتي. 🌅",
     ].join("\n"),
     buttons: [[{ text: "📅 افتح أجزخانة", url: appUrl }]],
