@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Award, Flame, Sparkles, UserRound, X } from "lucide-react";
+import { brandMascot } from "@/lib/brandAssets";
 import type { UserExperience } from "@shared/userExperience";
 
 export const PROFILE_TOUR_KEY = "ajzakhana-profile-tour-seen-v2";
@@ -229,7 +230,7 @@ export function ProfileOnboardingTour({
       aria-labelledby="profile-tour-title"
       dir="rtl"
     >
-      <div className="tour-card-enter relative w-full max-w-xl overflow-hidden rounded-[2.25rem] border border-[#d4af5a]/30 bg-[linear-gradient(160deg,#371931_0%,#241021_62%,#1b0c18_100%)] p-6 text-[#fff3e5] shadow-[0_32px_100px_rgba(0,0,0,.55)] sm:p-9">
+      <div className="tour-card-enter relative max-h-[92vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-[2.25rem] border border-[#d4af5a]/30 bg-[linear-gradient(160deg,#371931_0%,#241021_62%,#1b0c18_100%)] p-6 text-[#fff3e5] shadow-[0_32px_100px_rgba(0,0,0,.55)] sm:p-9">
         {/* Soft decorative glow behind the spotlighted text */}
         <div
           aria-hidden="true"
@@ -265,13 +266,36 @@ export function ProfileOnboardingTour({
           </button>
         </div>
 
-        {/* Title */}
-        <h2
-          id="profile-tour-title"
-          className="relative mt-6 font-display text-3xl leading-snug text-[#fff3e5] sm:text-4xl"
-        >
-          {step.title}
-        </h2>
+        {/* Mascot + step headline */}
+        <div className="relative mt-5 flex flex-col-reverse items-center gap-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-right">
+          <div className="min-w-0 flex-1">
+            <h2
+              id="profile-tour-title"
+              className="font-display text-3xl leading-snug text-[#fff3e5] sm:text-4xl"
+            >
+              {step.title}
+            </h2>
+            <p className="mt-2 text-xs leading-6 text-[#ead9dd]/80 sm:text-sm">
+              رفيقك في أجزخانة بيحكي لك خطوة بخطوة…
+            </p>
+          </div>
+          <div className="relative shrink-0">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-2 rounded-full bg-[radial-gradient(circle,rgba(139,194,186,.32)_0%,rgba(212,175,90,.16)_52%,transparent_75%)] blur-xl"
+            />
+            <picture key={step.id} className="tour-mascot-enter relative block">
+              <source srcSet={brandMascot.webp} type="image/webp" />
+              <img
+                src={brandMascot.png}
+                alt="رفيق أجزخانة"
+                className="tour-mascot-float h-28 w-28 object-contain drop-shadow-[0_18px_32px_rgba(0,0,0,.45)] sm:h-36 sm:w-36"
+                width={144}
+                height={144}
+              />
+            </picture>
+          </div>
+        </div>
 
         {/* Line-by-line typewriter canvas (click to finish revealing the lines) */}
         <div

@@ -8,6 +8,7 @@ import React, { useEffect, useState } from "react";
 import { Briefcase, GraduationCap, School, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { brandMascot } from "@/lib/brandAssets";
 import { trpc } from "@/lib/trpc";
 import {
   Dialog,
@@ -513,16 +514,36 @@ export function ProfileOnboardingModal() {
         dir="rtl"
       >
         <DialogHeader className="border-b border-[#371931]/10 bg-[#371931] px-6 py-5 text-right sm:text-right">
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#d4af5a]">
-            <Sparkles className="h-3.5 w-3.5" />
-            أهلًا بيك{firstName ? ` يا ${firstName}` : ""} في أجزخانة
-          </p>
-          <DialogTitle className="mt-1 font-display text-3xl text-[#fff3e5]">
-            خلّينا نظبّطها على مقاسك
-          </DialogTitle>
-          <DialogDescription className="mt-1 text-sm text-[#ead9dd]">
-            دقيقة واحدة نعرف فيها إنت طالب ولا خريج، وتقدر تعدّلها في أي وقت من الإعدادات.
-          </DialogDescription>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#d4af5a]">
+                <Sparkles className="h-3.5 w-3.5" />
+                أهلًا بيك{firstName ? ` يا ${firstName}` : ""} في أجزخانة
+              </p>
+              <DialogTitle className="mt-1 font-display text-3xl text-[#fff3e5]">
+                خلّينا نظبّطها على مقاسك
+              </DialogTitle>
+              <DialogDescription className="mt-1 text-sm text-[#ead9dd]">
+                دقيقة واحدة نعرف فيها إنت طالب ولا خريج، وتقدر تعدّلها في أي وقت من الإعدادات.
+              </DialogDescription>
+            </div>
+            <div className="relative shrink-0">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-[radial-gradient(circle,rgba(139,194,186,.32)_0%,transparent_72%)] blur-lg"
+              />
+              <picture className="relative block">
+                <source srcSet={brandMascot.webp} type="image/webp" />
+                <img
+                  src={brandMascot.png}
+                  alt="رفيق أجزخانة"
+                  className="tour-mascot-float h-16 w-16 object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,.4)] sm:h-24 sm:w-24"
+                  width={96}
+                  height={96}
+                />
+              </picture>
+            </div>
+          </div>
         </DialogHeader>
         <div className="p-6">
           <PersonalProfileForm

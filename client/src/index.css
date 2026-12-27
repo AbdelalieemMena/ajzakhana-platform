@@ -3056,10 +3056,31 @@ html.dark .app-backdrop {
   animation: tourCaretBlink 900ms steps(1) infinite;
 }
 
+@keyframes tourMascotEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tour-mascot-enter {
+  animation: tourMascotEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-mascot-float {
+  animation: soft-float 4.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tour-card-enter,
   .tour-line-enter,
-  .tour-caret {
+  .tour-caret,
+  .tour-mascot-enter,
+  .tour-mascot-float {
     animation: none;
   }
 }
