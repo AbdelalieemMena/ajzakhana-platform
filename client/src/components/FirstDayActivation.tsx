@@ -3,6 +3,7 @@ import { BookOpen, ChevronLeft, GraduationCap, TimerReset } from "lucide-react";
 import { toast } from "sonner";
 import { FocusTimer } from "@/components/FocusTimer";
 import { trpc } from "@/lib/trpc";
+import type { UserExperience } from "@shared/userExperience";
 import {
   ACTIVATION_SEMESTERS,
   ACTIVATION_YEARS,
@@ -24,6 +25,7 @@ export default function FirstDayActivation({
   subjects,
   soundEnabled,
   soundVolume,
+  experience = "university",
   onReadyToFocus,
   onCompleteSession,
 }: {
@@ -31,9 +33,12 @@ export default function FirstDayActivation({
   subjects: SubjectLike[];
   soundEnabled: boolean;
   soundVolume: number;
+  experience?: UserExperience;
   onReadyToFocus: (input: { subjectId: string; subjectItemId: string; goal: string }) => void;
   onCompleteSession: (durationMinutes: number, linked?: { subjectId?: string; subjectItemId?: string; goal?: string }) => void;
 }) {
+  const isGrad = experience === "graduate";
+  const isHs = experience === "high_school";
   const utils = trpc.useUtils();
   const saveAcademic = trpc.profile.saveAcademic.useMutation();
   const addSubject = trpc.product.study.addSubject.useMutation();
@@ -44,7 +49,9 @@ export default function FirstDayActivation({
   const [academicYear, setAcademicYear] = useState("الأولى");
   const [semester, setSemester] = useState("الأول");
   const [subjectTitle, setSubjectTitle] = useState("");
-  const [lectureTitle, setLectureTitle] = useState("المحاضرة الأولى");
+  const [lectureTitle, setLectureTitle] = useState(
+    isGrad ? "أول درس أو هدف" : isHs ? "أول حصة" : "المحاضرة الأولى"
+  );
   const [goal, setGoal] = useState("");
 
   const summary = useMemo(() => summarizeStudyForActivation(subjects), [subjects]);
@@ -137,9 +144,13 @@ export default function FirstDayActivation({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <p className="text-sm font-bold text-[#9b7b3d]">أول يومك في ثلاث دقائق</p>
-          <h2 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">كلية، مادة، ثم جلسة.</h2>
+          <h2 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">
+            {isGrad ? "مسارك، هدفك، ثم جلسة." : isHs ? "مادتك، حصتك، ثم جلسة." : "كلية، مادة، ثم جلسة."}
+          </h2>
           <p className="mt-2 max-w-xl text-sm leading-7 text-[#ead9dd]">
-            هذا يكفي لتلمس أثر أجزخانة: ملف جامعي، محاضرة لها زمن، وخمس وعشرون دقيقة تركيز.
+            {isGrad
+              ? "ده يكفي عشان تحس بأثر أجزخانة: مسار تطوير واضح، هدف محدد، وخمس وعشرون دقيقة تركيز."
+              : "هذا يكفي لتلمس أثر أجزخانة: ملف جامعي، محاضرة لها زمن، وخمس وعشرون دقيقة تركيز."}
           </p>
         </div>
         <ol className="flex shrink-0 gap-2 text-xs font-bold">
@@ -185,15 +196,30 @@ export default function FirstDayActivation({
       {step === "subject" ? (
         <div className="mt-6 grid gap-3">
           <label className="text-xs font-bold text-[#ead9dd]">
-            أول مادة هذا الترم
-            <input value={subjectTitle} onChange={(event) => setSubjectTitle(event.target.value)} placeholder="مثال: علم الأدوية" className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2.5 text-sm text-[#fff3e5] outline-none placeholder:text-[#ead9dd]/70" />
+            {isGrad ? "أول كورس أو مسار تطوير" : "أول مادة هذا الترم"}
+            <input
+              value={subjectTitle}
+              onChange={(event) => setSubjectTitle(event.target.value)}
+              placeholder={isGrad ? "مثال: تطوير مهارة أو شهادة مهنية" : "مثال: علم الأدوية"}
+              className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2.5 text-sm text-[#fff3e5] outline-none placeholder:text-[#ead9dd]/70"
+            />
           </label>
           <label className="text-xs font-bold text-[#ead9dd]">
-            أول محاضرة
-            <input value={lectureTitle} onChange={(event) => setLectureTitle(event.target.value)} placeholder="مثال: الجهاز العصبي" className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2.5 text-sm text-[#fff3e5] outline-none placeholder:text-[#ead9dd]/70" />
+            {isGrad ? "أول درس أو مهمة" : isHs ? "أول حصة" : "أول محاضرة"}
+            <input
+              value={lectureTitle}
+              onChange={(event) => setLectureTitle(event.target.value)}
+              placeholder={isGrad ? "مثال: الوحدة الأولى أو فصل من كتاب" : "مثال: الجهاز العصبي"}
+              className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2.5 text-sm text-[#fff3e5] outline-none placeholder:text-[#ead9dd]/70"
+            />
           </label>
           <button type="button" disabled={addSubject.isPending || addItem.isPending} onClick={() => void saveSubject()} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#9b7b3d] px-5 py-3 text-sm font-bold text-[#371931]">
-            <BookOpen className="h-4 w-4" /> {addSubject.isPending || addItem.isPending ? "جارٍ التجهيز…" : "أضف المادة وافتح الجلسة"}
+            <BookOpen className="h-4 w-4" />{" "}
+            {addSubject.isPending || addItem.isPending
+              ? "جارٍ التجهيز…"
+              : isGrad
+                ? "أضف المسار وافتح الجلسة"
+                : "أضف المادة وافتح الجلسة"}
           </button>
         </div>
       ) : null}

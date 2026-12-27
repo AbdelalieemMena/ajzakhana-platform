@@ -225,6 +225,7 @@ export default function Today() {
       subjects={study.data ?? []}
       soundEnabled={settings.data?.soundEnabled ?? true}
       soundVolume={settings.data?.soundVolume ?? 70}
+      experience={experience}
       onReadyToFocus={(input) => { setSubjectId(input.subjectId); setSubjectItemId(input.subjectItemId); setGoal(input.goal); }}
       onCompleteSession={(durationMinutes, linked) => finishFocus(durationMinutes, linked)}
     /> : null}

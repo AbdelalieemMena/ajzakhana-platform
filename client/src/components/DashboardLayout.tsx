@@ -31,6 +31,7 @@ import {
   CalendarDays,
   CircleDollarSign,
   Clock3,
+  Compass,
   GraduationCap,
   Home,
   Layers,
@@ -50,6 +51,7 @@ import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { ProfileOnboardingModal } from "./PersonalProfileCard";
+import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
@@ -210,6 +212,11 @@ function DashboardLayoutContent({
   const profileQuery = trpc.profile.getAcademic.useQuery(undefined, {
     enabled: Boolean(user),
   });
+  const settingsQuery = trpc.product.settings.get.useQuery(undefined, {
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+  const [navbarTourOpen, setNavbarTourOpen] = useState(false);
   const experience = resolveUserExperience(
     profileQuery.data as { userCategory?: string | null; studentLevel?: string | null } | null | undefined
   );
@@ -224,6 +231,17 @@ function DashboardLayoutContent({
   const closeMobileIfOpen = () => {
     if (isMobile) setOpenMobile(false);
   };
+
+  // Auto-run the interactive navbar spotlight tour once on /today after the
+  // user's personal profile already exists (so it never stacks over the
+  // first-entry student/graduate modal).
+  useEffect(() => {
+    if (location !== "/today") return;
+    if (!user?.id || !profileQuery.data) return;
+    if (hasSeenNavbarTour(user.id)) return;
+    const timer = window.setTimeout(() => setNavbarTourOpen(true), 450);
+    return () => window.clearTimeout(timer);
+  }, [location, user?.id, profileQuery.data]);
 
   useEffect(() => {
     if (
@@ -328,6 +346,7 @@ function DashboardLayoutContent({
                       key={`${item.path}-${item.hash ?? "page"}`}
                     >
                       <SidebarMenuButton
+                        data-tour-id={item.hash ? `${item.path}#${item.hash}` : item.path}
                         isActive={isActive}
                         onClick={() => {
                           setLocation(item.path);
@@ -361,69 +380,97 @@ function DashboardLayoutContent({
                   );
                 })}
             </SidebarMenu>
-            {!isCollapsed ? (
-              <p className="px-4 pb-2 pt-4 text-[11px] font-bold tracking-[.18em] text-[#9b7b3d]">
-                عبادتي
-              </p>
-            ) : null}
-            <SidebarMenu className="px-2 pb-2">
-              {worshipItems.map(item => {
-                const isActive =
-                  location === item.path ||
-                  (item.path.startsWith("/today#") &&
-                    location === "/today" &&
-                    window.location.hash === item.path.slice("/today".length));
-                return (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      onClick={() => {
-                        const [path, hash] = item.path.split("#");
-                        setLocation(path);
-                        closeMobileIfOpen();
-                        if (hash)
-                          window.setTimeout(
-                            () =>
-                              document.getElementById(hash)?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              }),
-                            40
-                          );
-                      }}
-                      tooltip={item.label}
-                      className="group relative h-11 rounded-2xl px-3 font-bold transition-all duration-200 hover:-translate-x-1 hover:bg-[#ead9dd]/75 data-[active=true]:bg-[#371931] data-[active=true]:text-[#fff3e5]"
-                    >
-                      <span
-                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-colors ${isActive ? "bg-[#fff3e5]/15 text-[#9b7b3d]" : "bg-[#ead9dd]/75 text-[#705466] group-hover:bg-[#fff3e5]"}`}
+            <div data-tour-id="worship-section">
+              {!isCollapsed ? (
+                <p className="px-4 pb-2 pt-4 text-[11px] font-bold tracking-[.18em] text-[#9b7b3d]">
+                  عبادتي
+                </p>
+              ) : null}
+              <SidebarMenu className="px-2 pb-2">
+                {worshipItems.map(item => {
+                  const isActive =
+                    location === item.path ||
+                    (item.path.startsWith("/today#") &&
+                      location === "/today" &&
+                      window.location.hash === item.path.slice("/today".length));
+                  return (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton
+                        isActive={isActive}
+                        onClick={() => {
+                          const [path, hash] = item.path.split("#");
+                          setLocation(path);
+                          closeMobileIfOpen();
+                          if (hash)
+                            window.setTimeout(
+                              () =>
+                                document.getElementById(hash)?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                }),
+                              40
+                            );
+                        }}
+                        tooltip={item.label}
+                        className="group relative h-11 rounded-2xl px-3 font-bold transition-all duration-200 hover:-translate-x-1 hover:bg-[#ead9dd]/75 data-[active=true]:bg-[#371931] data-[active=true]:text-[#fff3e5]"
                       >
-                        <item.icon className="h-4 w-4" />
-                      </span>
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+                        <span
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-colors ${isActive ? "bg-[#fff3e5]/15 text-[#9b7b3d]" : "bg-[#ead9dd]/75 text-[#705466] group-hover:bg-[#fff3e5]"}`}
+                        >
+                          <item.icon className="h-4 w-4" />
+                        </span>
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </div>
           </SidebarContent>
 
           <SidebarFooter className="p-3">
-            <SidebarStreakPulse
-              collapsed={isCollapsed && !isMobile}
-              onOpenToday={() => {
-                setLocation("/today");
-                closeMobileIfOpen();
-                window.setTimeout(
-                  () =>
-                    document
-                      .getElementById("focus-timer")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                  60
-                );
-              }}
-            />
+            {!isCollapsed || isMobile ? (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileIfOpen();
+                  setNavbarTourOpen(true);
+                }}
+                className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#d4af5a]/45 bg-[#371931] px-3 py-2.5 text-xs font-bold text-[#fff3e5] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#5b334f] dark:bg-[#9b7b3d] dark:text-[#2a1525]"
+              >
+                <Compass className="h-4 w-4 text-[#d4af5a] dark:text-[#2a1525]" />
+                <span>جولة في القائمة (بصوت)</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setNavbarTourOpen(true)}
+                aria-label="جولة في القائمة"
+                title="جولة في القائمة"
+                className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-[#371931] text-[#d4af5a] transition hover:-translate-y-0.5 dark:bg-[#9b7b3d] dark:text-[#2a1525]"
+              >
+                <Compass className="h-4 w-4" />
+              </button>
+            )}
+            <div data-tour-id="streak-pulse">
+              <SidebarStreakPulse
+                collapsed={isCollapsed && !isMobile}
+                onOpenToday={() => {
+                  setLocation("/today");
+                  closeMobileIfOpen();
+                  window.setTimeout(
+                    () =>
+                      document
+                        .getElementById("focus-timer")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    60
+                  );
+                }}
+              />
+            </div>
             {!isCollapsed ? (
               <a
+                data-tour-id="telegram-community"
                 href="https://t.me/Ajzak7hana"
                 target="_blank"
                 rel="noreferrer"
@@ -441,6 +488,7 @@ function DashboardLayoutContent({
               </a>
             ) : (
               <a
+                data-tour-id="telegram-community"
                 href="https://t.me/Ajzak7hana"
                 target="_blank"
                 rel="noreferrer"
@@ -512,6 +560,16 @@ function DashboardLayoutContent({
         <main className="page-motion relative isolate flex-1 min-w-0 overflow-x-hidden px-3.5 py-4 sm:px-5 md:p-6 lg:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <AppBackdrop />
           <ProfileOnboardingModal />
+          <NavbarOnboardingTour
+            open={navbarTourOpen}
+            onClose={() => setNavbarTourOpen(false)}
+            userId={user?.id}
+            userName={user?.name}
+            experience={experience}
+            isMobile={isMobile}
+            soundEnabled={settingsQuery.data?.soundEnabled ?? true}
+            soundVolume={settingsQuery.data?.soundVolume ?? 70}
+          />
           <AchievementSharePrompt />
           {children}
         </main>
