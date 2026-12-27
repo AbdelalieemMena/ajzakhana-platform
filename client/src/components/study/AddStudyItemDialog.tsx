@@ -16,16 +16,18 @@ type ItemType = "lecture" | "exam";
 export function AddStudyItemDialog({
   subjectTitle,
   pending,
+  triggerLabel = "أضف محاضرة",
   onCreate,
 }: {
   subjectTitle: string;
   pending?: boolean;
+  triggerLabel?: string;
   onCreate: (input: {
     title: string;
     itemType: ItemType;
     scheduledFor: Date | null;
     targetMinutes: number;
-  }) => void;
+  }) => Promise<unknown> | void;
 }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -40,22 +42,28 @@ export function AddStudyItemDialog({
     setTargetMinutes(String(DEFAULT_LECTURE_TARGET_MINUTES));
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = title.trim();
     if (trimmed.length < 2) return;
     const parsedTarget = Number(targetMinutes);
-    onCreate({
-      title: trimmed,
-      itemType,
-      scheduledFor: scheduledDate ? new Date(`${scheduledDate}T12:00:00`) : null,
-      targetMinutes:
-        Number.isFinite(parsedTarget) && parsedTarget >= 15
-          ? Math.min(600, Math.round(parsedTarget))
-          : DEFAULT_LECTURE_TARGET_MINUTES,
-    });
-    reset();
-    setOpen(false);
+    const scheduled = scheduledDate ? new Date(`${scheduledDate}T12:00:00`) : null;
+    if (scheduled && Number.isNaN(scheduled.getTime())) return;
+    try {
+      await onCreate({
+        title: trimmed,
+        itemType,
+        scheduledFor: scheduled,
+        targetMinutes:
+          Number.isFinite(parsedTarget) && parsedTarget >= 15
+            ? Math.min(600, Math.round(parsedTarget))
+            : DEFAULT_LECTURE_TARGET_MINUTES,
+      });
+      reset();
+      setOpen(false);
+    } catch {
+      // Keep the dialog open with the user's input when saving fails.
+    }
   };
 
   return (
@@ -66,7 +74,7 @@ export function AddStudyItemDialog({
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#371931] px-4 py-2.5 text-sm font-bold text-[#fff3e5] transition hover:-translate-y-0.5"
         >
           <Plus className="h-4 w-4" />
-          أضف محاضرة
+          {triggerLabel}
         </button>
       </DialogTrigger>
       <DialogContent

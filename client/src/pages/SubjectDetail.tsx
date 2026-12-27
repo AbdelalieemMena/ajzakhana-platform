@@ -25,12 +25,14 @@ export default function SubjectDetail() {
       void utils.product.study.list.invalidate();
       toast.success("أُضيف العنصر إلى المادة.");
     },
+    onError: (error) => toast.error(error.message || "تعذر إضافة العنصر الآن."),
   });
   const updateItemTarget = trpc.product.study.updateItemTarget.useMutation({
     onSuccess: () => {
       void utils.product.study.detail.invalidate({ subjectId });
       void utils.product.study.list.invalidate();
     },
+    onError: (error) => toast.error(error.message || "تعذر تحديث الوقت المستهدف."),
   });
   // toggleItem flips server-side and takes no target state, so each item stays
   // locked until its request and the refetch after it settle; otherwise a
@@ -48,6 +50,7 @@ export default function SubjectDetail() {
       utils.product.study.detail.invalidate({ subjectId }),
       utils.product.study.list.invalidate(),
     ]),
+    onError: (error) => toast.error(error.message || "تعذر تحديث حالة العنصر."),
     onSettled: (_data, _error, { id }) => lockItem(id, false),
   });
   const addFocus = trpc.product.today.addFocus.useMutation({
@@ -56,6 +59,7 @@ export default function SubjectDetail() {
       void utils.product.study.list.invalidate();
       void utils.product.today.get.invalidate();
     },
+    onError: (error) => toast.error(error.message || "تعذر حفظ جلسة التركيز."),
   });
 
   if (detail.isLoading) {
@@ -123,7 +127,7 @@ export default function SubjectDetail() {
               <AddStudyItemDialog
                 subjectTitle={subject.title}
                 pending={addItem.isPending}
-                onCreate={input => addItem.mutate({ subjectId: subject.id, ...input })}
+                onCreate={input => addItem.mutateAsync({ subjectId: subject.id, ...input })}
               />
             </div>
           </div>
@@ -180,7 +184,7 @@ export default function SubjectDetail() {
               <Target className="h-6 w-6 text-[#5b334f]" />
             </div>
             {subject.timeline.length ? (
-              <div className="relative mt-7 space-y-5 before:absolute before:right-[1.1rem] before:top-2 before:h-[calc(100%-1rem)] before:w-px before:bg-[#fff3e5] dark:before:bg-white/15">
+              <div className="relative mt-7 space-y-5 before:absolute before:right-[1.1rem] before:top-2 before:h-[calc(100%-1rem)] before:w-px before:bg-[#371931]/15 dark:before:bg-white/15">
                 {subject.timeline.map(event => {
                   const Icon = kindIcons[event.kind] ?? FileText;
                   return (

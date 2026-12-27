@@ -15,10 +15,13 @@ export const weeklyProgressInput = z.object({
   weekStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+const validCalendarYear = (value: Date) =>
+  !Number.isNaN(value.getTime()) && value.getUTCFullYear() >= 2000 && value.getUTCFullYear() <= 2100;
+
 export const academicTermInput = z.object({
   title: z.string().trim().min(2).max(120),
-  startsAt: z.coerce.date(),
-  endsAt: z.coerce.date(),
+  startsAt: z.coerce.date().refine(validCalendarYear, "اختر تاريخ بداية صحيح"),
+  endsAt: z.coerce.date().refine(validCalendarYear, "اختر تاريخ نهاية صحيح"),
   isCurrent: z.boolean().default(false),
 }).superRefine((value, ctx) => {
   if (value.endsAt <= value.startsAt) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "نهاية الفصل يجب أن تكون بعد بدايته" });
@@ -33,7 +36,7 @@ export const subjectInput = z.object({
 export const academicExamInput = z.object({
   subjectId: z.number().int().positive(),
   title: z.string().trim().min(2).max(180),
-  scheduledFor: z.coerce.date(),
+  scheduledFor: z.coerce.date().refine(validCalendarYear, "اختر موعد امتحان صحيح"),
   notes: z.string().trim().max(1200).nullable().optional(),
 });
 

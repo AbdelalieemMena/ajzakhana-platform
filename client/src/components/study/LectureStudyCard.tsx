@@ -118,7 +118,7 @@ export function LectureStudyCard({
           </span>
           <span className="min-w-0">
             <strong
-              className={`block truncate ${item.status === "done" ? "text-[#705466] line-through" : "text-[#5b334f] dark:text-[#fff3e5]"}`}
+              className={`block truncate ${item.status === "done" ? "text-[#705466] line-through dark:text-[#ead9dd]/65" : "text-[#5b334f] dark:text-[#fff3e5]"}`}
             >
               {item.title}
             </strong>

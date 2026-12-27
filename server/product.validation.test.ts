@@ -11,9 +11,12 @@ describe("product feature validation", () => {
     expect(worshipInput.safeParse({ dateKey: "2026-08-20", fajrDone: true, dhuhrDone: false, asrDone: false, maghribDone: false, ishaDone: false, wirdPages: 4 }).success).toBe(true);
   });
 
-  it("accepts an academic term and rejects reversed dates", () => {
+  it("accepts an academic term and rejects reversed or malformed dates", () => {
     expect(academicTermInput.safeParse({ title: "خريف 2026", startsAt: "2026-09-01", endsAt: "2027-01-15", isCurrent: true }).success).toBe(true);
     expect(academicTermInput.safeParse({ title: "فصل خاطئ", startsAt: "2027-01-15", endsAt: "2026-09-01", isCurrent: false }).success).toBe(false);
+    expect(academicTermInput.safeParse({ title: "سنة خاطئة", startsAt: "0026-09-12", endsAt: "2027-01-15", isCurrent: false }).success).toBe(false);
+    expect(academicExamInput.safeParse({ subjectId: 4, title: "امتحان تالف", scheduledFor: null }).success).toBe(false);
+    expect(academicExamInput.safeParse({ subjectId: 4, title: "امتحان قديم", scheduledFor: "1970-01-01T00:00:00Z" }).success).toBe(false);
   });
 
   it("accepts university sources, exams, focus activities, and room types", () => {
