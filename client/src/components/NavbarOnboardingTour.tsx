@@ -337,7 +337,7 @@ function buildNavbarSteps(firstName: string | null, experience: UserExperience):
       icon: Settings2,
       lines: [
         "من هنا تعدّل هويتك (طالب/خريج)، الوضع الليلي، والألوان والصوت.",
-        "وتقدر تربط حساب Telegram عشان رسالتك الصباحية وتذكيراتك توصلك فين ما تختار.",
+        "وكمان تفعّل تنبيهات وصوت الأذان وقت الصلاة وتربط بوت Telegram عشان تذكيراتك توصلك حتى لو قافل المتصفح.",
       ],
     },
     {

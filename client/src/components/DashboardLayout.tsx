@@ -54,6 +54,7 @@ import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
 import { QuickSearchPalette } from "./QuickSearchPalette";
+import { PrayerAdhanWatcher } from "./PrayerAdhanWatcher";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
 import { WelcomeDuaModal, hasSeenWelcomeDua } from "./WelcomeDuaModal";
 import { WhatsNewBell } from "./WhatsNewBell";
@@ -320,6 +321,7 @@ function DashboardLayoutContent({
     <>
       <RoomNotificationListener />
       <ReminderNotificationListener />
+      <PrayerAdhanWatcher />
       <div className="relative shrink-0" ref={sidebarRef}>
         <Sidebar
           side="right"

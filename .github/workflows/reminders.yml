@@ -1,0 +1,28 @@
+name: scheduled-reminders
+
+on:
+  schedule:
+    # Free 5-minute trigger for prayer (pre-prayer + exact Adhan time),
+    # focus-session, exam, and room-goal reminders on Telegram + in-app.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  dispatch-reminders:
+    name: Dispatch due reminders
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call scheduled reminders endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://ajzakhana-platform.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::CRON_SECRET is not set in GitHub Actions Secrets yet. Skipping reminder dispatch cleanly."
+            exit 0
+          fi
+          curl -fsS --max-time 45 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/scheduled/reminders?window=10"
+          echo ""

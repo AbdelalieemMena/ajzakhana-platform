@@ -75,6 +75,21 @@ describe("reminders pure logic", () => {
     expect(due[1]?.title).toContain("المغرب");
   });
 
+  it("emits an exact-time prayer_adhan reminder when Adhan arrives", () => {
+    // 2026-12-20 16:42Z == 18:42 Cairo (UTC+2 in winter).
+    const now = new Date("2026-12-20T16:42:00Z");
+    const due = evaluateDueReminders({
+      preference: { ...basePreference, focusEnabled: false },
+      prayerTimings: [{ key: "Maghrib", label: "المغرب", time: "18:40" }],
+      now,
+      windowMinutes: 10,
+    });
+
+    expect(due.map((r) => r.kind)).toEqual(["prayer_adhan"]);
+    expect(due[0]?.dedupeKey).toBe("prayer_adhan:7:Maghrib:2026-12-20");
+    expect(due[0]?.title).toBe("حان الآن أذان المغرب");
+  });
+
   it("skips disabled channels and out-of-window reminders", () => {
     const now = new Date("2026-12-20T10:00:00Z");
     const due = evaluateDueReminders({

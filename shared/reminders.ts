@@ -4,7 +4,12 @@
 // midnight wrap-around, deduplication keys and Markdown escaping directly.
 import { escapeMarkdown, type TelegramMessage } from "./telegram.js";
 
-export type ReminderKind = "focus" | "prayer" | "exam_upcoming" | "capstone_overdue";
+export type ReminderKind =
+  | "focus"
+  | "prayer"
+  | "prayer_adhan"
+  | "exam_upcoming"
+  | "capstone_overdue";
 
 export type ReminderCandidate = {
   kind: ReminderKind;
@@ -133,15 +138,29 @@ export function evaluateDueReminders(input: {
       const rawTime = input.prayerTimings.find((entry) => entry.key === key)?.time;
       const prayerMinutes = parseClockMinutes(rawTime);
       if (prayerMinutes === null) continue;
-      const target = ((prayerMinutes - preference.prayerMinutesBefore) % 1440 + 1440) % 1440;
-      if (!isWithinReminderWindow(local.minutesOfDay, target, windowMinutes)) continue;
-      due.push({
-        kind: "prayer",
-        title: `اقترب وقت صلاة ${label}`,
-        content: `باقي ${preference.prayerMinutesBefore} دقائق. خذ مساحة بسيطة للاستعداد.`,
-        dedupeKey: `prayer:${preference.id}:${key}:${local.date}`,
-        scheduledFor: now,
-      });
+
+      if (preference.prayerMinutesBefore > 0) {
+        const target = ((prayerMinutes - preference.prayerMinutesBefore) % 1440 + 1440) % 1440;
+        if (isWithinReminderWindow(local.minutesOfDay, target, windowMinutes)) {
+          due.push({
+            kind: "prayer",
+            title: `اقترب وقت صلاة ${label}`,
+            content: `باقي ${preference.prayerMinutesBefore} دقائق. خذ مساحة بسيطة للاستعداد.`,
+            dedupeKey: `prayer:${preference.id}:${key}:${local.date}`,
+            scheduledFor: now,
+          });
+        }
+      }
+
+      if (isWithinReminderWindow(local.minutesOfDay, prayerMinutes, windowMinutes)) {
+        due.push({
+          kind: "prayer_adhan",
+          title: `حان الآن أذان ${label}`,
+          content: "حيّ على الصلاة — خذ استراحة قصيرة وصلِّ ثم ارجع لخطوتك بهدوء.",
+          dedupeKey: `prayer_adhan:${preference.id}:${key}:${local.date}`,
+          scheduledFor: now,
+        });
+      }
     }
   }
 
@@ -151,6 +170,7 @@ export function evaluateDueReminders(input: {
 const REMINDER_ICON: Record<string, string> = {
   focus: "⏱",
   prayer: "🕌",
+  prayer_adhan: "🕌",
   exam_upcoming: "📝",
   capstone_overdue: "🎯",
 };

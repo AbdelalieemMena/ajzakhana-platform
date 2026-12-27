@@ -19,6 +19,15 @@ export type AppUpdateEntry = {
 
 export const APP_UPDATES: readonly AppUpdateEntry[] = [
   {
+    id: "2026-12-27-adhan-alerts",
+    date: "2026-12-27",
+    badge: "جديد",
+    title: "تنبيهات الأذان وصوت الصلاة في أجزخانة",
+    summary: "فعّل إشعارات الأذان وصوت الأذان أو نغمة هادئة وقت كل صلاة مباشرة من الإعدادات — وتذكير وقت الأذان نفسه عبر بوت Telegram لما تقفل المتصفح.",
+    href: "/settings",
+    ctaLabel: "إعدادات الأذان",
+  },
+  {
     id: "2026-12-27-welcome-dua",
     date: "2026-12-27",
     badge: "جديد",
