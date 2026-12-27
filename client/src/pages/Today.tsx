@@ -11,6 +11,8 @@ import QuranWird from "@/components/QuranWird";
 import PrayerSchedule from "@/components/PrayerSchedule";
 import { GraduateGrowthCard } from "@/components/GraduateGrowthCard";
 import { HighSchoolReviewCard } from "@/components/HighSchoolReviewCard";
+import { AzharBalanceCard } from "@/components/AzharBalanceCard";
+import { dailySeed, GENERAL_LIGHT_HUMOR, isAzharProfile, pickHumorLine } from "@shared/azharSupport";
 import { trpc } from "@/lib/trpc";
 import { describeScheduledSession, weekStartDateKey } from "@shared/roomCohort";
 import { getTodayCopy, resolveUserExperience } from "@shared/userExperience";
@@ -53,6 +55,8 @@ export default function Today() {
     | {
         userCategory?: string | null;
         studentLevel?: string | null;
+        university?: string | null;
+        college?: string | null;
         jobTitle?: string | null;
         workplace?: string | null;
         highSchoolTrack?: string | null;
@@ -61,6 +65,8 @@ export default function Today() {
     | null
     | undefined;
   const experience = resolveUserExperience(profileMeta);
+  const isAzhar = isAzharProfile(profileMeta);
+  const [smileOffset, setSmileOffset] = useState(0);
   const todayCopy = getTodayCopy(experience);
   const [focusPresetMinutes, setFocusPresetMinutes] = useState(25);
   const prayer = trpc.prayer.get.useQuery(coordinates, { enabled: Boolean(user) });
@@ -264,6 +270,7 @@ export default function Today() {
       <HighSchoolReviewCard
         track={profileMeta?.highSchoolTrack}
         grade={profileMeta?.academicYear}
+        schoolName={profileMeta?.university}
         onStartReview={({ goal: reviewGoal, durationMinutes }) => {
           setGoal(reviewGoal);
           setActivityType("review");
@@ -281,6 +288,45 @@ export default function Today() {
           );
         }}
       />
+    ) : null}
+    {isAzhar ? (
+      <AzharBalanceCard
+        isHighSchool={experience === "high_school"}
+        dateKey={dateKey}
+        onStartSession={({ goal: azharGoal, durationMinutes }) => {
+          setGoal(azharGoal);
+          setActivityType("review");
+          setFocusPresetMinutes(durationMinutes);
+          document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          toast.success(`جهّزنا لك جلسة ${durationMinutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+        }}
+        onScheduleTask={({ title: azharTitle, anchor: azharAnchor }) => {
+          addTask.mutate(
+            { dateKey, title: azharTitle, prayerAnchor: azharAnchor as "fajr" | "dhuhr" | "asr" | "maghrib" | "isha" | "anytime" },
+            {
+              onSuccess: () => toast.success("اتضافت المهمة لجدول يومك."),
+              onError: () => toast.error("تعذر إضافة المهمة الآن."),
+            }
+          );
+        }}
+      />
+    ) : experience === "university" ? (
+      <div
+        dir="rtl"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-[#371931]/10 bg-white/60 px-4 py-3 text-xs leading-6 text-[#5b334f] dark:border-white/10 dark:bg-white/[.06] dark:text-[#ead9dd]"
+      >
+        <p className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 shrink-0 text-[#9b7b3d]" />
+          <span>{pickHumorLine(false, dailySeed(dateKey) + smileOffset)}</span>
+        </p>
+        <button
+          type="button"
+          onClick={() => setSmileOffset((n) => (n + 1) % GENERAL_LIGHT_HUMOR.length)}
+          className="shrink-0 rounded-full border border-[#371931]/12 px-2.5 py-1 text-[11px] font-bold text-[#9b7b3d] transition hover:bg-[#ead9dd] dark:border-white/15"
+        >
+          غيرها
+        </button>
+      </div>
     ) : null}
     <section aria-label="اختصارات يومك" className="grid gap-3 sm:grid-cols-4">{todayCopy.shortcuts.map(({ label, hint, href }, index) => { const Icon = [BookOpen, Users, Sparkles, CalendarDays][index] ?? BookOpen; return <button key={href} onClick={() => setLocation(href)} className="group flex items-center gap-3 rounded-2xl border border-[#371931]/10 bg-white/55 p-4 text-right transition hover:-translate-y-0.5 hover:border-[#9b7b3d]/40 hover:bg-white"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ead9dd] text-[#705466] transition group-hover:bg-[#371931] group-hover:text-[#fff3e5]"><Icon className="h-4 w-4" /></span><span><strong className="block text-sm text-[#371931]">{label}</strong><small className="mt-1 block text-xs text-[#705466]">{hint}</small></span><ChevronLeft className="mr-auto h-4 w-4 text-[#705466] transition group-hover:-translate-x-1" /></button>; })}</section>
     <section id="focus-timer" className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]"><div className="rounded-[2rem] bg-[#371931] p-6 text-[#fff3e5] shadow-[0_20px_60px_rgba(55,25,49,.18)]"><div className="flex items-start justify-between"><div><p className="text-sm text-[#fff3e5]">إيقاع اليوم</p><h2 className="mt-2 font-display text-4xl">خطوة واحدة تكفي.</h2></div><div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10"><Clock3 className="h-5 w-5" /></div></div><div className="mt-8 h-3 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#9b7b3d] transition-all" style={{ width: `${progress}%` }} /></div><div className="mt-3 flex justify-between text-sm text-[#fff3e5]"><span>تقدمك اليوم</span><span>{progress}%</span></div><div className="mt-6 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-white/8 p-4"><p className="text-xs text-[#fff3e5]">جلسات مكتملة</p><p className="mt-2 text-3xl font-bold">{data?.sessions.length ?? 0}</p></div><div className="rounded-2xl bg-white/8 p-4"><p className="text-xs text-[#fff3e5]">صفحات الورد</p><p className="mt-2 text-3xl font-bold">{data?.worship.wirdPages ?? 0}</p></div></div></div>

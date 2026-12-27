@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { BookOpen, Flame, Plus, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { AZHAR_HIGH_SCHOOL_SHARIA_SUBJECTS, isAzharProfile } from "@shared/azharSupport";
 import { describeCountdown } from "@shared/studyPlan";
 
 const SUBJECTS_BY_TRACK: Record<string, string[]> = {
@@ -23,15 +24,21 @@ function trackSubjects(track?: string | null): string[] {
 export function HighSchoolReviewCard({
   track,
   grade,
+  schoolName,
   onStartReview,
   onScheduleTask,
 }: {
   track?: string | null;
   grade?: string | null;
+  schoolName?: string | null;
   onStartReview: (input: { goal: string; durationMinutes: number }) => void;
   onScheduleTask: (input: { title: string; anchor: string }) => void;
 }) {
-  const subjects = trackSubjects(track);
+  const isAzhar = isAzharProfile({ studentLevel: "high_school", highSchoolTrack: track, university: schoolName });
+  const baseSubjects = trackSubjects(track);
+  const subjects = isAzhar
+    ? Array.from(new Set([...baseSubjects, ...AZHAR_HIGH_SCHOOL_SHARIA_SUBJECTS.slice(0, 5)]))
+    : baseSubjects;
   const [selectedSubject, setSelectedSubject] = useState(subjects[0]);
   const [minutes, setMinutes] = useState(30);
   const exams = trpc.product.exams.listExams.useQuery();
@@ -49,7 +56,7 @@ export function HighSchoolReviewCard({
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#d4af5a]">
             <Sparkles className="h-3.5 w-3.5" />
-            مراجعة النهارده{grade ? ` · ${grade}` : ""}{track ? ` · ${track}` : ""}
+            مراجعة النهارده{isAzhar ? " · أزهر" : ""}{grade ? ` · ${grade}` : ""}{track ? ` · ${track}` : ""}
           </p>
           <h2 className="mt-2 font-display text-3xl leading-snug">
             خطوة ثابتة كل يوم تصنع المجموع.

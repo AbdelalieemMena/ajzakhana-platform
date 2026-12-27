@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { isAzharProfile } from "@shared/azharSupport";
 import {
   EGYPTIAN_COLLEGES,
   EGYPTIAN_UNIVERSITIES,
@@ -370,17 +371,28 @@ export function PersonalProfileForm({
                 onCustomChange={setHsTrackCustom}
               />
               <label className="block text-xs font-bold text-[#5b334f] sm:col-span-2 dark:text-[#ead9dd]">
-                اسم المدرسة (اختياري)
+                اسم المدرسة أو المعهد الأزهري (اختياري)
                 <input
                   type="text"
                   value={schoolName}
                   onChange={(event) => setSchoolName(event.target.value)}
-                  placeholder="مثال: مدرسة النيل الثانوية"
+                  placeholder="مثال: مدرسة النيل الثانوية أو معهد أزهري"
                   className={fieldClass}
                 />
               </label>
             </div>
           )}
+          {isAzharProfile({
+            userCategory: "student",
+            studentLevel,
+            university: studentLevel === "high_school" ? schoolName : resolveOptionValue(uniSel, uniCustom),
+            college: resolveOptionValue(collegeSel, collegeCustom),
+            highSchoolTrack: resolveOptionValue(hsTrackSel, hsTrackCustom),
+          }) ? (
+            <p className="rounded-2xl border border-[#d4af5a]/35 bg-[#371931]/5 px-4 py-2.5 text-xs font-bold leading-6 text-[#5b334f] dark:bg-white/10 dark:text-[#d4af5a]">
+              ✨ أهلًا بطالب الأزهر! هنراعِي معاك توازن المواد الشرعية والعربية مع مواد {studentLevel === "high_school" ? "تخصصك" : "كليتك"} جوه لوحة اليوم.
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
