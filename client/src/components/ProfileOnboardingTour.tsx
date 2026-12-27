@@ -47,6 +47,19 @@ function buildSteps(firstName: string | null, experience: UserExperience): TourS
 
   return [
     {
+      id: "intention",
+      kicker: "٠٠ · تذكرة قبل البداية",
+      title: "جدّد نيتك أولًا",
+      icon: Sparkles,
+      lines: [
+        "قال ﷺ: «إنَّما الأعمالُ بالنِّيَّاتِ، وإنَّما لكلِّ امرئٍ ما نوى».",
+        experience === "graduate"
+          ? "قبل ما تبدأ شغلك أو تعلّمك… انوِ إن وقتك وجهدك يكونوا نافعين وخالصين لله."
+          : "قبل ما تبدأ مذاكرتك… انوِ طلب العلم والبركة في وقتك ومجهودك لله.",
+        "النية الصادقة بتحوّل كل خطوة صغيرة لعبادة وأثر باقٍ.",
+      ],
+    },
+    {
       id: "welcome",
       kicker: "٠١ · بدايتك",
       title: greet,
@@ -230,16 +243,15 @@ export function ProfileOnboardingTour({
       aria-labelledby="profile-tour-title"
       dir="rtl"
     >
-      <div className="tour-card-enter relative max-h-[92vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-[2.25rem] border border-[#d4af5a]/30 bg-[linear-gradient(160deg,#371931_0%,#241021_62%,#1b0c18_100%)] p-6 text-[#fff3e5] shadow-[0_32px_100px_rgba(0,0,0,.55)] sm:p-9">
+      <div className="tour-card-enter tour-no-scrollbar relative max-h-[92vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-[2.25rem] border border-[#d4af5a]/30 bg-[linear-gradient(160deg,#371931_0%,#241021_62%,#1b0c18_100%)] p-6 text-[#fff3e5] shadow-[0_32px_100px_rgba(0,0,0,.55)] sm:p-9">
         {/* Soft decorative glow behind the spotlighted text */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-[#9b7b3d]/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-[#705466]/25 blur-3xl"
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2.25rem]"
+        >
+          <div className="absolute -top-24 -left-24 h-64 w-64 rounded-full bg-[#9b7b3d]/20 blur-3xl" />
+          <div className="absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-[#705466]/25 blur-3xl" />
+        </div>
 
         {/* Progress bar */}
         <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/10">

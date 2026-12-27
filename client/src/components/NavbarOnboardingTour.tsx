@@ -81,6 +81,20 @@ function buildNavbarSteps(firstName: string | null, experience: UserExperience):
 
   const raw: Array<TourStep & { gatePath?: string }> = [
     {
+      id: "intention",
+      kicker: "تذكرة قبل البداية",
+      title: "جدّد نيتك أولًا",
+      icon: Sparkles,
+      lines: [
+        "قال ﷺ: «إنَّما الأعمالُ بالنِّيَّاتِ، وإنَّما لكلِّ امرئٍ ما نوى».",
+        isGrad
+          ? "قبل ما تبدأ شغلك أو تعلّمك… انوِ إن وقتك وجهدك يكونوا نافعين وخالصين لله."
+          : "قبل ما تبدأ مذاكرتك… انوِ طلب العلم والبركة في وقتك ومجهودك لله.",
+        "النية الصادقة بتحوّل كل خطوة صغيرة لعبادة وأثر باقٍ.",
+      ],
+      badge: "بسم الله نبدأ",
+    },
+    {
       id: "welcome",
       kicker: "بداية الجولة",
       title: greet,
@@ -609,22 +623,21 @@ export function NavbarOnboardingTour({
 
       {/* Dialogue + mascot card */}
       <div
-        className={`tour-card-enter overflow-y-auto rounded-[2rem] border border-[#d4af5a]/35 bg-[linear-gradient(160deg,#371931_0%,#241021_64%,#1b0c18_100%)] p-5 text-[#fff3e5] shadow-[0_28px_90px_rgba(0,0,0,.6)] sm:p-7 ${
+        className={`tour-card-enter tour-no-scrollbar overflow-x-hidden overflow-y-auto rounded-[2rem] border border-[#d4af5a]/35 bg-[linear-gradient(160deg,#371931_0%,#241021_64%,#1b0c18_100%)] p-5 text-[#fff3e5] shadow-[0_28px_90px_rgba(0,0,0,.6)] sm:p-7 ${
           cardStyle
             ? ""
             : "fixed top-1/2 left-1/2 w-[min(92vw,34rem)] max-h-[90vh] -translate-x-1/2 -translate-y-1/2"
         }`}
         style={cardStyle}
       >
-        {/* Decorative warm glows */}
+        {/* Decorative warm glows clipped cleanly so they never trigger scrollbars */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -left-20 h-48 w-48 rounded-full bg-[#9b7b3d]/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 -right-20 h-48 w-48 rounded-full bg-[#4e7a74]/22 blur-3xl"
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]"
+        >
+          <div className="absolute -top-20 -left-20 h-48 w-48 rounded-full bg-[#9b7b3d]/20 blur-3xl" />
+          <div className="absolute -bottom-20 -right-20 h-48 w-48 rounded-full bg-[#4e7a74]/22 blur-3xl" />
+        </div>
 
         {/* Progress bar */}
         <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/10">
