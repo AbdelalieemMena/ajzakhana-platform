@@ -256,7 +256,7 @@ describe("BotFather command list", () => {
   });
 
   it("registers exactly the commands the bot implements", () => {
-    expect(TELEGRAM_BOT_COMMANDS.map((c) => c.command)).toEqual(["start", "me", "linkroom", "unlinkroom"]);
+    expect(TELEGRAM_BOT_COMMANDS.map((c) => c.command)).toEqual(["start", "today", "next", "me", "linkroom", "unlinkroom"]);
     for (const entry of TELEGRAM_BOT_COMMANDS) {
       expect(entry.description).toMatch(/[؀-ۿ]/);
     }
