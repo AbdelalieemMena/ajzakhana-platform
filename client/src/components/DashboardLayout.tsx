@@ -55,6 +55,7 @@ import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
 import { QuickSearchPalette } from "./QuickSearchPalette";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
+import { WhatsNewBell } from "./WhatsNewBell";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
 import { useAnnounceEvents } from "@/hooks/useAnnounceEvents";
@@ -350,6 +351,7 @@ function DashboardLayoutContent({
               {!isCollapsed || isMobile ? (
                 <button
                   type="button"
+                  data-tour-id="quick-search"
                   onClick={() => {
                     closeMobileIfOpen();
                     setSearchOpen(true);
@@ -367,6 +369,7 @@ function DashboardLayoutContent({
               ) : (
                 <button
                   type="button"
+                  data-tour-id="quick-search"
                   onClick={() => setSearchOpen(true)}
                   aria-label="بحث سريع"
                   title="بحث سريع (Ctrl+K)"
@@ -375,6 +378,7 @@ function DashboardLayoutContent({
                   <Search className="h-4 w-4" />
                 </button>
               )}
+              <WhatsNewBell userId={user?.id} collapsed={isCollapsed && !isMobile} />
             </div>
             <SidebarMenu className="px-2 py-1">
               {visibleMenuItems
@@ -591,14 +595,17 @@ function DashboardLayoutContent({
                 {activeMenuItem?.label ?? "أجزخانة"}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setLocation("/today")}
-              className="shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d]"
-              aria-label="الذهاب إلى لوحة اليوم"
-            >
-              <BrandWordmark imageClassName="h-7 w-[6.5rem]" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <WhatsNewBell userId={user?.id} compact />
+              <button
+                type="button"
+                onClick={() => setLocation("/today")}
+                className="shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9b7b3d]"
+                aria-label="الذهاب إلى لوحة اليوم"
+              >
+                <BrandWordmark imageClassName="h-7 w-[6.5rem]" />
+              </button>
+            </div>
           </header>
         )}
         <main className="page-motion relative isolate flex-1 min-w-0 overflow-x-hidden px-3.5 py-4 sm:px-5 md:p-6 lg:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
