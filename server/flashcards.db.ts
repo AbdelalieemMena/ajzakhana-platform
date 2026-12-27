@@ -2,10 +2,11 @@
 //
 // Every query is scoped by the owning user. A deck id is a guessable integer,
 // so a read that trusted it would hand any student any other student's cards.
+import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 
 import { getDb } from "./db.js";
-import { flashcardCards, flashcardDecks } from "../drizzle/schema.js";
+import { flashcardCards, flashcardDecks, users } from "../drizzle/schema.js";
 import { reviewCard, type Sm2State } from "../shared/sm2.js";
 
 async function requireDb() {
@@ -144,4 +145,78 @@ export async function deleteDeck(userId: number, deckId: number) {
   const db = await requireDb();
   await db.delete(flashcardDecks).where(eq(flashcardDecks.id, deckId));
   return { id: deckId };
+}
+
+export async function setDeckSharing(userId: number, deckId: number, enabled: boolean) {
+  const deck = await assertDeckOwner(userId, deckId);
+  const db = await requireDb();
+  if (!enabled) {
+    await db.update(flashcardDecks).set({ shareToken: null }).where(eq(flashcardDecks.id, deckId));
+    return { shareToken: null };
+  }
+  const shareToken = deck.shareToken || randomBytes(24).toString("base64url");
+  if (!deck.shareToken) {
+    await db.update(flashcardDecks).set({ shareToken }).where(eq(flashcardDecks.id, deckId));
+  }
+  return { shareToken };
+}
+
+/** Public preview for a shared deck — never exposes owner id, email, or SM-2 progress. */
+export async function getSharedDeck(shareToken: string) {
+  const db = await requireDb();
+  const row = (await db.select({
+    id: flashcardDecks.id,
+    title: flashcardDecks.title,
+    subject: flashcardDecks.subject,
+    authorName: users.name,
+  })
+    .from(flashcardDecks)
+    .leftJoin(users, eq(users.id, flashcardDecks.userId))
+    .where(eq(flashcardDecks.shareToken, shareToken))
+    .limit(1))[0];
+  if (!row) return null;
+
+  const cards = await db.select({
+    front: flashcardCards.front,
+    back: flashcardCards.back,
+  })
+    .from(flashcardCards)
+    .where(eq(flashcardCards.deckId, row.id))
+    .orderBy(asc(flashcardCards.createdAt))
+    .limit(200);
+
+  return {
+    title: row.title,
+    subject: row.subject,
+    authorName: row.authorName?.trim().split(/\s+/)[0] || "طالب أجزخانة",
+    cardCount: cards.length,
+    cards,
+  };
+}
+
+export async function importSharedDeck(userId: number, shareToken: string) {
+  const db = await requireDb();
+  const source = await getSharedDeck(shareToken);
+  if (!source) throw new Error("رابط المشاركة غير متاح أو تم إلغاؤه.");
+
+  return db.transaction(async (tx) => {
+    const inserted = await tx.insert(flashcardDecks).values({
+      userId,
+      title: source.title,
+      subject: source.subject,
+      cardCount: source.cards.length,
+    }).returning({ id: flashcardDecks.id });
+    const deckId = inserted[0]?.id;
+    if (!deckId) throw new Error("تعذّر استيراد المجموعة الآن.");
+    if (source.cards.length) {
+      await tx.insert(flashcardCards).values(
+        source.cards.map((card) => ({
+          deckId,
+          front: card.front,
+          back: card.back,
+        }))
+      );
+    }
+    return { deckId, cardCount: source.cards.length };
+  });
 }

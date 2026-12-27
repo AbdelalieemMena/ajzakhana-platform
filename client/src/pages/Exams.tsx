@@ -1,6 +1,7 @@
 // Feature 2: exam countdown and the study plan it generates.
 import React, { useState } from "react";
-import { CalendarClock, Check, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Check, Flame, Plus, Trash2 } from "lucide-react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -92,10 +93,17 @@ export default function Exams() {
                         <CalendarClock className="h-3.5 w-3.5" />{shortDate(exam.examDate)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <StatusPill tone={countdownTone(exam.daysRemaining)}>
                         {describeCountdown(exam.daysRemaining)}
                       </StatusPill>
+                      <Link
+                        href={`/exams/${exam.id}/sprint`}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#371931] px-3 py-1.5 text-xs font-bold text-[#fff3e5] transition hover:-translate-y-0.5 hover:bg-[#5b334f] dark:bg-[#d4af5a] dark:text-[#241021]"
+                      >
+                        <Flame className="h-3.5 w-3.5 text-[#d4af5a] dark:text-[#241021]" />
+                        ليلة الامتحان
+                      </Link>
                       <Button
                         size="sm"
                         variant="outline"

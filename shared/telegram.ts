@@ -181,6 +181,8 @@ export function dailyMessage(input: {
   appUrl: string;
   firstName?: string | null;
   streak?: number;
+  dueFlashcards?: number;
+  upcomingExams?: ReadonlyArray<{ subject: string; daysRemaining: number }>;
 }): TelegramMessage {
   const safeName = input.firstName?.trim() ? ` يا ${escapeMarkdown(input.firstName.trim())}` : "";
   const streakLine =
@@ -188,18 +190,53 @@ export function dailyMessage(input: {
       ? `🔥 عندك سلسلة *${input.streak} يوم* — خطوة واحدة النهارده وتكمّلها!`
       : "افتح يومك وحط أهدافك دلوقتي. 💪";
 
-  return {
-    text: [
-      `🌅 صباح الخير${safeName}!`,
-      "",
-      `النهارده *${arabicWeekday(input.dateKey)}* — يوم جديد وفرصة جديدة.`,
-      streakLine,
-    ].join("\n"),
-    buttons: [[
+  const lines = [
+    `🌅 صباح الخير${safeName}!`,
+    "",
+    `النهارده *${arabicWeekday(input.dateKey)}* — يوم جديد وفرصة جديدة.`,
+    streakLine,
+  ];
+
+  if (typeof input.dueFlashcards === "number" && input.dueFlashcards > 0) {
+    lines.push(
+      `🃏 عندك *${input.dueFlashcards} بطاقة* مستحقة للمراجعة قبل ما تنساها — ٥ دقايق الصبح بتثبّت المعلومة!`
+    );
+  }
+
+  if (input.upcomingExams?.length) {
+    for (const exam of input.upcomingExams.slice(0, 2)) {
+      const safeSubject = escapeMarkdown(exam.subject);
+      const when =
+        exam.daysRemaining === 0
+          ? "النهارده — بالتوفيق وتوكّل على الله!"
+          : exam.daysRemaining === 1
+            ? "بكرة — وقت المراجعة الهادية"
+            : `بعد ${exam.daysRemaining} أيام`;
+      lines.push(`⏰ امتحان *${safeSubject}* ${when}`);
+    }
+  }
+
+  const buttons: TelegramButton[][] = [
+    [
       { text: "📅 ابدأ يومك", url: `${input.appUrl}/today` },
       { text: "📚 غرف الإنجاز", url: `${input.appUrl}/rooms` },
-    ]],
-  };
+    ],
+  ];
+  if (
+    (typeof input.dueFlashcards === "number" && input.dueFlashcards > 0) ||
+    Boolean(input.upcomingExams?.length)
+  ) {
+    const row: TelegramButton[] = [];
+    if (typeof input.dueFlashcards === "number" && input.dueFlashcards > 0) {
+      row.push({ text: "🃏 راجع بطاقاتك", url: `${input.appUrl}/flashcards` });
+    }
+    if (input.upcomingExams?.length) {
+      row.push({ text: "🔥 خطة الامتحان", url: `${input.appUrl}/exams` });
+    }
+    buttons.push(row);
+  }
+
+  return { text: lines.join("\n"), buttons };
 }
 
 export const LEADERBOARD_MEDALS = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"] as const;

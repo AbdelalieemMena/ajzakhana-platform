@@ -16,7 +16,9 @@ const NovemberBanner = lazy(() => import("@/components/NovemberBanner"));
 const SupportHub = lazy(() => import("@/components/SupportHub"));
 const Today = lazy(() => import("./pages/Today"));
 const Flashcards = lazy(() => import("./pages/Flashcards"));
+const DeckShare = lazy(() => import("./pages/DeckShare"));
 const Exams = lazy(() => import("./pages/Exams"));
+const ExamSprint = lazy(() => import("./pages/ExamSprint"));
 const GPA = lazy(() => import("./pages/GPA"));
 const Schedule = lazy(() => import("./pages/Schedule"));
 const Subjects = lazy(() => import("./pages/Subjects"));
@@ -239,6 +241,7 @@ function Router() {
         <Route path={"/"} component={Home} />
         <Route path={"/today"} component={Today} />
         <Route path={"/flashcards"} component={Flashcards} />
+        <Route path={"/exams/:examId/sprint"} component={ExamSprint} />
         <Route path={"/exams"} component={Exams} />
         <Route path={"/gpa"} component={GPA} />
         <Route path={"/schedule"} component={Schedule} />
@@ -261,6 +264,10 @@ function Router() {
         <Route
           path={"/share/achievement/:shareToken"}
           component={AchievementShare}
+        />
+        <Route
+          path={"/share/deck/:shareToken"}
+          component={DeckShare}
         />
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}

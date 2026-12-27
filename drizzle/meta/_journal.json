@@ -141,6 +141,13 @@
       "when": 1789750643136,
       "tag": "0019_password_reset_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789750643137,
+      "tag": "0020_flashcard_deck_share",
+      "breakpoints": true
     }
   ]
 }

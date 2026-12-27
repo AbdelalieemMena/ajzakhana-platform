@@ -170,9 +170,12 @@ import {
   createDeck,
   deleteDeck,
   getDueCards,
+  getSharedDeck,
+  importSharedDeck,
   listDecks,
   listDeckCards,
   reviewFlashcard,
+  setDeckSharing,
 } from "./flashcards.db.js";
 import {
   addExam,
@@ -206,7 +209,9 @@ import {
   flashcardCardInput,
   flashcardDeckIdInput,
   flashcardDeckInput,
+  flashcardDeckShareInput,
   flashcardReviewInput,
+  flashcardShareTokenInput,
   examInput,
   examIdInput,
   planDayInput,
@@ -694,6 +699,15 @@ export const productRouter = router({
     reviewCard: protectedProcedure
       .input(flashcardReviewInput)
       .mutation(({ ctx, input }) => reviewFlashcard({ userId: ctx.user.id, ...input })),
+    setShare: protectedProcedure
+      .input(flashcardDeckShareInput)
+      .mutation(({ ctx, input }) => setDeckSharing(ctx.user.id, input.deckId, input.enabled)),
+    shared: publicProcedure
+      .input(flashcardShareTokenInput)
+      .query(({ input }) => getSharedDeck(input.shareToken)),
+    importShared: protectedProcedure
+      .input(flashcardShareTokenInput)
+      .mutation(({ ctx, input }) => importSharedDeck(ctx.user.id, input.shareToken)),
   }),
 
   // Feature 2: exam countdown and the plan it generates.

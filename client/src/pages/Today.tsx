@@ -10,6 +10,7 @@ import HisnMuslim from "@/components/HisnMuslim";
 import QuranWird from "@/components/QuranWird";
 import PrayerSchedule from "@/components/PrayerSchedule";
 import { GraduateGrowthCard } from "@/components/GraduateGrowthCard";
+import { HighSchoolReviewCard } from "@/components/HighSchoolReviewCard";
 import { trpc } from "@/lib/trpc";
 import { describeScheduledSession, weekStartDateKey } from "@shared/roomCohort";
 import { getTodayCopy, resolveUserExperience } from "@shared/userExperience";
@@ -49,7 +50,14 @@ export default function Today() {
   const study = trpc.product.study.list.useQuery(undefined, { enabled: Boolean(user) });
   const academic = trpc.profile.getAcademic.useQuery(undefined, { enabled: Boolean(user) });
   const profileMeta = academic.data as
-    | { userCategory?: string | null; studentLevel?: string | null; jobTitle?: string | null; workplace?: string | null }
+    | {
+        userCategory?: string | null;
+        studentLevel?: string | null;
+        jobTitle?: string | null;
+        workplace?: string | null;
+        highSchoolTrack?: string | null;
+        academicYear?: string | null;
+      }
     | null
     | undefined;
   const experience = resolveUserExperience(profileMeta);
@@ -246,6 +254,28 @@ export default function Today() {
             { dateKey, title: growthTitle, prayerAnchor: growthAnchor as "fajr" | "dhuhr" | "asr" | "maghrib" | "isha" | "anytime" },
             {
               onSuccess: () => toast.success("اتضافت هدف تطويرك لمهام النهارده."),
+              onError: () => toast.error("تعذر إضافة المهمة الآن."),
+            }
+          );
+        }}
+      />
+    ) : null}
+    {experience === "high_school" ? (
+      <HighSchoolReviewCard
+        track={profileMeta?.highSchoolTrack}
+        grade={profileMeta?.academicYear}
+        onStartReview={({ goal: reviewGoal, durationMinutes }) => {
+          setGoal(reviewGoal);
+          setActivityType("review");
+          setFocusPresetMinutes(durationMinutes);
+          document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          toast.success(`جهّزنا لك مراجعة ${durationMinutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+        }}
+        onScheduleTask={({ title: reviewTitle, anchor: reviewAnchor }) => {
+          addTask.mutate(
+            { dateKey, title: reviewTitle, prayerAnchor: reviewAnchor as "fajr" | "dhuhr" | "asr" | "maghrib" | "isha" | "anytime" },
+            {
+              onSuccess: () => toast.success("اتضافت المراجعة لمهام النهارده."),
               onError: () => toast.error("تعذر إضافة المهمة الآن."),
             }
           );

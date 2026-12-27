@@ -290,6 +290,15 @@ export const flashcardDeckIdInput = z.object({
   deckId: z.number().int().positive(),
 });
 
+export const flashcardDeckShareInput = z.object({
+  deckId: z.number().int().positive(),
+  enabled: z.boolean(),
+});
+
+export const flashcardShareTokenInput = z.object({
+  shareToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+});
+
 export const flashcardCardInput = z.object({
   deckId: z.number().int().positive(),
   front: z.string().trim().min(1).max(2000),

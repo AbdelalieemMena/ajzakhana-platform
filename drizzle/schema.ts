@@ -557,6 +557,7 @@ export const flashcardDecks = pgTable("flashcard_decks", {
   title: text("title").notNull(),
   subject: text("subject"),
   cardCount: integer("cardCount").default(0).notNull(),
+  shareToken: varchar("shareToken", { length: 64 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, (table) => [index("flashcard_decks_user_idx").on(table.userId, table.createdAt)]);
 

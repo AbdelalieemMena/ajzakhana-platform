@@ -4,7 +4,7 @@
 // the server returns the next due card with the review result, so a review is
 // one round trip and the card in front of you never flickers.
 import React, { useState } from "react";
-import { BookOpen, Check, Layers, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { BookOpen, Check, Copy, Layers, Link2Off, Plus, RotateCcw, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,31 @@ export default function Flashcards() {
     },
     onError: (error) => toast.error(error.message),
   });
+  const setShare = trpc.product.flashcards.setShare.useMutation({
+    onSuccess: async (res, vars) => {
+      void utils.product.flashcards.listDecks.invalidate();
+      if (vars.enabled && res.shareToken) {
+        const url = `${window.location.origin}/share/deck/${res.shareToken}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          toast.success("اتعمل لينك المشاركة واتنسخ — ابعته لجروب دفعتك!");
+        } catch {
+          toast.success("اتعمل لينك المشاركة! انسخه من الزرار.");
+        }
+      } else {
+        toast.success("اتلغى رابط مشاركة المجموعة.");
+      }
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const copyShareUrl = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/share/deck/${token}`);
+      toast.success("اتنسخ رابط الحزمة — جاهز تشاركه مع دفعتك!");
+    } catch {
+      toast.error("تعذر نسخ الرابط تلقائيًا.");
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -110,10 +135,44 @@ export default function Flashcards() {
                           <StatusPill tone="success">مفيش مستحق</StatusPill>
                         )}
                       </div>
-                      <div className="mt-1 flex gap-2">
+                      <div className="mt-1 flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => setOpenDeckId(deck.id)} className="flex-1 bg-[#371931] text-[#fff3e5] hover:bg-[#5b334f]">
                           افتح
                         </Button>
+                        {deck.shareToken ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              title="نسخ رابط المشاركة"
+                              aria-label={`نسخ رابط ${deck.title}`}
+                              onClick={() => void copyShareUrl(deck.shareToken!)}
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              title="إيقاف المشاركة"
+                              aria-label={`إيقاف مشاركة ${deck.title}`}
+                              disabled={setShare.isPending}
+                              onClick={() => setShare.mutate({ deckId: deck.id, enabled: false })}
+                            >
+                              <Link2Off className="h-4 w-4" />
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            title="مشاركة مع الدفعة"
+                            aria-label={`مشاركة ${deck.title}`}
+                            disabled={setShare.isPending}
+                            onClick={() => setShare.mutate({ deckId: deck.id, enabled: true })}
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"

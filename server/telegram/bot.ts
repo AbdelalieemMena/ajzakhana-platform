@@ -6,13 +6,16 @@
 // schedule lives in vercel.json as a Vercel Cron entry, which calls the two
 // endpoints in routes.ts. That is the same shape the project already uses for
 // /api/scheduled/reminders.
-import { and, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 
 import { getDb } from "../db.js";
 import {
   academicProfiles,
   dailyTasks,
   dailyWorship,
+  examEntries,
+  flashcardCards,
+  flashcardDecks,
   focusSessions,
   studyRoomMembers,
   studyRooms,
@@ -20,6 +23,7 @@ import {
   users,
 } from "../../drizzle/schema.js";
 import { cairoDateKey } from "../../shared/roomCohort.js";
+import { daysUntil } from "../../shared/studyPlan.js";
 import {
   dailyMessage,
   isLinkTokenUsable,
@@ -582,12 +586,46 @@ export async function sendDailyMessage() {
     }
   }
 
-  // Batch-load active days for personal-DM recipients so each student gets a
-  // tailored streak reminder without N round trips.
+  // Batch-load active days, due SM-2 flashcards, and upcoming exams (7/3/1/0 days)
+  // for personal-DM recipients so each morning nudge is personal without N round trips.
   const personalIds = recipients
     .filter((r) => (r.mode ?? "bot") === "bot" && r.telegramUserId)
     .map((r) => r.id);
-  const activeByUser = personalIds.length ? await activeDaysByUser(personalIds) : new Map<number, Set<string>>();
+  const [activeByUser, dueRows, examRows] = personalIds.length
+    ? await Promise.all([
+        activeDaysByUser(personalIds),
+        db.select({
+          userId: flashcardDecks.userId,
+          dueCount: sql<number>`count(*)::int`,
+        })
+          .from(flashcardCards)
+          .innerJoin(flashcardDecks, eq(flashcardCards.deckId, flashcardDecks.id))
+          .where(and(
+            inArray(flashcardDecks.userId, personalIds),
+            lte(flashcardCards.nextReviewAt, sql`now()`)
+          ))
+          .groupBy(flashcardDecks.userId),
+        db.select({
+          userId: examEntries.userId,
+          subject: examEntries.subject,
+          examDate: examEntries.examDate,
+        })
+          .from(examEntries)
+          .where(inArray(examEntries.userId, personalIds)),
+      ])
+    : [new Map<number, Set<string>>(), [], []];
+
+  const dueByUser = new Map(dueRows.map((row) => [row.userId, row.dueCount]));
+  const examsByUser = new Map<number, Array<{ subject: string; daysRemaining: number }>>();
+  for (const row of examRows) {
+    const remaining = daysUntil(row.examDate, todayKey);
+    if (remaining === 0 || remaining === 1 || remaining === 3 || remaining === 7) {
+      const bucket = examsByUser.get(row.userId) ?? [];
+      bucket.push({ subject: row.subject, daysRemaining: remaining });
+      bucket.sort((a, b) => a.daysRemaining - b.daysRemaining);
+      examsByUser.set(row.userId, bucket);
+    }
+  }
 
   let sent = 0;
   let skipped = 0;
@@ -613,6 +651,8 @@ export async function sendDailyMessage() {
             appUrl: url,
             firstName: recipient.name?.trim().split(/\s+/)[0] || null,
             streak: streakFromActiveDays(activeByUser.get(recipient.id) ?? [], todayKey),
+            dueFlashcards: dueByUser.get(recipient.id) ?? 0,
+            upcomingExams: examsByUser.get(recipient.id) ?? [],
           })
         : genericMessage;
     try {

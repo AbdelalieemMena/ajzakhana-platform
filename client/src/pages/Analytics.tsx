@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { BarChart3, CalendarDays, ChevronLeft, Clock3, MoonStar, RefreshCw, Sparkles } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
+import { WeeklyStoryCard } from "@/components/WeeklyStoryCard";
 import { trpc } from "@/lib/trpc";
 import { useCurrentDateKey } from "@/hooks/useCurrentDateKey";
 import { cairoDateKey, weekStartDateKey } from "@shared/roomCohort";
@@ -36,6 +37,7 @@ export default function Analytics() {
   const dateKey = useCurrentDateKey(timezone);
   const weekStartDate = useMemo(() => safeWeekStart(dateKey), [dateKey]);
   const report = trpc.product.analytics.weekly.useQuery({ weekStartDate }, { enabled: Boolean(user) });
+  const weekly = trpc.product.today.weeklyProgress.useQuery({ weekStartDate }, { enabled: Boolean(user) });
   const chartData: AnalyticsDay[] = report.data?.days ?? [];
   const hasActivity = Boolean(
     report.data?.totals &&
@@ -177,6 +179,12 @@ export default function Analytics() {
                 </p>
               </article>
             </section>
+            <WeeklyStoryCard
+              userName={user?.name}
+              studyMinutes={report.data?.totals.studyMinutes ?? 0}
+              activeDays={report.data?.totals.activeDays ?? 0}
+              streak={weekly.data?.currentStreak ?? 0}
+            />
           </>
         )}
       </main>
