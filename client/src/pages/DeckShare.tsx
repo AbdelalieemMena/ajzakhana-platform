@@ -107,7 +107,7 @@ export default function DeckShare() {
                   </Button>
                 ) : (
                   <Button
-                    onClick={() => startLogin(`/share/deck/${shareToken}`)}
+                    onClick={() => startLogin()}
                     className="rounded-full bg-[#d4af5a] px-6 py-2.5 text-sm font-bold text-[#241021] hover:bg-[#e5c77c]"
                   >
                     سجّل دخولك واحفظها عندك
