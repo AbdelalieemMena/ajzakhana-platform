@@ -3,6 +3,7 @@ import { BookOpen, FileText, LogIn, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import DashboardLayout from "@/components/DashboardLayout";
+import { MascotEmptyState } from "@/components/MascotEmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -201,12 +202,12 @@ export default function Rooms() {
                 <Input aria-label="هدف الغرفة" value={goal} onChange={(event) => setGoal(event.target.value)} placeholder="الهدف الأول: إنهاء مخطط قاعدة البيانات" disabled={!canUseRooms} />
                 <div className="grid gap-2 sm:grid-cols-2">
                   <select aria-label="نوع الغرفة" value={roomType} onChange={(event) => setRoomType(event.target.value as typeof roomType)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" disabled={!canUseRooms}>
-                    <option value="course">غرفة مقرر</option>
-                    <option value="capstone">غرفة مشروع تخرج</option>
+                    <option className="text-[#371931]" value="course">غرفة مقرر</option>
+                    <option className="text-[#371931]" value="capstone">غرفة مشروع تخرج</option>
                   </select>
                   <select aria-label="المادة" value={subjectId} onChange={(event) => setSubjectId(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" disabled={!canUseRooms}>
-                    <option value="">اختر المادة المرتبطة</option>
-                    {subjects.data?.map((subject) => <option key={subject.id} value={subject.id}>{subject.title}</option>)}
+                    <option className="text-[#371931]" value="">اختر المادة المرتبطة</option>
+                    {subjects.data?.map((subject) => <option className="text-[#371931]" key={subject.id} value={subject.id}>{subject.title}</option>)}
                   </select>
                 </div>
                 <Input aria-label="تخصصات الغرفة" value={labelsText} onChange={(event) => setLabelsText(event.target.value)} placeholder="تخصصات الغرفة، افصل بفاصلة: هندسة، امتحان نهائي" disabled={!canUseRooms} />
@@ -252,12 +253,10 @@ export default function Rooms() {
             {rooms.isLoading && <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-64 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>}
             {rooms.isError && <p role="alert" className="text-red-700">تعذر تحميل الغرف. حاول مرة أخرى.</p>}
             {!rooms.isLoading && !rooms.isError && rooms.data?.length === 0 && (
-              <Card className="border-dashed bg-transparent dark:border-white/15">
-                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                  <Users className="h-10 w-10 text-[#705466]" />
-                  <p className="text-[#705466]">لا توجد مساحات بعد. أنشئ غرفة لمقرر، ثم ادعُ ثلاثة من دفعتك بالكود.</p>
-                </CardContent>
-              </Card>
+              <MascotEmptyState
+                title="لا توجد مساحات بعد"
+                description="أنشئ غرفة لمقرر أو مسار، ثم شارك كود الدعوة مع دفعتك أو صحابك عشان تبدأوا سوا!"
+              />
             )}
             <div className="grid gap-4 md:grid-cols-2">
               {rooms.data?.map((room) => <RoomSummaryCard key={room.id} room={room} />)}

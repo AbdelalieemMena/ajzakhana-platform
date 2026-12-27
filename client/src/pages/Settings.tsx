@@ -3,6 +3,7 @@ import React from "react";
 import { useLocation } from "wouter";
 import { BookMarked, Check, ChevronLeft, Clock3, ExternalLink, Link2, Moon, Save, Settings2, Sun, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { useTheme } from "@/contexts/ThemeContext";
 import { trpc } from "@/lib/trpc";
@@ -30,16 +31,17 @@ const fieldClass = "mt-2 w-full rounded-2xl border border-[#371931]/12 bg-[#ead9
 const accentColors = [
   { value: "#705466", label: "ورد أجزخانة" },
   { value: "#ead9dd", label: "وردي هادئ" },
-  { value: "#9b7b3d", label: "مريمية" },
+  { value: "#4e7a74", label: "مريمية" },
   { value: "#9b7b3d", label: "ذهبي" },
-  { value: "#5b334f", label: "أزرق هادئ" },
+  { value: "#5b334f", label: "أرجواني هادئ" },
 ] as const;
 
 export default function Settings() {
+  const { user } = useAuth();
   const [, setLocation] = useLocation();
   const { theme: activeTheme, setTheme } = useTheme();
-  const settings = trpc.product.settings.get.useQuery();
-  const notifications = trpc.notifications.get.useQuery();
+  const settings = trpc.product.settings.get.useQuery(undefined, { enabled: Boolean(user) });
+  const notifications = trpc.notifications.get.useQuery(undefined, { enabled: Boolean(user) });
   const save = trpc.product.settings.save.useMutation({
     onSuccess: (next) => {
       setTheme(next.theme);
@@ -115,7 +117,7 @@ export default function Settings() {
       <button type="button" onClick={() => setLocation("/today")} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#371931]/14 bg-white/55 px-5 py-3 text-sm font-bold text-[#371931] transition hover:-translate-y-0.5 hover:border-[#9b7b3d]/50 dark:border-white/10 dark:bg-white/[.05] dark:text-[#fff3e5]"><ChevronLeft className="h-4 w-4" /> العودة إلى لوحة اليوم</button>
     </header>
 
-    {settings.isLoading ? <div className="grid gap-5 md:grid-cols-2"><div className="h-64 animate-pulse rounded-[2rem] bg-[#9b7b3d] dark:bg-white/10" /><div className="h-64 animate-pulse rounded-[2rem] bg-[#9b7b3d] dark:bg-white/10" /></div> : settings.isError ? <section className="rounded-[2rem] border border-[#5b334f]/25 bg-[#ead9dd] p-6 text-[#705466] dark:bg-[#371931] dark:text-[#ead9dd]"><p className="font-bold">تعذر تحميل إعداداتك.</p><button type="button" onClick={() => void settings.refetch()} className="mt-4 rounded-full border border-current px-4 py-2 text-sm font-bold">إعادة المحاولة</button></section> : <>
+    {settings.isLoading ? <div className="grid gap-5 md:grid-cols-2"><div className="h-64 animate-pulse rounded-[2rem] bg-[#ead9dd] dark:bg-white/10" /><div className="h-64 animate-pulse rounded-[2rem] bg-[#ead9dd] dark:bg-white/10" /></div> : settings.isError ? <section className="rounded-[2rem] border border-[#5b334f]/25 bg-[#ead9dd] p-6 text-[#705466] dark:bg-[#371931] dark:text-[#ead9dd]"><p className="font-bold">تعذر تحميل إعداداتك.</p><button type="button" onClick={() => void settings.refetch()} className="mt-4 rounded-full border border-current px-4 py-2 text-sm font-bold">إعادة المحاولة</button></section> : <>
       <section className="rounded-[2rem] border border-[#371931]/10 bg-white/55 p-6 shadow-[0_18px_50px_rgba(55,25,49,.05)] dark:border-white/10 dark:bg-white/[.06]"><div className="flex items-start gap-3"><IconTile tone="plum"><Settings2 className="h-5 w-5" /></IconTile><div><p className="text-sm font-bold" style={{ color: "var(--ajzakhana-primary)" }}>اللون الأساسي</p><h2 className="mt-1 font-display text-3xl text-[#371931] dark:text-[#fff3e5]">هوية على ذوقك</h2><p className="mt-2 text-sm leading-6 text-[#705466] dark:text-[#fff3e5]">اختر لون التمييز الذي يظهر في عناصر التحكم والتنبيهات واللمسات البصرية.</p></div></div><div className="mt-6 flex flex-wrap gap-3">{accentColors.map((color) => <button key={color.value} type="button" onClick={() => { setPrimaryColor(color.value); document.documentElement.style.setProperty("--ajzakhana-primary", color.value); }} className={`group inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#371931] ${primaryColor === color.value ? "border-[#371931] dark:border-white" : "border-[#371931]/12 dark:border-white/10"}`}><span className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: color.value }} />{color.label}{primaryColor === color.value && <Check className="h-4 w-4" style={{ color: color.value }} />}</button>)}</div><div className="mt-5 flex items-center gap-3 rounded-2xl border border-dashed border-[#371931]/15 p-4 dark:border-white/15"><span className="h-10 w-10 rounded-xl" style={{ backgroundColor: primaryColor }} /><div><p className="text-sm font-bold text-[#371931] dark:text-[#fff3e5]">معاينة اللون</p><p className="text-xs text-[#705466] dark:text-[#fff3e5]">سيتم حفظه عند الضغط على «حفظ الإعدادات».</p></div></div></section>
 
       <section className="grid gap-5 md:grid-cols-2">

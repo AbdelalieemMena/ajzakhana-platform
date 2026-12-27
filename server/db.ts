@@ -404,11 +404,18 @@ export async function listAchievementShares(userId: number) {
 export async function isAchievementUnlocked(userId: number, achievementId: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const [focus, tasks, memberships] = await Promise.all([
+  const [focus, tasks, memberships, shareRows] = await Promise.all([
     db.select({ durationMinutes: focusSessions.durationMinutes }).from(focusSessions).where(eq(focusSessions.userId, userId)),
     db.select({ id: dailyTasks.id }).from(dailyTasks).where(and(eq(dailyTasks.userId, userId), eq(dailyTasks.isDone, true))),
     db.select({ roomId: studyRoomMembers.roomId }).from(studyRoomMembers).where(eq(studyRoomMembers.userId, userId)),
+    db.select({ shareToken: achievementShares.shareToken }).from(achievementShares).where(eq(achievementShares.userId, userId)),
   ]);
+  if (achievementId === "good-guide") {
+    const tokens = shareRows.map((r) => r.shareToken).filter((t): t is string => Boolean(t));
+    if (!tokens.length) return false;
+    const referred = await db.select({ id: users.id }).from(users).where(inArray(users.referredByShareToken, tokens)).limit(1);
+    return referred.length > 0;
+  }
   const roomIds = memberships.map(({ roomId }) => roomId);
   const roomSessions = roomIds.length ? await db.select({ elapsedSeconds: studyRoomSessions.elapsedSeconds }).from(studyRoomSessions).where(and(inArray(studyRoomSessions.roomId, roomIds), eq(studyRoomSessions.status, "completed"))) : [];
   const focusMinutes = focus.reduce((sum, session) => sum + session.durationMinutes, 0) + roomSessions.reduce((sum, session) => sum + Math.round(session.elapsedSeconds / 60), 0);

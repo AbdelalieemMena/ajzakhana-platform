@@ -6,7 +6,9 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconTile, SectionGroup, StatusPill, Surface } from "@/components/ui/surface";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { adaptSidebarLabel, resolveUserExperience } from "@shared/userExperience";
 import {
   cairoWeekday,
   formatSlotTime,
@@ -19,8 +21,14 @@ import {
 } from "@shared/schedule";
 
 export default function Schedule() {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
-  const week = trpc.product.schedule.getWeek.useQuery();
+  const week = trpc.product.schedule.getWeek.useQuery(undefined, { enabled: Boolean(user) });
+  const academic = trpc.profile.getAcademic.useQuery(undefined, { enabled: Boolean(user) });
+  const experience = resolveUserExperience(
+    academic.data as { userCategory?: string | null; studentLevel?: string | null } | null | undefined
+  );
+  const pageTitle = adaptSidebarLabel(experience, "/schedule", "الجدول الجامعي");
   const today = cairoWeekday();
 
   const [dayOfWeek, setDayOfWeek] = useState(String(today));
@@ -52,7 +60,7 @@ export default function Schedule() {
       <main dir="rtl" className="mx-auto max-w-5xl space-y-6 px-4 py-8">
         <header>
           <p className="section-kicker text-sm font-bold text-[#9b7b3d]">جدولك</p>
-          <h1 className="mt-1 font-display text-4xl text-[#371931] dark:text-[#fff3e5]">الجدول الجامعي</h1>
+          <h1 className="mt-1 font-display text-4xl text-[#371931] dark:text-[#fff3e5]">{pageTitle}</h1>
           <p className="mt-2 text-sm leading-7 text-[#705466] dark:text-[#ead9dd]">
             محاضرات النهارده بتظهر في لوحة اليوم كمان.
           </p>
@@ -72,17 +80,17 @@ export default function Schedule() {
                     className="mt-1 h-10 w-full rounded-xl border border-[#371931]/12 bg-white px-2 text-sm dark:border-white/15 dark:bg-white/10 dark:text-[#fff3e5]"
                   >
                     {WEEK_ORDER.map((day) => (
-                      <option key={day} value={day}>{WEEKDAY_LABELS[day]}</option>
+                      <option className="text-[#371931]" key={day} value={day}>{WEEKDAY_LABELS[day]}</option>
                     ))}
                   </select>
                 </label>
                 <label className="text-xs font-bold text-[#705466] dark:text-[#ead9dd]">
                   من
-                  <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-1" />
+                  <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-1 dark:[color-scheme:dark]" />
                 </label>
                 <label className="text-xs font-bold text-[#705466] dark:text-[#ead9dd]">
                   إلى
-                  <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="mt-1" />
+                  <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="mt-1 dark:[color-scheme:dark]" />
                 </label>
                 <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="المادة" aria-label="المادة" />
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="القاعة (اختياري)" aria-label="القاعة" />
@@ -92,7 +100,7 @@ export default function Schedule() {
                   onChange={(e) => setType(e.target.value)}
                   className="h-10 rounded-xl border border-[#371931]/12 bg-white px-2 text-sm dark:border-white/15 dark:bg-white/10 dark:text-[#fff3e5]"
                 >
-                  {SLOT_TYPES.map((t) => <option key={t} value={t}>{SLOT_TYPE_LABELS[t]}</option>)}
+                  {SLOT_TYPES.map((t) => <option className="text-[#371931]" key={t} value={t}>{SLOT_TYPE_LABELS[t]}</option>)}
                 </select>
               </div>
               {rangeInvalid ? (

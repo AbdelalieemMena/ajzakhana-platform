@@ -39,6 +39,7 @@ import {
   LogOut,
   PanelLeft,
   ScrollText,
+  Search,
   Send,
   Settings2,
   Sparkles,
@@ -52,6 +53,7 @@ import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
+import { QuickSearchPalette } from "./QuickSearchPalette";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
 import { trpc } from "@/lib/trpc";
 import { readStorage, writeStorage } from "@/lib/safeStorage";
@@ -217,6 +219,7 @@ function DashboardLayoutContent({
     staleTime: 60_000,
   });
   const [navbarTourOpen, setNavbarTourOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const experience = resolveUserExperience(
     profileQuery.data as { userCategory?: string | null; studentLevel?: string | null } | null | undefined
   );
@@ -231,6 +234,17 @@ function DashboardLayoutContent({
   const closeMobileIfOpen = () => {
     if (isMobile) setOpenMobile(false);
   };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Auto-run the interactive navbar spotlight tour once on /today after the
   // user's personal profile already exists (so it never stacks over the
@@ -332,6 +346,36 @@ function DashboardLayoutContent({
           </SidebarHeader>
 
           <SidebarContent className="gap-0">
+            <div className="px-2 pt-2">
+              {!isCollapsed || isMobile ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileIfOpen();
+                    setSearchOpen(true);
+                  }}
+                  className="mb-1 flex w-full items-center justify-between gap-2 rounded-2xl border border-[#371931]/10 bg-white/70 px-3 py-2 text-xs font-bold text-[#705466] transition hover:border-[#9b7b3d]/50 hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#ead9dd]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Search className="h-3.5 w-3.5 text-[#9b7b3d]" />
+                    بحث سريع…
+                  </span>
+                  <kbd className="rounded bg-[#ead9dd] px-1.5 py-0.5 font-mono text-[10px] text-[#5b334f] dark:bg-white/10 dark:text-[#d4af5a]" dir="ltr">
+                    Ctrl+K
+                  </kbd>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="بحث سريع"
+                  title="بحث سريع (Ctrl+K)"
+                  className="mx-auto mb-1 grid h-9 w-9 place-items-center rounded-xl border border-[#371931]/10 bg-white/70 text-[#705466] transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#d4af5a]"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              )}
+            </div>
             <SidebarMenu className="px-2 py-1">
               {visibleMenuItems
                 .map(item => {
@@ -569,6 +613,11 @@ function DashboardLayoutContent({
             isMobile={isMobile}
             soundEnabled={settingsQuery.data?.soundEnabled ?? true}
             soundVolume={settingsQuery.data?.soundVolume ?? 70}
+          />
+          <QuickSearchPalette
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            experience={experience}
           />
           <AchievementSharePrompt />
           {children}

@@ -6,6 +6,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconTile, SectionGroup, StatusPill, Surface } from "@/components/ui/surface";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { formatGpa, GPA_BAND_LABELS, gpaBand, GRADE_ORDER, isGrade } from "@shared/gpa";
 
@@ -17,8 +18,9 @@ const BAND_TEXT = {
 } as const;
 
 export default function GPA() {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
-  const data = trpc.product.gpa.getSemesters.useQuery();
+  const data = trpc.product.gpa.getSemesters.useQuery(undefined, { enabled: Boolean(user) });
   const [name, setName] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
 
@@ -164,8 +166,8 @@ function CourseList({
                 })}
                 className="h-8 shrink-0 rounded-lg border border-[#371931]/12 bg-white px-2 text-xs dark:border-white/15 dark:bg-white/10 dark:text-[#fff3e5]"
               >
-                <option value="">—</option>
-                {GRADE_ORDER.map((grade) => <option key={grade} value={grade}>{grade}</option>)}
+                <option className="text-[#371931]" value="">—</option>
+                {GRADE_ORDER.map((grade) => <option className="text-[#371931]" key={grade} value={grade}>{grade}</option>)}
               </select>
               <button
                 type="button"

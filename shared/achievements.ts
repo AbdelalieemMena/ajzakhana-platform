@@ -3,6 +3,7 @@ export const ACHIEVEMENT_DEFINITIONS = {
   "five-sessions": { title: "ثبات جميل", description: "أتممت خمس جلسات مذاكرة." },
   "three-hundred-minutes": { title: "ثلاث ساعات من التركيز", description: "جمعت 300 دقيقة تركيز." },
   "ten-tasks": { title: "منجز موثوق", description: "أتممت عشر مهام." },
+  "good-guide": { title: "دالّ على الخير", description: "انضم طالب أو رفيق لأجزخانة عن طريق رابط دعوتك." },
 } as const;
 
 export type AchievementId = keyof typeof ACHIEVEMENT_DEFINITIONS;

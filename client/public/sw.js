@@ -3,7 +3,7 @@
 // Bumped to v3: adds desktop/mobile offline fallback page and caches static
 // brand assets (/logos/, /fonts/) alongside hashed /assets/ output.
 // Never caches /sw.js, /manifest.json, or /api/* so deploys always roll out.
-const CACHE_NAME = "ajzakhana-shell-v10";
+const CACHE_NAME = "ajzakhana-shell-v11";
 const APP_SHELL = [
   "/",
   "/favicon.ico",

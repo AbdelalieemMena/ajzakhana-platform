@@ -18,6 +18,7 @@ import {
   flashcardDecks,
   focusSessions,
   studyRoomMembers,
+  universitySchedule,
   studyRooms,
   telegramLinkTokens,
   users,
@@ -31,12 +32,14 @@ import {
   linkedMessage,
   linkPromptMessage,
   meMessage,
+  nextUpMessage,
   parseCommand,
   resolveTelegramTarget,
   roomLinkedMessage,
   streakFromActiveDays,
   TELEGRAM_LINK_TOKEN_TTL_MS,
   TELEGRAM_REPLIES,
+  todaySummaryMessage,
   weeklyLeaderboardMessage,
   weeklyReportMessage,
   type LeaderboardEntry,
@@ -529,6 +532,64 @@ export async function handleUpdate(update: TelegramUpdate): Promise<void> {
       }
       const streak = await streakForUser(user.id);
       const reply = meMessage({ name: user.name, streak, appUrl: url });
+      await sendMessage({ chatId, text: reply.text, buttons: reply.buttons });
+      return;
+    }
+
+    if (parsed.command === "today") {
+      const db = await requireDb();
+      const user = (await db.select({ id: users.id, name: users.name }).from(users)
+        .where(eq(users.telegramUserId, telegramUserId)).limit(1))[0];
+      if (!user) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.notLinked });
+        return;
+      }
+      const todayKey = cairoDateKey();
+      const [tasks, dueRows, streak] = await Promise.all([
+        db.select({ title: dailyTasks.title })
+          .from(dailyTasks)
+          .where(and(eq(dailyTasks.userId, user.id), eq(dailyTasks.dateKey, todayKey), eq(dailyTasks.isDone, false))),
+        db.select({ total: sql<number>`count(*)::int` })
+          .from(flashcardCards)
+          .innerJoin(flashcardDecks, eq(flashcardCards.deckId, flashcardDecks.id))
+          .where(and(eq(flashcardDecks.userId, user.id), lte(flashcardCards.nextReviewAt, sql`now()`))),
+        streakForUser(user.id),
+      ]);
+      const reply = todaySummaryMessage({
+        name: user.name,
+        pendingTasks: tasks.map((t) => t.title),
+        dueFlashcards: dueRows[0]?.total ?? 0,
+        streak,
+        appUrl: url,
+      });
+      await sendMessage({ chatId, text: reply.text, buttons: reply.buttons });
+      return;
+    }
+
+    if (parsed.command === "next") {
+      const db = await requireDb();
+      const user = (await db.select({ id: users.id }).from(users)
+        .where(eq(users.telegramUserId, telegramUserId)).limit(1))[0];
+      if (!user) {
+        await sendMessage({ chatId, text: TELEGRAM_REPLIES.notLinked });
+        return;
+      }
+      const todayKey = cairoDateKey();
+      const weekday = new Date(`${todayKey}T12:00:00Z`).getUTCDay();
+      const [slots, exams] = await Promise.all([
+        db.select({ subject: universitySchedule.subject, startTime: universitySchedule.startTime })
+          .from(universitySchedule)
+          .where(and(eq(universitySchedule.userId, user.id), eq(universitySchedule.dayOfWeek, weekday))),
+        db.select({ subject: examEntries.subject, examDate: examEntries.examDate })
+          .from(examEntries)
+          .where(eq(examEntries.userId, user.id)),
+      ]);
+      const classesToday = [...slots].sort((a, b) => a.startTime.localeCompare(b.startTime));
+      const nextExam = exams
+        .map((e) => ({ subject: e.subject, daysRemaining: daysUntil(e.examDate, todayKey) }))
+        .filter((e) => e.daysRemaining >= 0)
+        .sort((a, b) => a.daysRemaining - b.daysRemaining)[0] ?? null;
+      const reply = nextUpMessage({ classesToday, nextExam, appUrl: url });
       await sendMessage({ chatId, text: reply.text, buttons: reply.buttons });
       return;
     }

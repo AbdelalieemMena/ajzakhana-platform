@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import {
+  achievementShares,
   academicExams,
   academicProfiles,
   academicTerms,
@@ -1047,12 +1048,18 @@ export const completeRoomSession = (userId: number, roomId: number, sessionId: n
 export async function getProfileSummary(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const [focus, tasks, worship, memberships] = await Promise.all([
+  const [focus, tasks, worship, memberships, shareRows] = await Promise.all([
     db.select().from(focusSessions).where(eq(focusSessions.userId, userId)).orderBy(desc(focusSessions.completedAt)),
     db.select().from(dailyTasks).where(and(eq(dailyTasks.userId, userId), eq(dailyTasks.isDone, true))),
     db.select().from(dailyWorship).where(eq(dailyWorship.userId, userId)),
     db.select().from(studyRoomMembers).where(eq(studyRoomMembers.userId, userId)),
+    db.select({ shareToken: achievementShares.shareToken }).from(achievementShares).where(eq(achievementShares.userId, userId)),
   ]);
+  const myTokens = shareRows.map((row) => row.shareToken).filter((t): t is string => Boolean(t));
+  const referralsRow = myTokens.length
+    ? (await db.select({ total: count() }).from(users).where(inArray(users.referredByShareToken, myTokens)))[0]
+    : null;
+  const referralsCount = Number(referralsRow?.total ?? 0);
   const roomIds = memberships.map((membership) => membership.roomId);
   const roomSessions = roomIds.length
     ? await db.select().from(studyRoomSessions).where(and(inArray(studyRoomSessions.roomId, roomIds), eq(studyRoomSessions.status, "completed"))).orderBy(desc(studyRoomSessions.completedAt))
@@ -1065,9 +1072,10 @@ export async function getProfileSummary(userId: number) {
     { id: "five-sessions", ...ACHIEVEMENT_DEFINITIONS["five-sessions"], unlocked: focus.length >= 5 },
     { id: "three-hundred-minutes", ...ACHIEVEMENT_DEFINITIONS["three-hundred-minutes"], unlocked: personalMinutes + roomMinutes >= 300 },
     { id: "ten-tasks", ...ACHIEVEMENT_DEFINITIONS["ten-tasks"], unlocked: tasks.length >= 10 },
+    { id: "good-guide", ...ACHIEVEMENT_DEFINITIONS["good-guide"], unlocked: referralsCount > 0 },
   ];
   return {
-    totals: { personalSessions: focus.length, roomSessions: roomSessions.length, focusMinutes: personalMinutes + roomMinutes, completedTasks: tasks.length, activeDays, worshipDays: worship.length },
+    totals: { personalSessions: focus.length, roomSessions: roomSessions.length, focusMinutes: personalMinutes + roomMinutes, completedTasks: tasks.length, activeDays, worshipDays: worship.length, referralsCount },
     recentSessions: [
       ...focus.slice(0, 10).map((session) => ({ id: `focus-${session.id}`, goal: session.goal, durationMinutes: session.durationMinutes, completedAt: session.completedAt, source: "جلسة شخصية" })),
       ...roomSessions.slice(0, 10).map((session) => ({ id: `room-${session.id}`, goal: session.goal, durationMinutes: Math.max(1, Math.round(session.elapsedSeconds / 60)), completedAt: session.completedAt ?? session.updatedAt, source: "غرفة مذاكرة" })),

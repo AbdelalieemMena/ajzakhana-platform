@@ -8,7 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { ALERT_POLL_INTERVAL_MS } from "@shared/alerts";
 import { formatPersonalIdentityLine } from "@shared/personalProfile";
 import { resolveUserExperience } from "@shared/userExperience";
-import { Award, BookOpenCheck, CalendarDays, CheckCircle2, Clock3, Copy, Flame, LockKeyhole, Share2, Sparkles, Target } from "lucide-react";
+import { Award, BookOpenCheck, CalendarDays, CheckCircle2, Clock3, Copy, Flame, LockKeyhole, Share2, Sparkles, Target, Users } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -48,6 +48,8 @@ export default function Profile() {
   );
   const identityLine = formatPersonalIdentityLine(personalProfile.data);
   const personalBio = (personalProfile.data as { bio?: string | null } | null | undefined)?.bio?.trim() || null;
+  const referralsCount = (data?.totals as { referralsCount?: number } | undefined)?.referralsCount ?? 0;
+  const firstPublicShareToken = (shares.data ?? []).find((s) => s.shareToken && s.visibility !== "private")?.shareToken;
   const stats = [
     { icon: Clock3, label: experience === "graduate" ? "دقائق التطوير" : "دقائق التركيز", value: data?.totals.focusMinutes ?? 0 },
     { icon: BookOpenCheck, label: "جلسات شخصية", value: data?.totals.personalSessions ?? 0 },
@@ -141,6 +143,32 @@ export default function Profile() {
                     </CardContent>
                   </Card>
                 ))}
+              </section>
+              <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#d4af5a]/35 bg-white/85 p-5 shadow-sm sm:flex-row sm:items-center dark:bg-[#2a1525]">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#371931] text-[#d4af5a]">
+                    <Users className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-[#9b7b3d]">دالّ على الخير</p>
+                    <p className="mt-0.5 text-sm font-bold text-[#371931] dark:text-[#fff3e5]">
+                      انضم عن طريقك {referralsCount} {referralsCount === 1 ? "طالب" : "طلاب / رفاق"}
+                    </p>
+                    <p className="text-xs text-[#705466] dark:text-[#ead9dd]">
+                      شارك أي شارة مفتوحة لفتح شارة «دالّ على الخير» لما صاحبك يسجّل من الرابط.
+                    </p>
+                  </div>
+                </div>
+                {firstPublicShareToken ? (
+                  <Button
+                    size="sm"
+                    onClick={() => copyShare("referral", firstPublicShareToken)}
+                    className="gap-1.5 rounded-full bg-[#371931] text-[#fff3e5] hover:bg-[#5b334f]"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    انسخ رابط دعوتك
+                  </Button>
+                ) : null}
               </section>
               <section className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
                 <Card className="border-0 bg-white/85 shadow-sm">

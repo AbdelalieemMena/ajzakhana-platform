@@ -102,21 +102,21 @@ export default function Pricing() {
       </section>
 
       <section className="relative z-10 mx-auto grid max-w-6xl gap-6 px-5 pb-10 lg:grid-cols-2">
-        <article className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-7">
+        <article className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-7 dark:border-white/10 dark:bg-white/[.07]">
           <p className="text-sm font-bold text-[#9b7b3d]">{cms.t("individual.kicker", individualPitch.kicker)}</p>
           <h2 className="mt-2 font-display text-4xl">{cms.t("individual.title", individualPitch.title)}</h2>
-          <p className="mt-3 leading-8 text-[#705466]">{cms.t("individual.promise", individualPitch.promise)}</p>
+          <p className="mt-3 leading-8 text-[#705466] dark:text-[#ead9dd]">{cms.t("individual.promise", individualPitch.promise)}</p>
           <div className="mt-6 grid gap-3">
             {individual.map((plan) => (
               <button
                 key={plan.id}
                 type="button"
                 onClick={() => setSelectedPlanId(plan.id)}
-                className={`flex items-center justify-between rounded-2xl border px-4 py-4 text-right transition ${selected?.id === plan.id ? "border-[#371931] bg-[#ead9dd]" : "border-[#371931]/10 bg-white/40"}`}
+                className={`flex items-center justify-between rounded-2xl border px-4 py-4 text-right transition ${selected?.id === plan.id ? "border-[#371931] bg-[#ead9dd] dark:border-[#d4af5a] dark:bg-[#4a2643]" : "border-[#371931]/10 bg-white/40 dark:border-white/10 dark:bg-white/5"}`}
               >
                 <span>
                   <strong className="block">{plan.name}</strong>
-                  <small className="text-[#705466]">{plan.description}</small>
+                  <small className="text-[#705466] dark:text-[#ead9dd]">{plan.description}</small>
                 </span>
                 <span className="font-display text-2xl">{money(plan.priceCents)}</span>
               </button>
@@ -149,19 +149,19 @@ export default function Pricing() {
 
       <section className="relative z-10 mx-auto max-w-6xl px-5 pb-16">
         <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
-          <form onSubmit={submitOrder} className="rounded-[2.2rem] border border-[#371931]/10 bg-white/75 p-7">
+          <form onSubmit={submitOrder} className="rounded-[2.2rem] border border-[#371931]/10 bg-white/75 p-7 dark:border-white/10 dark:bg-white/[.07]">
             <div className="flex items-center gap-3">
               <Wallet className="h-5 w-5 text-[#9b7b3d]" />
               <h2 className="font-display text-3xl">حوّل… ثم أتمّ الباب</h2>
             </div>
-            <p className="mt-3 text-sm leading-7 text-[#705466]">
+            <p className="mt-3 text-sm leading-7 text-[#705466] dark:text-[#ead9dd]">
               لا بوابة وسيطة. حوّل على إنستا باي أو فودافون كاش، انسخ رقم العملية، ونفتح الغرفة بعد المراجعة.
             </p>
-            <p className="mt-3 rounded-2xl border border-[#9b7b3d]/40 bg-[#fff3e5] px-4 py-3 text-sm leading-7 text-[#5b334f]" role="note">
+            <p className="mt-3 rounded-2xl border border-[#9b7b3d]/40 bg-[#fff3e5] px-4 py-3 text-sm leading-7 text-[#5b334f] dark:bg-[#2a1525] dark:text-[#ead9dd]" role="note">
               {refundAfterAdminConfirmCopy}
             </p>
             {selected ? (
-              <p className="mt-4 rounded-2xl bg-[#ead9dd] px-4 py-3 text-sm font-bold">
+              <p className="mt-4 rounded-2xl bg-[#ead9dd] px-4 py-3 text-sm font-bold dark:bg-[#4a2643] dark:text-[#fff3e5]">
                 المبلغ المستحق: {money(selected.priceCents)} · {selected.name}
               </p>
             ) : null}
@@ -171,21 +171,21 @@ export default function Pricing() {
                   key={item.provider}
                   type="button"
                   onClick={() => setProvider(item.provider)}
-                  className={`rounded-2xl border px-4 py-4 text-right ${provider === item.provider ? "border-[#371931] bg-[#ead9dd]" : "border-[#371931]/10"}`}
+                  className={`rounded-2xl border px-4 py-4 text-right ${provider === item.provider ? "border-[#371931] bg-[#ead9dd] dark:border-[#d4af5a] dark:bg-[#4a2643]" : "border-[#371931]/10 dark:border-white/15"}`}
                 >
                   <strong className="block">{item.displayName}</strong>
                   <span className="mt-1 block font-mono text-sm" dir="ltr">{item.accountNumber}</span>
                 </button>
               ))}
             </div>
-            {method?.notes ? <p className="mt-3 text-xs text-[#705466]">{method.notes}</p> : null}
+            {method?.notes ? <p className="mt-3 text-xs text-[#705466] dark:text-[#ead9dd]">{method.notes}</p> : null}
             <label className="mt-4 block text-sm font-bold">
               رقم العملية
-              <input value={transferRef} onChange={(event) => setTransferRef(event.target.value)} className="mt-2 w-full rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-3" placeholder="كما يظهر في التطبيق بعد التحويل" />
+              <input value={transferRef} onChange={(event) => setTransferRef(event.target.value)} className="mt-2 w-full rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-3 text-[#371931] dark:border-white/15 dark:bg-[#2a1525] dark:text-[#fff3e5]" placeholder="كما يظهر في التطبيق بعد التحويل" />
             </label>
             <label className="mt-3 block text-sm font-bold">
               كود هدية (اختياري)
-              <input value={discountCode} onChange={(event) => setDiscountCode(event.target.value.toUpperCase())} className="mt-2 w-full rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-3" placeholder="WELCOME" />
+              <input value={discountCode} onChange={(event) => setDiscountCode(event.target.value.toUpperCase())} className="mt-2 w-full rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-3 text-[#371931] dark:border-white/15 dark:bg-[#2a1525] dark:text-[#fff3e5]" placeholder="WELCOME" />
             </label>
             <button type="submit" disabled={submit.isPending} className="mt-5 w-full rounded-full bg-[#371931] py-3.5 text-sm font-bold text-[#fff3e5]">
               {isAuthenticated ? (submit.isPending ? "جارٍ الإرسال…" : "أبلغت عن التحويل") : "سجّل الدخول ثم أبلغ عن التحويل"}
@@ -193,21 +193,21 @@ export default function Pricing() {
           </form>
 
           <aside className="space-y-5">
-            <div className="rounded-[2.2rem] bg-[#ead9dd] p-6">
-              <h3 className="flex items-center gap-2 text-2xl"><HeartHandshake className="h-5 w-5" /> {cms.t("grant.title", "منحة أجزخانة")}</h3>
-              <p className="mt-3 text-sm leading-7 text-[#705466]">
+            <div className="rounded-[2.2rem] bg-[#ead9dd] p-6 dark:bg-[#2a1525]">
+              <h3 className="flex items-center gap-2 text-2xl"><HeartHandshake className="h-5 w-5 text-[#9b7b3d]" /> {cms.t("grant.title", "منحة أجزخانة")}</h3>
+              <p className="mt-3 text-sm leading-7 text-[#705466] dark:text-[#ead9dd]">
                 {cms.t("grant.text", "لو الظروف مش مناسبة للاشتراك دلوقتي، راسلنا. نفتح الغرف بمنحة أجزخانة — بهدوء، ومن غير ما نسمّي الظرف على الملأ.")}
               </p>
             </div>
-            <div className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-6">
+            <div className="rounded-[2.2rem] border border-[#371931]/10 bg-white/70 p-6 dark:border-white/10 dark:bg-white/[.07]">
               <h3 className="text-2xl">طلباتك</h3>
               <div className="mt-3 space-y-2">
                 {(mine.data ?? []).map((order) => (
-                  <p key={order.id} className="rounded-xl bg-[#ead9dd] px-3 py-2 text-sm">
+                  <p key={order.id} className="rounded-xl bg-[#ead9dd] px-3 py-2 text-sm dark:bg-[#2a1525]">
                     {order.plan?.name ?? "باقة"} · {order.status === "pending" ? "قيد المراجعة" : order.status === "confirmed" ? "مفعّل" : "لم يُعتمد"} · {money(order.amountCents)}
                   </p>
                 ))}
-                {!mine.data?.length && <p className="text-sm text-[#705466]">لم تُرسل تحويلًا بعد. الغرف إلى نوفمبر مفتوحة كرمًا.</p>}
+                {!mine.data?.length && <p className="text-sm text-[#705466] dark:text-[#ead9dd]">لم تُرسل تحويلًا بعد. الغرف إلى نوفمبر مفتوحة كرمًا.</p>}
               </div>
             </div>
             {org.data ? (

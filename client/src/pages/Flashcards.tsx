@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { BookOpen, Check, Copy, Layers, Link2Off, Plus, RotateCcw, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
+import { MascotEmptyState } from "@/components/MascotEmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconTile, SectionGroup, StatusPill, Surface } from "@/components/ui/surface";
@@ -107,11 +108,10 @@ export default function Flashcards() {
                   <button type="button" onClick={() => void decks.refetch()} className="mt-3 rounded-full border border-current px-4 py-2 text-sm font-bold text-[#705466] dark:text-[#ead9dd]">إعادة المحاولة</button>
                 </Surface>
               ) : !decks.data?.length ? (
-                <Surface>
-                  <p className="text-sm leading-7 text-[#705466] dark:text-[#ead9dd]">
-                    مفيش مجموعات بعد. اعمل واحدة وضيف أول بطاقة.
-                  </p>
-                </Surface>
+                <MascotEmptyState
+                  title="مفيش مجموعات بطاقات بعد"
+                  description="اعمل أول حزمة لمادة أو كورس وضيف بطاقات سؤال وجواب — وتقدر تشاركها مع دفعتك بلينك واحد!"
+                />
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {decks.data.map((deck) => (

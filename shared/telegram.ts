@@ -455,16 +455,84 @@ export const TELEGRAM_REPLIES = {
   roomUnlinked: "✅ اتفك ربط الجروب بالغرفة. مش هتوصله تنبيهات الغرفة تاني.",
   roomUnlinkForbidden: "⚠️ فقط صاحب الغرفة أو قائدها يقدر يفك ربط الجروب.",
   notLinked: "مش مربوط بعد. افتح الإعدادات في أجزخانة واطلب رابط الربط.",
-  unknownCommand: "الأوامر المتاحة: /start للربط الشخصي، /me لإحصائياتك، /linkroom لربط جروب غرفة، /unlinkroom لفك ربط الجروب.",
+  unknownCommand: "الأوامر المتاحة: /start للربط الشخصي، /today ملخص يومك، /next المحاضرة والامتحان الجاي، /me لإحصائياتك، /linkroom لربط جروب غرفة، /unlinkroom لفك ربط الجروب.",
 } as const;
 
 /** The commands registered with BotFather. */
 export const TELEGRAM_BOT_COMMANDS = [
   { command: "start", description: "ربط حسابك بأجزخانة" },
+  { command: "today", description: "ملخص مهامك وبطاقاتك اليوم" },
+  { command: "next", description: "أقرب حصة أو امتحان قادم" },
   { command: "me", description: "اعرف streak وإحصائياتك" },
   { command: "linkroom", description: "ربط جروب الغرفة بأجزخانة" },
   { command: "unlinkroom", description: "فك ربط جروب الغرفة" },
 ] as const;
+
+export function todaySummaryMessage(input: {
+  name: string | null;
+  pendingTasks: readonly string[];
+  dueFlashcards: number;
+  streak: number;
+  appUrl: string;
+}): TelegramMessage {
+  const first = escapeMarkdown(input.name?.trim().split(/\s+/)[0] || "بطل أجزخانة");
+  const lines = [`📅 *ملخص يومك يا ${first}*`, ""];
+  if (input.pendingTasks.length) {
+    lines.push(`📝 *مهام متبقية (${input.pendingTasks.length}):*`);
+    for (const task of input.pendingTasks.slice(0, 5)) {
+      lines.push(`• ${escapeMarkdown(task)}`);
+    }
+  } else {
+    lines.push("✅ مفيش مهام متبقية النهارده — أحسنت!");
+  }
+  if (input.dueFlashcards > 0) {
+    lines.push("", `🃏 *${input.dueFlashcards} بطاقة* مستحقة للمراجعة دلوقتي.`);
+  }
+  if (input.streak > 0) {
+    lines.push("", `🔥 سلسلتك الحالية: *${input.streak} يوم*`);
+  }
+  return {
+    text: lines.join("\n"),
+    buttons: [[
+      { text: "📅 افتح لوحة اليوم", url: `${input.appUrl}/today` },
+      { text: "🃏 البطاقات", url: `${input.appUrl}/flashcards` },
+    ]],
+  };
+}
+
+export function nextUpMessage(input: {
+  classesToday: ReadonlyArray<{ subject: string; startTime: string }>;
+  nextExam: { subject: string; daysRemaining: number } | null;
+  appUrl: string;
+}): TelegramMessage {
+  const lines = ["⏰ *إيه اللي جاي عليك؟*", ""];
+  if (input.classesToday.length) {
+    lines.push("📚 *جدولك النهارده:*");
+    for (const slot of input.classesToday.slice(0, 4)) {
+      lines.push(`• ${escapeMarkdown(slot.subject)} (${escapeMarkdown(slot.startTime)})`);
+    }
+  } else {
+    lines.push("📚 مفيش محاضرات أو حصص مسجلة النهارده.");
+  }
+  if (input.nextExam) {
+    const when =
+      input.nextExam.daysRemaining === 0
+        ? "النهارده!"
+        : input.nextExam.daysRemaining === 1
+          ? "بكرة"
+          : `بعد ${input.nextExam.daysRemaining} أيام`;
+    lines.push("", `🎯 *أقرب امتحان:* ${escapeMarkdown(input.nextExam.subject)} — ${when}`);
+  } else {
+    lines.push("", "🎯 مفيش امتحانات قريبة مسجلة.");
+  }
+  return {
+    text: lines.join("\n"),
+    buttons: [[
+      { text: "🗓 الجدول", url: `${input.appUrl}/schedule` },
+      { text: "🔥 الامتحانات", url: `${input.appUrl}/exams` },
+    ]],
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Per-user delivery mode switcher (in_app / bot / room)

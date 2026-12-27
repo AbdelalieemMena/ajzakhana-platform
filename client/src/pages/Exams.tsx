@@ -4,6 +4,7 @@ import { CalendarClock, Check, Flame, Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
+import { MascotEmptyState } from "@/components/MascotEmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconTile, SectionGroup, StatusPill, Surface } from "@/components/ui/surface";
@@ -79,7 +80,10 @@ export default function Exams() {
               <button type="button" onClick={() => void exams.refetch()} className="mt-3 rounded-full border border-current px-4 py-2 text-sm font-bold text-[#705466] dark:text-[#ead9dd]">إعادة المحاولة</button>
             </Surface>
           ) : !exams.data?.length ? (
-            <Surface><p className="text-sm text-[#705466] dark:text-[#ead9dd]">مفيش امتحانات مسجّلة.</p></Surface>
+            <MascotEmptyState
+              title="لسه ما سجّلتش امتحانات"
+              description="أضف أقرب امتحان أو هدف وموعده فوق، وأجزخانة هتجهز لك خطة مراجعة + وضع «ليلة الامتحان»."
+            />
           ) : (
             <div className="space-y-4">
               {exams.data.map((exam) => (
