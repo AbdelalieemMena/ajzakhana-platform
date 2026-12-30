@@ -19,6 +19,15 @@ export type AppUpdateEntry = {
 
 export const APP_UPDATES: readonly AppUpdateEntry[] = [
   {
+    id: "2026-12-30-focus-flow-upgrade",
+    date: "2026-12-30",
+    badge: "جديد",
+    title: "تطوير فلو المذاكرة: مؤقت عائم + ركن التشتّت + بطاقة فورية",
+    summary: "المؤقت بقى يكمل معاك وأنت بتتنقل بين الصفحات، مع أزرار (5 د لكسر التسويف / 25 / 50)، استراحة تلقائية، ركن التشتّت، وتقييم 10 ثوانٍ بعد الجلسة تقدر تحوّله لبطاقة مراجعة بضغطة.",
+    href: "/today#focus-timer",
+    ctaLabel: "جرّبه الآن",
+  },
+  {
     id: "2026-12-27-adhan-alerts",
     date: "2026-12-27",
     badge: "جديد",

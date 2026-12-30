@@ -54,6 +54,7 @@ import { AchievementSharePrompt } from "./AchievementSharePrompt";
 import { ProfileOnboardingModal } from "./PersonalProfileCard";
 import { NavbarOnboardingTour, hasSeenNavbarTour } from "./NavbarOnboardingTour";
 import { QuickSearchPalette } from "./QuickSearchPalette";
+import { FloatingFocusBar } from "./FloatingFocusBar";
 import { PrayerAdhanWatcher } from "./PrayerAdhanWatcher";
 import { SidebarStreakPulse } from "./SidebarStreakPulse";
 import { WelcomeDuaModal, hasSeenWelcomeDua } from "./WelcomeDuaModal";
@@ -652,6 +653,10 @@ function DashboardLayoutContent({
             open={searchOpen}
             onClose={() => setSearchOpen(false)}
             experience={experience}
+          />
+          <FloatingFocusBar
+            soundEnabled={settingsQuery.data?.soundEnabled ?? true}
+            soundVolume={settingsQuery.data?.soundVolume ?? 70}
           />
           <AchievementSharePrompt />
           {children}
