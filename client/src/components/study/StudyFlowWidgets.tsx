@@ -427,7 +427,12 @@ export function EveningWrapUpModal({
   useEffect(() => {
     if (!open) return;
     setTomorrowTask(readTomorrowTask()?.text ?? "");
-  }, [open]);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open || typeof document === "undefined") return null;
 

@@ -238,6 +238,10 @@ export function SessionReflectionCard({
           title: subjectName?.trim() || "مراجعة سريعة من جلسات التركيز",
           subject: subjectName?.trim() || null,
         });
+        if (!created.id) {
+          toast.error("تعذر إنشاء حزمة البطاقات الآن.");
+          return;
+        }
         deckId = created.id;
         setSelectedDeckId(String(deckId));
         void decksQuery.refetch();

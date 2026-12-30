@@ -19,6 +19,7 @@ import {
   ResumeLastLectureCard,
 } from "@/components/study/StudyFlowWidgets";
 import { readEnergyMode, writeLastLecture, type EnergyMode } from "@/lib/studyFlowStore";
+import { writePersistedFocus } from "@/lib/persistentFocusStore";
 import { dailySeed, GENERAL_LIGHT_HUMOR, isAzharProfile, pickHumorLine } from "@shared/azharSupport";
 import { trpc } from "@/lib/trpc";
 import { describeScheduledSession, weekStartDateKey } from "@shared/roomCohort";
@@ -245,6 +246,9 @@ export default function Today() {
   const startGuidedSession = (minutes: number, nextGoal: string, linked?: { subjectId?: number; subjectItemId?: number }) => {
     if (linked?.subjectId) setSubjectId(String(linked.subjectId));
     if (linked?.subjectItemId) setSubjectItemId(String(linked.subjectItemId));
+    // Clear any previously persisted focus/break session so remounting
+    // FocusTimer with the newly requested duration honors the user's click.
+    writePersistedFocus(null);
     setGoal(nextGoal);
     setFocusPresetMinutes(minutes);
     document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -312,11 +316,8 @@ export default function Today() {
         jobTitle={profileMeta?.jobTitle}
         workplace={profileMeta?.workplace}
         onStartGrowthHour={({ goal: growthGoal, durationMinutes }) => {
-          setGoal(growthGoal);
           setActivityType("project");
-          setFocusPresetMinutes(durationMinutes);
-          document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          toast.success(`جهّزنا لك جلسة ${durationMinutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+          startGuidedSession(durationMinutes, growthGoal);
         }}
         onScheduleTask={({ title: growthTitle, anchor: growthAnchor }) => {
           addTask.mutate(
@@ -335,11 +336,8 @@ export default function Today() {
         grade={profileMeta?.academicYear}
         schoolName={profileMeta?.university}
         onStartReview={({ goal: reviewGoal, durationMinutes }) => {
-          setGoal(reviewGoal);
           setActivityType("review");
-          setFocusPresetMinutes(durationMinutes);
-          document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          toast.success(`جهّزنا لك مراجعة ${durationMinutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+          startGuidedSession(durationMinutes, reviewGoal);
         }}
         onScheduleTask={({ title: reviewTitle, anchor: reviewAnchor }) => {
           addTask.mutate(
@@ -357,11 +355,8 @@ export default function Today() {
         isHighSchool={experience === "high_school"}
         dateKey={dateKey}
         onStartSession={({ goal: azharGoal, durationMinutes }) => {
-          setGoal(azharGoal);
           setActivityType("review");
-          setFocusPresetMinutes(durationMinutes);
-          document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          toast.success(`جهّزنا لك جلسة ${durationMinutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+          startGuidedSession(durationMinutes, azharGoal);
         }}
         onScheduleTask={({ title: azharTitle, anchor: azharAnchor }) => {
           addTask.mutate(
