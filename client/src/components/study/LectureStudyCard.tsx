@@ -1,8 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { CalendarDays, Check, Clock3, Play, Sparkles } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Clock3, ListChecks, Play, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { FocusTimer } from "@/components/FocusTimer";
+import {
+  readLectureMeta,
+  setLectureMastery,
+  toggleLectureMicroStep,
+  writeLastLecture,
+  type LectureFlowMeta,
+} from "@/lib/studyFlowStore";
+import { localDateKey } from "@/lib/persistentFocusStore";
+import {
+  LECTURE_MASTERY_META,
+  LECTURE_MICRO_STEPS,
+  countChecklistDone,
+  type LectureMastery,
+} from "@shared/studyFlow";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +53,7 @@ type LectureItem = {
 export function LectureStudyCard({
   item,
   subjectId,
+  subjectTitle = "",
   soundEnabled,
   soundVolume,
   onToggle,
@@ -47,6 +62,7 @@ export function LectureStudyCard({
 }: {
   item: LectureItem;
   subjectId: number;
+  subjectTitle?: string;
   soundEnabled: boolean;
   soundVolume: number;
   onToggle: () => void;
@@ -60,12 +76,41 @@ export function LectureStudyCard({
 }) {
   const [sessionOpen, setSessionOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [flowMeta, setFlowMeta] = useState<LectureFlowMeta>(() => readLectureMeta(item.id));
   const [target, setTarget] = useState(String(item.targetMinutes ?? DEFAULT_LECTURE_TARGET_MINUTES));
   const [glow, setGlow] = useState(false);
   const focusMinutes = item.focusMinutes ?? 0;
   const targetMinutes = item.targetMinutes ?? DEFAULT_LECTURE_TARGET_MINUTES;
   const percent = item.progressPercent ?? lectureProgressPercent(focusMinutes, targetMinutes);
   const history = item.focusHistory ?? [];
+  const stepsDone = countChecklistDone(flowMeta.checklist);
+
+  useEffect(() => {
+    setFlowMeta(readLectureMeta(item.id));
+  }, [item.id]);
+
+  const rememberLecture = () => {
+    writeLastLecture({
+      subjectId,
+      subjectTitle,
+      lectureId: item.id,
+      lectureTitle: item.title,
+    });
+  };
+
+  const applyMastery = (tier: LectureMastery) => {
+    const next = setLectureMastery(item.id, tier, localDateKey());
+    setFlowMeta(next);
+    rememberLecture();
+    toast.success(`${LECTURE_MASTERY_META[tier].emoji} ${LECTURE_MASTERY_META[tier].label} · ${LECTURE_MASTERY_META[tier].nextHint}`);
+  };
+
+  const toggleStep = (idx: number) => {
+    const next = toggleLectureMicroStep(item.id, idx);
+    setFlowMeta(next);
+    rememberLecture();
+  };
 
   useEffect(() => {
     setTarget(String(item.targetMinutes ?? DEFAULT_LECTURE_TARGET_MINUTES));
@@ -159,11 +204,26 @@ export function LectureStudyCard({
         </label>
         <button
           type="button"
-          onClick={() => setSessionOpen(true)}
+          onClick={() => {
+            rememberLecture();
+            setSessionOpen(true);
+          }}
           className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#371931] px-3 py-1.5 text-[11px] font-bold text-[#fff3e5]"
         >
           <Play className="h-3 w-3 fill-current" />
           جلسة سريعة {QUICK_SESSION_MINUTES} د
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            rememberLecture();
+            setStepsOpen((open) => !open);
+          }}
+          className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#371931]/12 px-3 py-1.5 text-[11px] font-bold text-[#5b334f] dark:border-white/15 dark:text-[#fff3e5]"
+        >
+          <ListChecks className="h-3 w-3 text-[#4e7a74] dark:text-[#9be0c8]" />
+          خطوات {stepsDone}/{LECTURE_MICRO_STEPS.length}
+          <ChevronDown className={`h-3 w-3 transition-transform ${stepsOpen ? "rotate-180" : ""}`} />
         </button>
         <button
           type="button"
@@ -180,6 +240,63 @@ export function LectureStudyCard({
           جلسة أطول في يومك
         </Link>
       </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#371931]/8 pt-2.5 dark:border-white/10">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-bold text-[#705466] dark:text-[#ead9dd]">إتقانك:</span>
+          {(["needs_review", "partial", "mastered"] as const).map((tier) => {
+            const meta = LECTURE_MASTERY_META[tier];
+            const active = flowMeta.mastery === tier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={active}
+                onClick={() => applyMastery(tier)}
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                  active
+                    ? "bg-[#371931] text-[#fff3e5] dark:bg-[#d4af5a] dark:text-[#241021]"
+                    : "bg-[#fff3e5]/80 text-[#5b334f] hover:bg-[#fff3e5] dark:bg-white/10 dark:text-[#ead9dd]"
+                }`}
+                title={meta.nextHint}
+              >
+                <span className="ml-0.5">{meta.emoji}</span>
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
+        {flowMeta.nextReviewDate ? (
+          <span className="text-[10px] font-bold text-[#4e7a74] dark:text-[#9be0c8]">
+            المراجعة: {flowMeta.nextReviewDate}
+          </span>
+        ) : null}
+      </div>
+
+      {stepsOpen ? (
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[#fff3e5]/75 p-2.5 dark:bg-[#371931]/65 sm:grid-cols-4">
+          {LECTURE_MICRO_STEPS.map((label, idx) => {
+            const checked = Boolean(flowMeta.checklist?.[idx]);
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => toggleStep(idx)}
+                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                  checked
+                    ? "border-[#4e7a74] bg-[#4e7a74] text-white"
+                    : "border-[#371931]/12 bg-white/80 text-[#5b334f] dark:border-white/15 dark:bg-white/5 dark:text-[#ead9dd]"
+                }`}
+              >
+                <span className="grid h-4 w-4 shrink-0 place-items-center rounded border border-current/40">
+                  {checked ? <Check className="h-2.5 w-2.5" /> : null}
+                </span>
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {historyOpen ? (
         <div className="mt-3 space-y-2 rounded-xl bg-[#fff3e5]/80 p-3 dark:bg-[#371931]/70">

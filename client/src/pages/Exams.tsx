@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/DashboardLayout";
 import { MascotEmptyState } from "@/components/MascotEmptyState";
+import { ExamLecturePlanner } from "@/components/study/ExamLecturePlanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconTile, SectionGroup, StatusPill, Surface } from "@/components/ui/surface";
@@ -141,6 +142,7 @@ export default function Exams() {
                   </button>
 
                   {openId === exam.id ? <PlanTimeline examId={exam.id} onChange={refresh} /> : null}
+                  <ExamLecturePlanner subject={exam.subject} examDate={exam.examDate} />
                 </Surface>
               ))}
             </div>

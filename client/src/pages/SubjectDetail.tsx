@@ -137,6 +137,7 @@ export default function SubjectDetail() {
                 key={item.id}
                 item={item}
                 subjectId={subject.id}
+                subjectTitle={subject.title}
                 soundEnabled={settings.data?.soundEnabled ?? true}
                 soundVolume={settings.data?.soundVolume ?? 70}
                 onToggle={() => {

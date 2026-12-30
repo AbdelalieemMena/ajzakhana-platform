@@ -12,6 +12,13 @@ import PrayerSchedule from "@/components/PrayerSchedule";
 import { GraduateGrowthCard } from "@/components/GraduateGrowthCard";
 import { HighSchoolReviewCard } from "@/components/HighSchoolReviewCard";
 import { AzharBalanceCard } from "@/components/AzharBalanceCard";
+import {
+  DueLecturesReviewCard,
+  EnergyModeBar,
+  EveningWrapUpModal,
+  ResumeLastLectureCard,
+} from "@/components/study/StudyFlowWidgets";
+import { readEnergyMode, writeLastLecture, type EnergyMode } from "@/lib/studyFlowStore";
 import { dailySeed, GENERAL_LIGHT_HUMOR, isAzharProfile, pickHumorLine } from "@shared/azharSupport";
 import { trpc } from "@/lib/trpc";
 import { describeScheduledSession, weekStartDateKey } from "@shared/roomCohort";
@@ -67,6 +74,8 @@ export default function Today() {
   const experience = resolveUserExperience(profileMeta);
   const isAzhar = isAzharProfile(profileMeta);
   const [smileOffset, setSmileOffset] = useState(0);
+  const [energyMode, setEnergyMode] = useState<EnergyMode>(() => readEnergyMode(dateKey));
+  const [wrapUpOpen, setWrapUpOpen] = useState(false);
   const todayCopy = getTodayCopy(experience);
   const [focusPresetMinutes, setFocusPresetMinutes] = useState(25);
   const prayer = trpc.prayer.get.useQuery(coordinates, { enabled: Boolean(user) });
@@ -229,6 +238,24 @@ export default function Today() {
   };
   const requestLocation = () => { if (!navigator.geolocation) { toast.error("المتصفح لا يدعم تحديد الموقع. أضف مدينتك من الإعدادات."); return; } navigator.geolocation.getCurrentPosition((position) => { setCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude }); toast.success("سنحدّث المواقيت من موقعك الحالي."); }, () => toast.error("تعذر الوصول إلى موقعك. يمكنك إدخال المدينة من الإعدادات."), { enableHighAccuracy: false, timeout: 10000 }); };
 
+  useEffect(() => {
+    setEnergyMode(readEnergyMode(dateKey));
+  }, [dateKey]);
+
+  const startGuidedSession = (minutes: number, nextGoal: string, linked?: { subjectId?: number; subjectItemId?: number }) => {
+    if (linked?.subjectId) setSubjectId(String(linked.subjectId));
+    if (linked?.subjectItemId) setSubjectItemId(String(linked.subjectItemId));
+    setGoal(nextGoal);
+    setFocusPresetMinutes(minutes);
+    document.getElementById("focus-timer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast.success(`جهّزنا لك جلسة ${minutes} دقيقة — اضغط ابدأ وقت ما تكون جاهز.`);
+  };
+
+  const todayFocusMinutes = useMemo(
+    () => (data?.sessions ?? []).reduce((sum, s) => sum + (s.durationMinutes ?? 0), 0),
+    [data?.sessions]
+  );
+
   if (user && ((today.isLoading && !offlineSnapshot && !isOffline) || (study.isLoading && !isOffline) || (weeklyProgress.isLoading && !isOffline))) return <DashboardLayout><StatePanel icon={<Clock3 className="h-7 w-7 animate-pulse text-[#705466]" />} title="نرتّب يومك بهدوء…" /></DashboardLayout>;
   if (user && ((study.isError && !isOffline) || (today.isError && !offlineSnapshot))) return <DashboardLayout><StatePanel icon={<RefreshCw className="h-7 w-7 text-[#705466]" />} title="تعذر تحميل يومك الآن" retry={() => { today.refetch(); study.refetch(); weeklyProgress.refetch(); }} /></DashboardLayout>;
 
@@ -244,6 +271,42 @@ export default function Today() {
       onCompleteSession={(durationMinutes, linked) => finishFocus(durationMinutes, linked)}
     /> : null}
     <header className="relative overflow-hidden rounded-[2.4rem] border border-[#9b7b3d]/20 bg-[linear-gradient(135deg,#ead9dd_0%,#ead9dd_52%,#ead9dd_100%)] p-7 shadow-[0_22px_65px_rgba(55,25,49,.1)] dark:border-white/10 dark:bg-[linear-gradient(135deg,#371931_0%,#5b334f_55%,#371931_100%)] sm:p-9"><div className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full border border-[#9b7b3d]/25" /><div className="pointer-events-none absolute -bottom-28 right-24 h-52 w-52 rounded-full border border-[#5b334f]/20" /><div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end"><div><p className="text-sm font-bold tracking-wide text-[#9b7b3d]">لوحة اليوم</p><h1 className="today-hero-title mt-2 font-display text-5xl leading-tight text-[#371931] dark:text-[#fff3e5]">{todayCopy.heroTitle}</h1><p className="today-supporting-copy mt-3 max-w-xl text-[#705466] dark:text-[#fff3e5]">{todayCopy.heroSubtitle}</p></div><button onClick={() => setLocation(todayCopy.primaryCtaHref)} className="inline-flex items-center justify-center rounded-full bg-[#371931] px-5 py-3 text-sm font-bold text-[#fff3e5] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#5b334f]">{todayCopy.primaryCtaLabel} <ChevronLeft className="mr-1 inline h-4 w-4" /></button></div></header>
+    <EnergyModeBar
+      dateKey={dateKey}
+      mode={energyMode}
+      onChangeMode={setEnergyMode}
+      onQuickSession={(minutes, nextGoal) => startGuidedSession(minutes, nextGoal)}
+      onOpenWrapUp={() => setWrapUpOpen(true)}
+    />
+    {experience !== "graduate" ? (
+      <ResumeLastLectureCard
+        onStartFiveMinutes={(last) => {
+          if (last) {
+            writeLastLecture({
+              subjectId: last.subjectId,
+              subjectTitle: last.subjectTitle,
+              lectureId: last.lectureId,
+              lectureTitle: last.lectureTitle,
+            });
+            startGuidedSession(5, `بداية سريعة: ${last.lectureTitle}`, {
+              subjectId: last.subjectId,
+              subjectItemId: last.lectureId,
+            });
+          } else {
+            startGuidedSession(5, "بداية 5 دقايق لكسر التسويف");
+          }
+        }}
+      />
+    ) : null}
+    {experience !== "graduate" && study.data?.length ? (
+      <DueLecturesReviewCard
+        subjects={study.data}
+        dateKey={dateKey}
+        onStartReview={({ subjectId: revSubj, subjectItemId: revItem, title }) =>
+          startGuidedSession(20, title, { subjectId: revSubj, subjectItemId: revItem })
+        }
+      />
+    ) : null}
     {experience === "graduate" ? (
       <GraduateGrowthCard
         jobTitle={profileMeta?.jobTitle}
@@ -338,6 +401,15 @@ export default function Today() {
       <section className="rounded-[2rem] border border-[#371931]/10 bg-white/45 p-6"><div className="flex items-center justify-between"><div><p className="text-sm text-[#705466]">مهامي</p><h2 className="font-display text-3xl">خفيفة وواضحة</h2></div><Check className="h-6 w-6 text-[#705466]" /></div><div className="mt-5 flex gap-2"><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addNewTask()} placeholder="أضف مهمة صغيرة" className="min-w-0 flex-1 rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-3 py-2 outline-none" /><select value={anchor} onChange={(event) => setAnchor(event.target.value)} className="rounded-xl border border-[#371931]/12 bg-[#ead9dd] px-2 text-xs">{Object.entries(anchorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><button onClick={addNewTask} disabled={addTask.isPending} aria-label="أضف المهمة" className="grid h-10 w-10 disabled:opacity-60 place-items-center rounded-xl bg-[#371931] text-[#fff3e5]"><Plus className="h-4 w-4" /></button></div><div className="mt-4 space-y-2">{data?.tasks.length ? data.tasks.map((task) => <button onClick={() => toggleTaskOfflineAware(task.id)} key={task.id} className="flex w-full items-center justify-between rounded-xl bg-[#ead9dd] px-3 py-3 text-right"><span className={task.isDone ? "text-[#705466] line-through" : "font-semibold"}>{task.title}</span><span className={`rounded-full px-2 py-1 text-xs ${task.isDone ? "bg-[#9b7b3d] text-[#9b7b3d]" : "bg-[#ead9dd] text-[#705466]"}`}>{task.isDone ? "تم" : anchorLabels[task.prayerAnchor]}</span></button>) : <p className="rounded-xl border border-dashed border-[#371931]/15 p-4 text-center text-sm text-[#705466]">أضف أول مهمة لتظهر هنا.</p>}</div>    </section></section>
     <div id="quran-wird-section"><QuranWird /></div>
     <div id="hisn-muslim-section"><HisnMuslim /></div>
+    <EveningWrapUpModal
+      open={wrapUpOpen}
+      onClose={() => setWrapUpOpen(false)}
+      dateKey={dateKey}
+      completedTasks={(data?.tasks ?? []).filter((t) => t.isDone).length}
+      totalTasks={(data?.tasks ?? []).length}
+      focusMinutes={todayFocusMinutes}
+      sessionsCount={data?.sessions.length ?? 0}
+    />
   </main></DashboardLayout>;
 
 }
